@@ -75,7 +75,7 @@ const NAMED_LINES = {
 const NAMED_VOICE = "eve", NAMED_KEY = "namedLines:v5", namedRaw = {}, namedBuf = {};
 // phone lines without a name, made and kept the same way (the stock recordings have no words for these)
 const STILL_WAIT_TEXT = "Still waiting on Ara.", QUIET_LINES = [STILL_WAIT_TEXT, "Still here. Hang on.", "Ara's line is slow. Hang on."], HANGUP_TEXT = "I'll hang up for now. Tap the mic when you need me.", HANGUP_FORM_TEXT = "I'll hang up for now. Your form stays on the screen."; /* the phone's stand-ins when Ara's goodbye can't play */
-const HANGUP_Q = "Should I hang up now, yes or no?", GOODBYE_TEXT = "Goodbye for now. Tap the mic when you need me.", GOODBYE_FORM_TEXT = "Goodbye for now. Your form stays on the screen."; /* Ara's own lines (Oct 30): a yes-or-no decision, then her goodbye */
+const HANGUP_Q = "Should I hang up now, yes or no?", END_Q = "Do you want to end the call now, yes or no?", GOODBYE_TEXT = "Goodbye for now. Tap the mic when you need me.", GOODBYE_FORM_TEXT = "Goodbye for now. Your form stays on the screen."; /* Ara's own lines (Oct 30): a yes-or-no decision, then her goodbye */
 const PHONE_LINES = [...QUIET_LINES, HANGUP_TEXT, HANGUP_FORM_TEXT];
 const officerFirst = () => { const n = String((typeof S !== "undefined" && S.settings && S.settings.userName) || "").trim().split(/\s+/)[0] || ""; return n ? n[0].toUpperCase() + n.slice(1) : ""; };
 const namedTexts = (n) => (n ? [NAMED_LINES.dropped(n), ...NAMED_LINES.still.map(f => f(n)), NAMED_LINES.back(n), NAMED_LINES.warn(n), NAMED_LINES.last(n)] : []).concat(PHONE_LINES);
@@ -195,7 +195,7 @@ function formReask(since) {
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls
 // the hang-up off), and no answer within IDLE_ASK_BEFORE_MS brings the goodbye too. The goodbye is Ara's line; the hang-up follows once it has played, and the phone's recording stands in when her line doesn't start.
-const idleAskMs = () => idleMs() - IDLE_ASK_BEFORE_MS;
+const idleAskMs = () => idleMs() - IDLE_ASK_BEFORE_MS, END_ASK_MS = 60000; /* how long the officer's answer to END_Q counts */
 function idleStart() {
   G.idleEnding = true; G.idleAt = Date.now(); G.idleAsked = Date.now(); G.goodbye = false; vlog(`${idleAskMs() / 1000} seconds quiet: asking whether to hang up`);
   act("step", `Quiet for ${idleAskMs() / 1000} s: Ara asks whether to hang up, yes or no`);
@@ -209,9 +209,17 @@ function idleAnswer(text) {
   if (yes) { idleGoodbye(`the officer said yes ("${String(text).slice(0, 40)}")`); return true; }
   act("step", `The officer answered the hang-up question with other words: the call carries on`); return false;
 }
+// Ara asked END_Q (stop_conversation on words that didn't clearly ask to end, Carverhill's 4:29 PM call, Nov 13): a yes, or an ending phrase, brings the goodbye; other words carry on
+function endAnswer(text) {
+  if (!G.endAsked || Date.now() - G.endAsked.at > END_ASK_MS || G.goodbye) return false;
+  if (!((G.heardN || 0) > G.endAsked.n) || (G.lastHeard && G.lastHeard.repeat && (G.lastBotAt || 0) < G.endAsked.at)) return false; /* the words that brought the hang-up call land again 2-3 times before Ara's question: not an answer */
+  const yes = (typeof appYes === "function" && appYes(text)) || END_WORDS.test(String(text).toLowerCase().replace(/[’‘]/g, "'")); G.endAsked = 0;
+  if (yes) { checkEnd("", "sayWatch"); idleGoodbye(`the officer said yes to ending the call ("${String(text).slice(0, 40)}")`); return true; }
+  act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
+}
 function idleGoodbye(why) {
   clearTimeout(G.idleTimer); if (!G.live) return;
-  G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0;
+  G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
   const form = typeof V !== "undefined" && V && ACTIONS[V.action], text = form ? GOODBYE_FORM_TEXT : GOODBYE_TEXT, standIn = form ? HANGUP_FORM_TEXT : HANGUP_TEXT;
   act("step", `Hanging up (${why}): Ara says goodbye first`); vlog("goodbye: " + why);
   if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */

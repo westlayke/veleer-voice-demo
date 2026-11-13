@@ -50,6 +50,19 @@ hasn't started `FORCE_WAIT_MS - 0.5` s later, the phone's `HANGUP_TEXT` recordin
 words: the call carries on", "Hanging up (the officer said yes / no answer in 10 s): Ara says goodbye first", "Ara's goodbye
 didn't play: the phone's recording stands in". Check "Quiet hang-up (Oct 30)" in 09-hands-free.js; Patient Pat answers "No.".
 
+## A hang-up on unclear words is a yes-or-no decision too (Nov 13)
+
+Ara calls `stop_conversation` when she hears the officer wind up. Since Nov 1 the app only lets it through when the officer's last
+two lines carry an ending phrase (`END_WORDS` in voice.js), because Ara once hung up on a bare "No.". On Carverhill's Nov 13 call
+"that, uh, is good for today. Thank you for being so helpful." matched nothing and the hang-up was refused twice. Now `END_WORDS`
+takes "good / done / finished / all set / enough for today (now, the day)" anywhere in the line, "we can be done", "call it a day"
+and "wrap up"; and when the words still don't match, `stop_conversation` hands Ara `END_Q` ("Do you want to end the call now, yes
+or no?") as guidance with the say-check, sets `G.endAsked`, and `endAnswer()` in voiceline.js takes the officer's next transcript
+within `END_ASK_MS` (60 s): a yes by `appYes`, or an ending phrase, calls `idleGoodbye()` (Ara's goodbye, then the hang-up, as for
+the quiet hang-up); other words carry on. A second `stop_conversation` while the goodbye is on its way answers `already_ending`.
+`yesNoPending()` leaves that question alone, as it does `HANGUP_Q`. Rows: "Ara is handed the end-the-call question", "Hanging up
+(the officer said yes to ending the call)", "The officer answered the end-the-call question with other words: the call carries on".
+
 ## Noticing that the line is in trouble
 
 Five signals, in the order they tend to fire on a drive:

@@ -1286,4 +1286,57 @@ test("Scripted lines: read-back and save only (Nov 1, the middle path): the hand
   ok(await forced(/Gift recorded for/), "the gift's save line wasn't scripted: " + (await p.log()).slice(-300));
   ok(!(await forced(/Hands-free|Hi |capacity|rating/)), "a line other than the read-back, the amount check and the save line was scripted: " + (await p.evaluate(() => __sent.filter(s => /force_message/.test(s)).map(s => s.slice(0, 120)).join("\n"))));
 });
+test("Carverhill's 4:29 PM call (Nov 13): 'good for today' ends the call at once; a hang-up on unclear words gets Ara's end-the-call question (no carries on, yes brings the goodbye); a task marked done carries the contact's next step; 'what can we do next?' hands Ara that step", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await p.evaluate(() => { window.__quietMic = true; G.audioEver = true; });
+  const araSays = (text) => p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: text }, { type: "response.done", response: { status: "completed" } }]);
+  const asks = () => p.evaluate(() => __sent.map(s => JSON.parse(s)).filter(e => e.type === "response.create" && e.response && e.response.instructions).map(e => e.response.instructions));
+  const fresh = async () => { if (await p.isVisible("#rsmGo")) await p.tap("#rsmGo"); else await p.tap("[data-act2=mic]"); await p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(400); await p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }); };
+  // 1. his two lines from the call: ending words, so the hang-up goes through with no question
+  for (const line of ["You know, that, uh, is good for today. Thank you for being so helpful.", "No, we can be done for today. Thank you for your help."]) {
+    await said(p, line); await p.waitForTimeout(150);
+    const r = await ara(p, "stop_conversation", {}); await p.waitForTimeout(1600);
+    ok(!(await p.evaluate(() => G.live)) && r.ok && !/end the call now/.test(JSON.stringify(r)), `"${line}" didn't end the call at once: ` + JSON.stringify(r).slice(0, 200) + (await p.log()).slice(-200));
+    await fresh(); }
+  // 2. a bare "No." (the Nov 1 case) and a hang-up call: Ara asks whether to end the call, the call stays open; "No." carries on
+  await said(p, "No."); await said(p, "No."); await p.waitForTimeout(150); const n0 = (await asks()).length;
+  const r = await ara(p, "stop_conversation", {}); await said(p, "No."); await p.waitForTimeout(600); /* the transcript's third copy lands after the hang-up call: not an answer to the question */
+  ok(await p.evaluate(() => G.live && G.endAsked && G.endAsked.at > 0) && /didn't ask to end/.test(JSON.stringify(r)) && /don't call this tool again until they say yes/.test(r.next || "") && /Ask exactly: "Do you want to end the call now, yes or no\?"/.test(r.error + " " + (r.status || "")) && /Ara is handed the end-the-call question/.test(await p.log()), "a hang-up on a bare no didn't get the question: " + JSON.stringify(r).slice(0, 300) + (await p.log()).slice(-200));
+  await araSays("Do you want to end the call now, yes or no?"); await p.waitForTimeout(200);
+  await said(p, "No."); await said(p, "No."); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => G.live && !G.endAsked && !G.goodbye && !G.idleEnding) && /answered the end-the-call question with other words: the call carries on/.test(await p.log()), "a no to the end-the-call question didn't keep the call going: " + (await p.log()).slice(-300));
+  ok(!(await asks()).slice(n0).some(g => /answering your question "Do you want to end the call now/.test(g)), "the no was handed to Ara as a yes-or-no answer as well (the app answers that question itself): " + JSON.stringify((await asks()).slice(n0)).slice(0, 300));
+  // 3. the question again, "Yes.": Ara's goodbye, then the hang-up; a second stop_conversation meanwhile does nothing more
+  await said(p, "Hmm."); await p.waitForTimeout(150); await ara(p, "stop_conversation", {}); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => G.live && G.endAsked && G.endAsked.at > 0), "the question wasn't asked a second time");
+  await araSays("Do you want to end the call now, yes or no?"); await p.waitForTimeout(200);
+  await p.evaluate(() => { window.__noAutoForce = true; }); await said(p, "Yes."); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => G.live && G.goodbye && G.idleEnding && G.forced && /^Goodbye for now/.test(G.forced.text)) && /Hanging up \(the officer said yes to ending the call \("Yes\."\)\): Ara says goodbye first/.test(await p.log()), "a yes didn't bring the goodbye: " + JSON.stringify(await p.evaluate(() => [G.live, G.goodbye, G.forced && G.forced.text])) + (await p.log()).slice(-300));
+  const r3 = await ara(p, "stop_conversation", {}, 200); ok(r3.ok && r3.already_ending, "a hang-up call while the goodbye is on its way wasn't waved through quietly: " + JSON.stringify(r3).slice(0, 200));
+  await p.fire([{ type: "response.created" }, { type: "response.output_audio.delta", delta: btoa("\0\0\0\0") }, { type: "response.done", response: { status: "completed" } }]);
+  await p.waitForFunction(() => !G.live, null, { timeout: 5000 }).catch(() => {});
+  ok(!(await p.evaluate(() => G.live || G.endAsked)) && /Conversation ended/.test(await p.log()), "the call didn't end after Ara's goodbye, or the question is still armed: " + (await p.log()).slice(-200));
+  await p.evaluate(() => { window.__noAutoForce = false; });
+  // 4. Ruth's task marked done: the reply hands Ara Ruth's next step; her yes opens that step's tool
+  await fresh(); await p.evaluate(() => { window.__noAutoForce = true; });
+  const expect = await p.evaluate(() => nextStepLine(S.contacts.find(c => /Ruth/.test(c.first))));
+  ok(/^The next step in the process to move Ruth to [A-Za-z ]+ is to .*Do you want to do that now, yes or no\?$/.test(expect), "Ruth has no next step in the seed data: " + expect);
+  await said(p, "I have done that update. Can you mark that task as completed?"); await p.waitForTimeout(150);
+  await ara(p, "set_task_status", { task: "Pennsylvania update", status: "done", confirmed: false, contact_name: "Ruth Abernathy" });
+  await said(p, "Yes."); await p.waitForTimeout(150);
+  const yes = await ara(p, "set_task_status", { task: "Pennsylvania update", status: "done", confirmed: true, contact_name: "Ruth Abernathy" });
+  ok(yes.saved && (yes.say || "").includes(`then ask exactly: "${expect}"`) && /Ara is handed Ruth's next step after the task/.test(await p.log()), "the task-done reply didn't carry Ruth's next step: " + JSON.stringify(yes).slice(0, 400));
+  ok(!(yes.ask_exactly) && !(await p.evaluate(() => G.forced && /next step/.test(G.forced.text))), "the next step after the task was scripted by the app, not asked by Ara");
+  await araSays(`Done, that task is closed out. ${expect}`); await p.waitForTimeout(200);
+  await said(p, "Yes."); await p.waitForTimeout(300);
+  const w = await p.evaluate(() => { const w = checkNow("ynWatch"); return w ? { what: w.what, ans: w.ans, step: w.step, guide: w.guide } : null; });
+  ok(w && w.what === "step" && w.ans === "yes" && /move Ruth/.test(w.step) && /That is a yes to this step/.test(w.guide), "the yes to Ruth's next step isn't watched as the step to open (as after a form save): " + JSON.stringify(w));
+  await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy" }); await p.waitForTimeout(200);
+  ok(!(await p.evaluate(() => checkNow("ynWatch"))) && await p.evaluate(() => V && V.action === "plan"), "opening the planned ask after the yes didn't settle the watch: " + JSON.stringify(await p.evaluate(() => [!!checkNow("ynWatch"), V && V.action])));
+  await p.evaluate(() => { cancelForm(); }); await p.waitForTimeout(200);
+  // 5. "What can we do next?" with no form open: the app hands Ara Ruth's next step instead of leaving it to her
+  const n2 = (await asks()).length; await said(p, "What can we do next?"); await p.waitForTimeout(400);
+  ok(/The officer asked what's next: Ara is handed Ruth's next step/.test(await p.log()) && (await asks()).slice(n2).some(g => g.includes(`Ask exactly: "${expect}"`)), "'what can we do next?' wasn't answered with Ruth's next step: " + JSON.stringify((await asks()).slice(n2)).slice(0, 400) + (await p.log()).slice(-200));
+  await p.evaluate(() => { window.__noAutoForce = false; });
+});
 };

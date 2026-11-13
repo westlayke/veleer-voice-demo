@@ -53,7 +53,7 @@ const TOOL_HANDLERS = {
     let c = null;
     if (data.contact_name) { const t = resolveTarget("interaction", data.contact_name); if (t.error) { toolReply(callId, { ok: false, error: t.error }); return; } c = t.contact; }
     else { const o = S.screen === "opp" ? oppById(S.sel.opp) : null;
-      c = (V && V.target && V.target.contact) || (S.screen === "contact" && contactById(S.sel.contact)) || (o && contactById(o.contactId)) || (G.lastSaved && G.lastSaved.contactId && contactById(G.lastSaved.contactId)) || null; }
+      c = (V && V.target && V.target.contact) || (S.screen === "contact" && contactById(S.sel.contact)) || (o && contactById(o.contactId)) || (G.lastSaved && G.lastSaved.contactId && contactById(G.lastSaved.contactId)) || (nextCtxContact()) || null; }
     if (!c) { toolReply(callId, { ok: false, error: "No contact is open. Ask which contact or opportunity they mean, then call say_next_step with the name." }); return; }
     act("step", `${name}: ${nameOf(c)}`); toolReply(callId, { ok: true, contact: nameOf(c), said: "The app said the next step itself; wait for the officer's answer.", ask_exactly: nextStepLine(c) });
   },
@@ -73,8 +73,12 @@ const TOOL_HANDLERS = {
       toolReply(callId, { ok: true, task: t.text, for: taskWhere(t), now: TSTAT[taskStatus(t)], will_become: change, ask_exactly: `Mark '${t.text}'${taskWhere(t) ? " for " + taskWhere(t) : ""}${t.due ? ", due " + fmtDate(t.due) : ""}, as ${change.toLowerCase()}, yes or no?${st === "waiting" && !data.check_back_on ? " The check-back date would be a week from today unless you want another day." : ""}`, next: "The app asked the question itself; don't ask it again. Wait for yes before calling again with confirmed true." });
       return; } // the question is scripted (Oct 25 6:03 PM: Ara announced it and then asked it, "Didn't you just ask me that?")
     const undo = setTaskStatus(t, st, until); go("tasks"); toast(`${change}: ${t.text}`, undo);
-    const meetingish = /follow|call|meet|visit|lunch|coffee|pledge|ask/i.test(t.text);
-    toolReply(callId, { ok: true, saved: true, task: t.text, status: change, say: `Confirm in one short sentence that it's saved${st === "done" && meetingish ? ", then ask whether they'd like to log an interaction for it (for example a call or meeting report)" : ""}.` }); return;
+    const meetingish = /follow|call|meet|visit|lunch|coffee|pledge|ask/i.test(t.text), c = t.contactId ? contactById(t.contactId) : null;
+    G.nextCtx = c ? { contactId: c.id, at: Date.now() } : null; /* "what's next?" and a yes or no after a task change are about this contact */
+    /* Carverhill's 4:29 PM call (Nov 13): after "Done. That task is closed out." Ara stopped; a task change now carries the contact's next step like a form save, asked by Ara */
+    const line = c && st === "done" && !meetingish ? nextStepLine(c) : "";
+    if (line) { act("step", `Ara is handed ${c.first}'s next step after the task: "${line.slice(0, 80)}"`); sayWatch(line, `Confirm in one short sentence that it's saved, then ask exactly: "${line}"`); }
+    toolReply(callId, { ok: true, saved: true, task: t.text, status: change, say: `Confirm in one short sentence that it's saved${st === "done" && meetingish ? ", then ask whether they'd like to log an interaction for it (for example a call or meeting report)" : ""}${line ? `, then ask exactly: "${line}"` : "."}` }); return;
   },
   save_form(callId, data, name) {
     hfSave(callId, data); return;
@@ -137,8 +141,11 @@ const TOOL_HANDLERS = {
   },
   stop_conversation(callId, data, name) {
     /* a hang-up can't be undone: only on the officer's own word about ending (Carverhill's 12:25 PM call, Nov 1: Ara ended the call on a bare "No.") */
-    if (!officerLines(2).some(l => END_WORDS.test(l))) { vlog(`${name}: refused, the officer didn't ask to end the call`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
-      toolReply(callId, { ok: false, error: "The officer didn't ask to end the call. Say you're still here and carry on; if nothing is pending, ask what they'd like to do." }); return; }
+    if (G.idleEnding && G.goodbye) { toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
+    if (!officerLines(2).some(l => END_WORDS.test(l))) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
+      /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
+      G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
+      toolReply(callId, { ok: false, error: `The officer didn't ask to end the call in so many words. Ask exactly: "${END_Q}" and nothing else; the app acts on their answer.`, next: "Ask the question and wait; don't call this tool again until they say yes." }); return; }
     toolReply(callId, { ok: true }, false);
     G.status = "Ending…"; paintCall();
     const waitEnd = Date.now() + 8000;

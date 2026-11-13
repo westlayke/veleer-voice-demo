@@ -240,7 +240,7 @@ function yesNoPending() {
     return { kind: "step", q, step, yes: `That is a yes to this step: "${step}". Open that step now by calling its tool (never save_form), with no question first; the app asks the first question.`, no: `That is a no to that step: don't open it. If they named something else, do that; otherwise ask what they'd like to do.` }; }
   if (NEXT_ASKED_RE.test(q)) return { kind: "next", q,
     yes: `That is a yes to setting the next step now. Ask exactly "${NEXT_OWN_Q}" and nothing else.`, no: `That is a no: the report goes on without a next step. Never ask about a next step again; call the draft tool again (the fields already in stay), and the app takes it from there.` };
-  if (/hang up/i.test(q)) return null; /* the app's own hang-up question: idleAnswer takes it */
+  if (/hang up|end the call now/i.test(q)) return null; /* the app's own hang-up questions: idleAnswer and endAnswer take them */
   if (/yes or no\?$/i.test(q)) return { kind: "other", q, yes: "Act on that yes.", no: "Act on that no." };
   return null;
 }
@@ -251,7 +251,7 @@ function answerGuide(heard) {
   if (p.kind !== "other") checkStart("ynWatch", { what: p.kind, ans: a, step: p.step || "", guide, heardN: G.heardN || 0 });
   return guide; }
 // the officer answered: arm the check for Ara's own reply (the voice service answers on its own; the app only steps in when that reply misses)
-function yesNoHeard(text) { checkEnd("", "ynWatch"); if (V || (G.lastSaved && Date.now() - G.lastSaved.at < 10 * 60e3)) answerGuide(text); }
+function yesNoHeard(text) { checkEnd("", "ynWatch"); if (V || (G.lastSaved && Date.now() - G.lastSaved.at < 10 * 60e3) || (G.nextCtx && Date.now() - G.nextCtx.at < 10 * 60e3)) answerGuide(text); }
 function ynCheck(r) {
   const w = checkNow("ynWatch"); if (!w || !G.live) return;
   if ((G.heardN || 0) > w.heardN) { checkEnd("", "ynWatch"); return; } /* the officer has spoken again (a stale check the machine ends by itself, CHECK_RULES maxMs) */
@@ -290,6 +290,19 @@ function sayCheck(r) {
 // the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,
 // which only took a yes after its own question, asked again)
 function nextAnswerByAra() { if (V && !V.askedNext && NEXT_ASKED_RE.test(askedBefore(2))) { V.askedNext = true; act("step", "Ara asked the next-step question herself: the officer's answer counts"); } }
+// the officer asks what's next with no form open (Carverhill's 4:29 PM call, Nov 13: "What can we do next?" got Ara's menu of things she can do): the app hands Ara the next step for the contact in context
+const NEXT_ASK_BY_OFFICER = /^(so |and )?(what('s| is)( the)? next( step)?|what (can|do|should) (we|i) do (next|now)|what('s| is) (next|now))( for (him|her|them|[a-z]+( [a-z]+)?))?$/; /* the whole line, 8 words at most: dictation that happens to carry "what's next" is not an ask */
+const nextCtxContact = () => G.nextCtx && Date.now() - G.nextCtx.at < 10 * 60e3 ? contactById(G.nextCtx.contactId) : null;
+function nextAskedByOfficer(text) {
+  const t = String(text || "").toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "");
+  if (V || (G.lastHeard && G.lastHeard.repeat) || t.split(" ").length > 8 || !NEXT_ASK_BY_OFFICER.test(t)) return false; /* a form has its own next; a repeated copy of the words is not a second ask */
+  const o = S.screen === "opp" ? oppById(S.sel.opp) : null;
+  const c = (S.screen === "contact" && contactById(S.sel.contact)) || (o && contactById(o.contactId)) || nextCtxContact() || (G.lastSaved && G.lastSaved.contactId && Date.now() - G.lastSaved.at < 10 * 60e3 && contactById(G.lastSaved.contactId)) || null;
+  if (!c) return false;
+  G.nextCtx = { contactId: c.id, at: Date.now() }; /* their yes or no to the handed line is guided (yesNoHeard) */
+  const line = nextStepLine(c), g = `The officer asked what's next for ${c.first}. Ask exactly: "${line}"`;
+  act("step", `The officer asked what's next: Ara is handed ${c.first}'s next step ("${line.slice(0, 80)}")`); sayWatch(line, g); guide(g); return true;
+}
 function nextStepLine(c, closed) {
   if (!c) return "What would you like to do next?";
   if (closed) { const it = typeof attentionItems === "function" ? attentionItems()[0] : null;
