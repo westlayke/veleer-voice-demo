@@ -57,7 +57,7 @@ on:
         default: "all"
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
       runs: ${{ steps.list.outputs.runs }}
@@ -72,7 +72,7 @@ jobs:
             console.log("list=" + JSON.stringify(ps)); console.log("runs=" + JSON.stringify(runs));' >> "$GITHUB_OUTPUT"
   run:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -129,7 +129,7 @@ jobs:
   combine:
     needs: [plan, run]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

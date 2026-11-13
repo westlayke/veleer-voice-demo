@@ -37,7 +37,7 @@ on:
         default: "all"
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       seeds: ${{ steps.m.outputs.seeds }}
     steps:
@@ -45,7 +45,7 @@ jobs:
         run: echo "seeds=$(node -e "const n=Math.max(1,Math.min(20,Number('${{ inputs.machines }}')||20));console.log(JSON.stringify(Array.from({length:n},(_,i)=>i+1)))")" >> "$GITHUB_OUTPUT"
   talk:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
   report:
     needs: talk
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
