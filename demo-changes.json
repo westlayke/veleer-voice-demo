@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Nov 13, 7:55 PM",
+      "change": "Live: the Nov 13, 5:10 PM ET preview build goes to production (release 1.1 plus everything since): the hang-up question on unclear ending words and the wider list of ending phrases, the next step asked after a task is marked done and on \"what's next\", and the scripted-lines switch in the code (its Settings control stays preview-only, so live keeps all lines scripted as before). The \"Hey Ara\" start-up address stays preview-only. Checked first: 172 of 172 preview checks, Patient Pat (100 conversations, 4.3 asks per 10 minutes, 88 Closed Won) and real Ara (20 conversations, 18 saved) with no regression against Nov 1, and the live-page check suite.",
+      "area": "Release",
+      "requestedBy": "Carverhill",
+      "why": "\"Please move these changes to production\" (Nov 13, 7:47 PM ET), after reviewing the Nov 13 fixes and the two harness runs."
+    },
+    {
       "date": "Nov 13, 5:10 PM",
       "change": "From Carverhill's 4:29 PM call: (1) ending the call. Ara had it right, but the app refused her hang-up twice because \"is good for today\" and \"we can be done for today\" (with a thank-you after them) were not on its list of ending phrases. The list now takes good / done / finished / enough for today or for now anywhere in the line, \"we can be done\", \"call it a day\" and \"wrap up\"; and when the words still aren't clear, Ara asks \"Do you want to end the call now, yes or no?\" instead of the app refusing: yes (or \"end the call\") brings her goodbye and the hang-up, anything else carries on. (2) After a task is marked done, Ara now asks the contact's next step in the process (\"The next step in the process to move Ruth to Ask Planning is to add a planned ask. Do you want to do that now, yes or no?\"), as she does after a form save; before she only said the task was closed out and stopped. And \"what's next\" or \"what can we do next\" with no form open gets that same question from the app's side, for the contact on screen or the one whose task just changed, instead of Ara's general menu.",
       "area": "Voice: ending the call, next step",
