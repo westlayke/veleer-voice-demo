@@ -1415,4 +1415,32 @@ test("Grant (Nov 30): the voice line opens while the name is typed", async (p) =
   await p.tap("text=I'd rather type my name"); await p.waitForTimeout(400); await p.fill("#wlName", "Gr"); await p.waitForTimeout(1000); /* once the typing pauses */
   ok(await p.evaluate(() => !!G.warm), "no line was warmed while the name was typed");
 });
+
+test("Optional details named first on every form that offers them (Nov 30, after Tiffany's call): opportunity; a planned ask and a pledge start with theirs filled in, so the details are already in", async (p) => {
+  await signIn(p); await p.waitForFunction(() => G.live, null, { timeout: 8000 });
+  const listed = async (what, re) => { await said(p, "What are the optional details?"); const r = await ara(p, "optional_fields", { step: "start" });
+    ok(r.listed && re.test(r.status || ""), `${what}: the optional details weren't named first: ` + JSON.stringify(r).slice(0, 400)); await p.evaluate(() => cancelForm()); await p.waitForTimeout(200); };
+  // a new opportunity: a contact with a rating and no open opportunity
+  await p.evaluate(() => { G.hands = false; paintCall(); }); /* the new contact is saved by a tap */
+  await ara(p, "show_contact_draft", { first: "Pat", last: "Moss", email: "pat@example.org", mobile: "(555) 010-0150" });
+  await said(p, "Rate them C."); await ara(p, "show_contact_draft", { first: "Pat", last: "Moss", email: "pat@example.org", mobile: "(555) 010-0150", capacity: "C" });
+  for (let i = 0; i < 3 && !(await p.isVisible("[data-act=save]")); i++) await p.waitForTimeout(200);
+  await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  await said(p, "Create an opportunity for Pat."); const ro = await ara(p, "show_opportunity_draft", { contact_name: "Pat Moss" });
+  ok(await p.evaluate(() => V && V.action === "opportunity"), "the opportunity form didn't open: " + JSON.stringify(ro).slice(0, 300));
+  await listed("opportunity", /The optional details are the entity they're most likely to give to, the potential amount and notes\. Do you want to go through them, yes or no\?/);
+  // a planned ask: an opportunity in Cultivation
+  const pl = await p.evaluate(() => { const o = S.opps.find(x => x.stage === "Cultivation"); return o ? nameOf(S.contacts.find(c => c.id === o.contactId)) : null; });
+  ok(pl, "no opportunity in Cultivation in the seed data");
+  await said(p, `Plan an ask for ${pl}.`); await ara(p, "show_ask_plan_draft", { contact_name: pl });
+  /* its one optional detail, the ask type, starts filled in (Outright): nothing is left to list, so the details are already in */
+  await said(p, "What are the optional details?"); const rp = await ara(p, "optional_fields", { step: "start" });
+  ok(!rp.listed && rp.done && /details are in/.test(rp.status || ""), "planned ask: " + JSON.stringify(rp).slice(0, 300)); await p.evaluate(() => cancelForm()); await p.waitForTimeout(200);
+  // a pledge: an opportunity whose ask was made
+  const pg = await p.evaluate(() => { const o = S.opps.find(x => x.stage === "Ask Made") || S.opps.find(x => x.stage === "Cultivation" || x.stage === "Ask Planning"); if (o.stage !== "Ask Made") { o.stage = "Ask Made"; save(); } return nameOf(S.contacts.find(c => c.id === o.contactId)); });
+  await said(p, `Record a pledge for ${pg}.`); await ara(p, "show_pledge_draft", { contact_name: pg });
+  /* its payment plan starts filled in (one payment of the whole amount): nothing is left to list either */
+  await said(p, "What are the optional details?"); const rg = await ara(p, "optional_fields", { step: "start" });
+  ok(!rg.listed && rg.done && /details are in/.test(rg.status || ""), "pledge: " + JSON.stringify(rg).slice(0, 300)); await p.evaluate(() => cancelForm());
+});
 };
