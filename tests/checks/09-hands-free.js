@@ -755,8 +755,8 @@ test("Carverhill's 10:36 AM call (Oct 30): after a drop with no form open Ara sa
   f = await forcedAll(); ok(/the app is saying so itself now, with the next step\. Say nothing/.test(r.note || "") && f[f.length - 1] === `That was already saved. ${saved.next}`, "app mode late yes: " + JSON.stringify({ note: r.note, last: f[f.length - 1] }));
   await p.evaluate(() => { window.__reconnectBy = ""; });
   // 6. Closed Won: the top Needs attention item is recommended, with the yes-or-no question, instead of "what would you like to do next?"
-  const cw = await p.evaluate(() => ({ line: nextStepLine(S.contacts[0], true), top: (attentionItems()[0] || {}).say || "", first: S.contacts[0].first }));
-  ok(cw.top ? cw.line === `That completes the process for ${cw.first}. Next on your list: ${cw.top} Do you want to do that now, yes or no?` : /What would you like to do next\?$/.test(cw.line), "Closed Won line: " + JSON.stringify(cw));
+  const cw = await p.evaluate(() => ({ line: nextStepLine(S.contacts[0], true), list: listNextLine(), top: (attentionItems()[0] || {}).say || "", first: S.contacts[0].first }));
+  ok(cw.top ? cw.line === `That completes the process for ${cw.first}. Would you like to hear what's next on your list, yes or no?` && /^Next on your list: /.test(cw.list) : /What would you like to do next\?$/.test(cw.line), "Closed Won line: " + JSON.stringify(cw)); /* the list only on a yes (Tiffany, Nov 29) */
   // 8. the line drops right after the save line, which is still Ara's last line: she is asked to say it herself (the drop-after-save runs, Oct 30: every one took the app's path)
   await p.evaluate(() => { G.lastSaved.at = Date.now(); G.lastBot = `${G.savedLine}. ${G.lastSaved.nextLine}`; G.lastBotAt = Date.now() - 2000; G.lastHeard = { text: "yes", at: Date.now() - 30000 }; G.staleRbAt = 0; });
   n0 = (await asks()).length; f0 = (await forcedAll()).length; await p.evaluate(() => { G.forced = null; G.pendingForce = null; clearTimeout(G.forceTimer); __ws.onclose({ code: 1006 }); }); await p.waitForTimeout(1800);
@@ -1124,7 +1124,7 @@ test("Carverhill's 10:10 AM call (Nov 1): \"Yes, set a new date\" on a planned a
   const forcedAll = () => p.evaluate(() => __sent.filter(s => /force_message/.test(s)).map(s => JSON.parse(s).item.content[0].text));
   // Elena's planned ask is overdue: the Needs attention line is one sentence, and the next-step line after a Closed Won has no double full stop
   const was = await p.evaluate(() => { const o = S.opps.find(x => /Vasquez/.test(x.name)); o.asks[0].plannedDate = addDays(todayISO(), -5); return fmtDate(o.asks[0].plannedDate); });
-  const top = await p.evaluate(() => ({ say: attentionItems().find(x => x.kind === "opp" && /Vasquez/.test(x.name)).say, line: nextStepLine(S.contacts.find(c => c.first === "Elena"), true) }));
+  const top = await p.evaluate(() => ({ say: attentionItems().find(x => x.kind === "opp" && /Vasquez/.test(x.name)).say, line: listNextLine() }));
   ok(top.say === `Elena Vasquez's $40,000 planned ask was due ${was}: make the ask or set a new date.`, "the overdue-ask line isn't one sentence: " + top.say);
   ok(!/\.\./.test(top.line) && /set a new date\. Do you want to do that now, yes or no\?$/.test(top.line) && !/Ask date passed/.test(top.line), "the next-step line doubles up or has a double full stop: " + top.line);
   // "Yes, set a new date": Ara sends the name only; the app blanks the date and asks for it, with no optional-details offer
@@ -1338,5 +1338,81 @@ test("Carverhill's 4:29 PM call (Nov 13): 'good for today' ends the call at once
   const n2 = (await asks()).length; await said(p, "What can we do next?"); await p.waitForTimeout(400);
   ok(/The officer asked what's next: Ara is handed Ruth's next step/.test(await p.log()) && (await asks()).slice(n2).some(g => g.includes(`Ask exactly: "${expect}"`)), "'what can we do next?' wasn't answered with Ruth's next step: " + JSON.stringify((await asks()).slice(n2)).slice(0, 400) + (await p.log()).slice(-200));
   await p.evaluate(() => { window.__noAutoForce = false; });
+});
+
+test("Tiffany and Grant (Nov 29-30): no save on a talked-over read-back, the undo offer, ask before leaving an unsaved form, the optional details named, payments as a count, the list on a yes, the held ask", async (p) => {
+  await signIn(p); await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { window.__quietMic = true; G.audioEver = true; });
+  // 1. the officer talks over the read-back: their words aren't a yes, save_form is refused, and nothing is saved
+  await said(p, "Add a task for Ruth to send her the board deck by December 4.");
+  let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the board deck", due: "2026-12-04" });
+  ok(/Yes to save, or no to change something\?$/.test(r.read_back || ""), "no read-back: " + JSON.stringify(r).slice(0, 300));
+  await p.evaluate(() => { G.bot = ""; G.lastBot = (G.forced && G.forced.text) || G.lastBot; if (G.ctx) G.playHead = G.ctx.currentTime + 4; });
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(150);
+  ok(/The officer talked over the read-back/.test(await p.log()), "the talk-over wasn't noticed: " + (await p.log()).slice(-300));
+  await said(p, "Actually, Ara."); await p.waitForTimeout(300);
+  r = await ara(p, "save_form", { confirmed: true });
+  ok(r.ok === false && /talked over the read-back/.test(r.error || "") && !(await state(p)).tasks.some(t => t.text === "Send Ruth the board deck"), "the form was saved over the talked-over read-back: " + JSON.stringify(r).slice(0, 300));
+  ok(await p.evaluate(() => !appYes("Actually, Ara") && !appYes("Actually, wait")), "\"Actually, Ara\" still counts as a yes");
+  await p.evaluate(() => { G.playHead = 0; cancelForm(); G.saveCheck = null; }); await p.waitForTimeout(200);
+  // 2. "go back" just after a hands-free save: Ara offers the undo, and a yes undoes it
+  const undo = await p.evaluate(() => { G.lastSave = { hf: true, at: Date.now() }; return undoOffer("Actually, Ara, I want to go back."); });
+  ok(undo && /Ara offers the undo/.test(await p.log()), "no undo offer after a change of mind: " + (await p.log()).slice(-200));
+  await p.evaluate(() => { G.lastSave = null; });
+  // 3. another form while the interaction report has the officer's answers: Ara asks whether to finish it first; no drops it
+  await said(p, "Log a phone call with Ruth. We talked about her family.");
+  await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", meetingType: "Phone call", summary: "We talked about her family." });
+  await said(p, "Move Ruth to the next stage.");
+  r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Call Ruth" });
+  ok(r.ok === false && /isn't saved yet\. Do you want to finish it first, yes or no\?/.test(r.error || "") && await p.evaluate(() => V && V.action === "interaction"), "the unsaved report was left without a question: " + JSON.stringify(r).slice(0, 300));
+  await said(p, "No."); r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Call Ruth" });
+  ok(await p.evaluate(() => V && V.action === "task") && /it is dropped, nothing saved/.test(await p.log()), "a no didn't drop the report and open the task: " + JSON.stringify(r).slice(0, 300));
+  await p.evaluate(() => cancelForm()); await p.waitForTimeout(200);
+  // 4. "What are the optional details?": Ara names them first, then asks whether to go through them
+  await said(p, "Add a new contact, Pat Whitfield, pat@example.org. Rate her C.");
+  await ara(p, "show_contact_draft", { first: "Pat", last: "Whitfield", email: "pat@example.org", capacity: "C" });
+  await said(p, "What are the optional details?");
+  r = await ara(p, "optional_fields", { step: "start" });
+  ok(r.listed && /The optional details are .*how you met.*the Ally or Do Not Contact flags\. Do you want to go through them, yes or no\?/.test(r.status || ""), "the optional details weren't named first: " + JSON.stringify(r).slice(0, 400));
+  await p.evaluate(() => cancelForm()); await p.waitForTimeout(200);
+  // 5. a one-payment pledge reads "one payment of $50,000", never "$1"
+  const rb = await p.evaluate(() => { const d = { installments: 1, frequency: "One payment", firstAmount: 50000, firstDue: "2026-12-02" }; return [planSpoken(d), fieldShown(ACTIONS.pledge.fields.find(f => f.k === "installments"), 1)]; });
+  ok(/^one payment of \$50,000, due /.test(rb[0]) && rb[1] === "1", "the payment plan still reads as money: " + JSON.stringify(rb));
+  // 5b. a next step the check can't place is confirmed with the officer only when its verb is theirs ("ask her for"), never an invented one
+  const vs = await p.evaluate(() => { const r0 = G.recent; G.recent = ["Ara: When is it due?", "Officer: I want to ask her for 50,000 at the end of next week."]; const out = [verbSaid("Ask Pat for $50,000"), verbSaid("Follow up on her interest")]; G.recent = r0; return out; });
+  ok(vs[0] === true && vs[1] === false, "the next-step confirm takes the wrong steps: " + JSON.stringify(vs));
+  // 6. after Closed Won, the next task is read only on a yes
+  const won = await p.evaluate(() => { const c = S.contacts[0]; return nextStepLine(c, true); });
+  ok(/That completes the process for \w+\. (Would you like to hear what's next on your list, yes or no\?|What would you like to do next\?)$/.test(won), "the Closed Won line goes straight to the list: " + won);
+  // 7. an ask said in Qualification is kept: after the move to Cultivation the next step offers it back, already filled
+  const who = await p.evaluate(() => { const o = S.opps.find(x => x.stage === "Cultivation"); if (!o) return null; o.stage = "Qualification"; save(); const c = S.contacts.find(c => c.id === o.contactId); return nameOf(c); });
+  ok(who, "no opportunity in Cultivation in the seed data");
+  await said(p, `Plan an ask for ${who} of 50,000 dollars in the national C3 by December 15.`);
+  r = await ara(p, "show_ask_plan_draft", { contact_name: who, amount: 50000, fund: "Citizens Alliance C3", plannedDate: "December 15" });
+  ok(r.ok === false && /still in Qualification/.test(r.error || "") && await p.evaluate(() => G.held && G.held.data.amount == 50000), "the ask wasn't held: " + JSON.stringify(r).slice(0, 300));
+  const line = await p.evaluate((who) => { const o = S.opps.find(x => x.stage === "Qualification"); o.stage = "Cultivation"; save(); return nextStepLine(S.contacts.find(c => nameOf(c) === who)); }, who);
+  ok(/^The next step is to go back to the \$50,000 ask you started for \w+ and plan it with what you already told me\. Do you want to do that now, yes or no\?$/.test(line), "the next step doesn't offer the held ask: " + line);
+  await p.says(line); await p.waitForTimeout(200); await said(p, "Yes."); await p.waitForTimeout(200);
+  await ara(p, "show_ask_plan_draft", { contact_name: who });
+  const d = await p.evaluate(() => V && V.action === "plan" ? Object.assign(readDraft(), { n: toNum(readDraft().amount) }) : null);
+  ok(d && d.n === 50000 && d.plannedDate && /C3/.test(d.fund || "") && await p.evaluate(() => !G.held), "the held ask wasn't filled in again: " + JSON.stringify(d));
+  await p.evaluate(() => cancelForm());
+});
+
+test("Tiffany and Grant (Nov 29-30): \"Welcome back\" after the app was hidden, never \"the line dropped\"; two failed starts say the voice service is out", async (p) => {
+  await signIn(p, "Grant"); await p.waitForFunction(() => G.live, null, { timeout: 8000 });
+  const back = await p.evaluate(() => [backLine(true), backLine(false), reconnectLine(true, ""), reconnectLine(false, "")]);
+  ok(back[0] === "Welcome back, Grant." && back[1] === "Sorry, I lost you for a moment." && /never say the line dropped/.test(back[2]) && /Say "Welcome back, Grant\."/.test(back[2]) && !/Sorry, I lost you/.test(back[2]) && /don't say "welcome back"/.test(back[3]), "the lines after a lock: " + JSON.stringify(back).slice(0, 400));
+  const n = await p.evaluate(() => __sent.length);
+  await p.evaluate(() => contextAsk("reconnect", { kind: "last line", line: "How can I help, Grant?", q: "How can I help, Grant?", who: "Grant" }, true)); await p.waitForTimeout(200);
+  const g = await p.evaluate((n) => __sent.slice(n).map(s => JSON.parse(s)).filter(e => e.type === "response.create" && e.response && e.response.instructions).map(e => e.response.instructions).join(" "), n);
+  ok(/Say exactly "Welcome back, Grant\." \(never that the line dropped\)/.test(g) && !/Say sorry/.test(g), "Ara's guidance after a lock: " + g.slice(0, 300));
+  await p.evaluate(() => checkEnd("", "ctxWatch"));
+  const t = await p.evaluate(() => { startFailed(); const a = document.getElementById("toastHost").textContent; startFailed(); return [a, document.getElementById("toastHost").textContent]; });
+  ok(/Try again in a moment/.test(t[0]) && /The voice service isn't available right now\. Please try again later\./.test(t[1]), "the failed-start toasts: " + JSON.stringify(t));
+});
+
+test("Grant (Nov 30): the voice line opens while the name is typed", async (p) => {
+  await p.tap("text=I'd rather type my name"); await p.waitForTimeout(400); await p.fill("#wlName", "Gr"); await p.waitForTimeout(1000); /* once the typing pauses */
+  ok(await p.evaluate(() => !!G.warm), "no line was warmed while the name was typed");
 });
 };

@@ -328,6 +328,39 @@ function onTool(callId, name, args, held) {
   if (Object.hasOwn(TOOL_HANDLERS, name)) { TOOL_HANDLERS[name](callId, data, name); return; }
   draftTool(callId, name, data);
 }
+// another form while the open one has the officer's answers but isn't saved (Tiffany, Nov 29: "Move Pat to cultivation", said as the next step, opened
+// the cultivation decision and then a new opportunity, and the interaction report was set aside without a word): Ara asks whether to finish it first.
+// A yes carries on with it; a no drops it and the new form opens on Ara's next call.
+function leaveForm(callId, tool) {
+  const A = ACTIONS[V.action], B = ACTIONS[tool.action], who = V.target && V.target.contact ? V.target.contact.first : "", lv = V.leaveAsk;
+  if (lv && lv.tool === tool.name && (G.heardN || 0) > lv.heardN) { const a = followAnswer(officerLines(1)[0] || "");
+    if (a) V.leaveAsk = null; else if ((G.heardN || 0) > lv.heardN + 2) V.leaveAsk = null; /* answered, or other talk since: the question is closed */
+    if (a === "no") { act("step", `The officer said no to finishing the ${A.title} form: it is dropped, nothing saved`); cancelForm(); return false; }
+    if (a === "yes") { toolReply(callId, { ok: false, opened: false, error: `The officer wants to finish the open ${A.title} form first, so the ${B.title} form wasn't opened. Carry on with the open form: ask the question it still needs.` }); return true; } }
+  const q = `The ${formName(A)}${who ? " for " + who : ""} isn't saved yet. Do you want to finish it first, yes or no?`;
+  const stage = /next step/i.test(askedBefore(2)) ? `First say in one sentence that a next step is a task for the officer (for example, calling ${who || "them"} next week), and that the ${B.title.replace(/\?$/, "").toLowerCase()} comes after this form is saved. ` : "";
+  V.leaveAsk = { tool: tool.name, heardN: G.heardN || 0 }; act("step", `${tool.name} held: the open ${A.title} form isn't saved, so Ara asks whether to finish it first`); sayWatch(q, `${stage}Ask exactly: "${q}"`);
+  toolReply(callId, { ok: false, opened: false, error: `The open ${A.title} form has the officer's answers but is NOT saved, so the ${B.title} form wasn't opened. ${stage}Ask exactly: "${q}" If they say yes, carry on with the open form. If they say no, call ${tool.name} again and the app drops the open form.` });
+  return true;
+}
+// an ask said while the opportunity was still in Qualification: the app keeps what the officer said, and after the move to Cultivation
+// the next step offers that ask back, already filled (Tiffany, Nov 29: she had to say the whole $50,000 ask again)
+const HELD_MS = 15 * 60000;
+function holdAsk(action, contact, data) {
+  const d = {}; Object.keys(data).forEach(k => { if (!["contact_name", "which", "which_date"].includes(k) && data[k] != null && data[k] !== "") d[k] = ACTIONS[action].fields.some(f => f.k === k && f.type === "date") ? normDate(data[k]) || data[k] : data[k]; });
+  if (!Object.keys(d).length) return;
+  G.held = { action, contactId: contact.id, data: d, at: Date.now() }; act("step", `${ACTIONS[action].title} for ${nameOf(contact)} held until the move to Cultivation: ${Object.keys(d).join(", ")}`);
+}
+const heldFor = (c) => { const h = G.held, o = h && c && h.contactId === c.id && Date.now() - h.at < HELD_MS ? openOpp(c.id) : null; return o && o.stage === "Cultivation" ? h : null; }; /* the move it waited for has happened */
+/* the held values the officer already said count as said; the evidence rule would drop them, said several turns back. One use only. */
+function heldValues(action, contact, data) {
+  const h = heldFor(contact); if (!h || h.action !== action) return null; G.held = null;
+  const keep = {}; Object.keys(h.data).forEach(k => { if (data[k] == null || data[k] === "" || String(data[k]) === String(h.data[k])) { keep[k] = h.data[k]; delete data[k]; } });
+  vlog(`${action}: kept from before the move to Cultivation: ${Object.keys(keep).join(", ") || "nothing"}`); return keep;
+}
+/* the next step's own verb is in the officer's last lines ("Ask Pat for $50,000" after "I want to ask her for 50,000"): Ara put their words in order, she
+   didn't invent a step (Oct 25: "Follow up on his interest" was never said), so the app has her confirm it rather than drop it */
+const verbSaid = (step) => { const v = (String(step).toLowerCase().match(/[a-z]+/) || [""])[0]; return v.length > 2 && new RegExp("\\b" + v + "\\b").test(officerLines(3).join(" ").toLowerCase()); };
 // a draft tool: open or update the form on screen with what Ara heard
 const JUST_SAID_MS = 4000; // the officer's transcript can land in the same second as the tool call it should have been part of
 const ASK_AMOUNT_RE = /(amount|figure|size) of the ask|the ask (was|is|were) for|ask amount|change the ask|asked (her|him|them) for/i;
@@ -341,9 +374,10 @@ function draftTool(callId, name, data) {
       return true; }
     guide(`The officer's yes saved the ${p.title} form first (${p.line}); say so in a few words before going on.`); return false; };
   // the open form settles first (its save can be what makes the next form possible), unless this tool is the open form under its routed name (Oct 28 4:41 PM call: "credit card" on the routed gift form was refused as a new form)
-  if (V && V.action !== tool.action && voiceRule(V.action).routedFrom !== tool.action && settle()) return;
+  const otherForm = V && V.action !== tool.action && voiceRule(V.action).routedFrom !== tool.action;
+  if (otherForm && (settle() || (V && V.fromVoice.size && leaveForm(callId, tool)))) return; /* the yes can save the open form: V is then gone */
   const target = resolveTarget(tool.action, data.contact_name, { date: data.which_date ? normDate(data.which_date) : "", which: data.which, noNameGuard: true });
-  if (target.error) { toolReply(callId, { ok: false, error: target.error }); return; }
+  if (target.error) { if (target.held) holdAsk(tool.action, target.held, data); toolReply(callId, { ok: false, error: target.error }); return; }
   if (target.route) { tool = TOOLS.find(t => t.action === target.route); delete data.fund; } // Record gift in Commitment: applied to the pledge
   // a new form opens only when the officer asked for it, or said yes to Ara offering it (Carverhill, Oct 25: "always prompt me to go to the next step")
   if ((!V || V.action !== tool.action) && typeof formAskedFor === "function" && !formAskedFor(tool.action)) { const A0 = ACTIONS[tool.action];
@@ -373,8 +407,16 @@ function draftTool(callId, name, data) {
     if (last && followAnswer(last) === "yes" && (!String(data.nextStep || "").trim() || data.nextStep === s.text)) { followKeep = { nextStep: s.text, nextDue: data.nextDue || s.due }; delete data.nextStep; delete data.nextDue; vlog(`${name}: follow-up task "${s.text}" by ${s.due}: the officer said yes to the app's suggestion`); } }
   // every value must trace to the officer's words, a $0 amount, an invented rating and the interaction report's substantive flag, next step and outcome included (validate.js)
   if (data.fund) { const f = fundFromSpoken(data.fund); if (f !== data.fund) { vlog(`${name}: entity "${data.fund}" -> ${f}`); data.fund = f; } } /* before the evidence rule, so a spoken name already on the form as the record name counts as already there (12:09 AM call, Nov 1) */
+  // a next step the officer confirmed after the app was unsure of it (nextConfirm below) counts as said
+  const nc = V && V.action === tool.action && V.nextConfirm, last1 = officerLines(1)[0] || "";
+  if (nc && (G.heardN || 0) > nc.heardN && followAnswer(last1) !== "yes") V.nextConfirm = null; /* only the reply to the confirm question counts; a no or their own step ends it */
+  let confirmKeep = null; if (nc && V.nextConfirm && (G.heardN || 0) > nc.heardN && followAnswer(last1) === "yes" && (!String(data.nextStep || "").trim() || data.nextStep === nc.nextStep)) { confirmKeep = { nextStep: nc.nextStep, nextDue: data.nextDue || nc.nextDue }; delete data.nextStep; delete data.nextDue; V.nextConfirm = null; vlog(`${name}: next step "${nc.nextStep}": the officer said yes to it`); }
+  const heldKeep = heldValues(tool.action, target.contact, data);
+  const araNext = String(data.nextStep || "").trim() ? { nextStep: data.nextStep, nextDue: data.nextDue || "" } : null;
   applyEvidence(tool.action, data, name).forEach(x => (data._dropped = data._dropped || []).push(x));
   if (followKeep) Object.assign(data, followKeep);
+  if (confirmKeep) Object.assign(data, confirmKeep);
+  if (heldKeep) Object.assign(data, heldKeep);
   // the voice model doesn't send texting permitted on a new contact (seen Oct 24: eight tries, never sent): take it from the officer's own words
   if ((tool.action === "contact" || tool.action === "editContact") && data.permText === undefined) { const t = officerSaidTexting(); if (t !== null) { data.permText = t; vlog(`${name}: texting ${t ? "permitted" : "not permitted"}, from the officer's words`); } }
   if ((tool.action === "interaction" || tool.action === "ask") && !String(data.summary || "").trim() && !(V && V.action === tool.action && V.data && String(V.data.summary || "").trim())) {
@@ -426,7 +468,7 @@ function draftTool(callId, name, data) {
   const missingFields = A.fields.filter(f => (f.req || condReq.has(f.k)) && !f.fixed && fieldBlank(f, d[f.k]));
   const missing = missingFields.map(f => f.k === "campaign" && d.fund ? `Campaign (${d.badCampaign ? d.badCampaign + " isn't a campaign for " + d.fund + "; " : ""}the entity, ${d.fund}, is already set; its campaign is ${campaignsFor(d.fund).join(" or ")})` : f.label);
   // what is already on the form (filled in by the app from earlier records, or said before), so Ara never asks for it again
-  const onForm = A.fields.filter(f => !f.fixed && f.type !== "bool" && !empty(d[f.k])).map(f => `${f.label}: ${f.type === "money" ? money(d[f.k]) : f.type === "date" ? dateSaid(d[f.k]) : d[f.k]}`);
+  const onForm = A.fields.filter(f => !f.fixed && f.type !== "bool" && !empty(d[f.k])).map(f => `${f.label}: ${f.type === "date" ? dateSaid(d[f.k]) : fieldShown(f, d[f.k])}`);
   delete d.badCampaign;
   // a contact needs an email or a mobile; when the officer said there is no email (or no mobile), only the other one is asked for (Oct 27 spoken run)
   const oneOf = !!R.needsOneOf, noEmail = oneOf && officerSaidNone("email"), noMobile = oneOf && officerSaidNone("mobile");
@@ -471,6 +513,11 @@ function draftTool(callId, name, data) {
       return; }
     const { status, ...rest } = out;
     const q = out.ask_exactly || nextQ;
+    // the app couldn't tell whether the officer gave the next step Ara filled in: Ara asks them to confirm it, rather than it being dropped (Tiffany, Nov 29)
+    if (nextQ && !out.ask_exactly && araNext && !awaitingAsk(tool.action, d) && needed.every(x => /^next step/i.test(x)) && verbSaid(araNext.nextStep)) { V.nextConfirm = Object.assign({ heardN: G.heardN || 0 }, araNext); V.askedNext = "own";
+      const cq = `Is the next step "${araNext.nextStep}"${normDate(araNext.nextDue) ? `, due ${dateSaid(normDate(araNext.nextDue))}` : ""}, yes or no?`;
+      act("step", "The app couldn't tell whether the officer gave the next step Ara filled in: Ara asks them to confirm it"); sayWatch(cq, `Ask exactly: "${cq}"`);
+      toolReply(callId, Object.assign(rest, { status: `Ask exactly: "${cq}" If they say yes, call this tool again with exactly that nextStep and nextDue ${normDate(araNext.nextDue) || "(ask when it's due)"}; if they say no, ask "${NEXT_OWN_Q}" and use their words.` })); return; }
     if (nextQ && !out.ask_exactly) { V.askedNext = true;
       act("step", "The next step Ara filled in was dropped: the app asks its own next-step question"); }
     toolReply(callId, Object.assign(rest, { ask_exactly: `${notCaught(needed)}${q ? " " + q : ""}`, next: (nextQ && !out.ask_exactly ? `The app asked whether to set the next step itself. After the answer, call this tool again with nextStep and nextDue, in the officer's words; if they say no, go on without one. ` : "") + (out.next || status) })); };

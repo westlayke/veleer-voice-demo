@@ -86,7 +86,7 @@ function resolveTarget(action, spoken, sel = {}) {
     if (opp.stage !== "Qualification") return { error: `${opp.name} is already in ${opp.stage}. Say so and offer what comes next there.` };
     const m = cultMissing(contact); if (m.length) return { error: `${opp.name} can't move to Cultivation yet: it still needs ${m.join(" and ")}. Offer to log a meeting.` };
   }
-  if ((action === "plan" || action === "ask") && opp.stage === "Qualification") return { error: qual };
+  if ((action === "plan" || action === "ask") && opp.stage === "Qualification") return { error: qual, held: contact }; /* held: the voice flow keeps what was said (heldAsk) */
   if (action === "plan" && opp.stage === "Ask Planning") return { error: `${opp.name} already has an ask planned for ${fmtDate(latestAsk(opp).plannedDate)}. Offer to record the ask once it's made.` };
   if (action === "plan" && ["Ask Made", "Commitment"].includes(opp.stage)) return { error: `${opp.name} is already in ${opp.stage}; an ask has been made. Offer to record ${opp.stage === "Commitment" ? "a gift on the pledge" : "the pledge or a gift"} instead.` };
   if (action === "ask" && opp.stage === "Commitment") return { error: `${opp.name} already has a pledge recorded (Commitment). Offer to record a gift on the pledge.` };

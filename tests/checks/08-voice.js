@@ -141,7 +141,7 @@ test("xAI review items (Oct 28): service idle timer, streaming transcription, tr
 });
 test("Ara: an interaction report keeps only what the officer said (substantive, outcome, next step are dropped when invented, kept when said)", async (p) => {
   await signIn(p);
-  await said(p, "I met Ken Ito this morning, we talked about the gala and the North Dakota work.");
+  await said(p, "I met Ken Ito in person this morning, we talked about the gala and the North Dakota work.");
   let r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: "2026-10-25", meetingType: "In person", summary: "Met Ken this morning; talked about the gala and the North Dakota work.", substantive: true, outcome: "Interested, continue cultivation", nextStep: "Follow up on Ken's interest in the North Dakota work", nextDue: "2026-11-01" });
   let d = await p.evaluate(() => V && V.data);
   ok(d && !d.nextStep && !d.nextDue && !d.outcome && !d.substantive, "fields the officer never said stayed on the form: " + JSON.stringify(d && { nextStep: d.nextStep, outcome: d.outcome, substantive: d.substantive }));
@@ -258,7 +258,7 @@ test("Evidence rule: a value the officer never said is left off the form and nam
   ok((await p.inputValue("#f_summary")).length > 5, "the summary (free text) was wrongly dropped");
   await said(p, "It was in person."); r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", meetingType: "In person" });
   ok((await p.inputValue("#f_meetingType")) === "In person", "a meeting type the officer gave was not kept");
-  await p.tap("[data-act=cancel]").catch(() => {}); await p.waitForTimeout(300);
+  await p.evaluate(() => cancelForm()); await p.waitForTimeout(300); /* dropped: since Nov 30 an unsaved report isn't left without Ara asking */
   await said(p, "Plan an ask for Ruth, the Idaho C4, ten thousand dollars, in December.");
   r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "C.A. Idaho PAC", amount: 25000, plannedDate: "2026-12-01" });
   ok((await p.inputValue("#f_amount")) === "", "an amount the officer never said stayed on the form: " + (await p.inputValue("#f_amount")));
@@ -1243,7 +1243,7 @@ test("Ara: a tool call that lands before the officer's transcript waits for it (
   await ev(p, { type: "response.function_call_arguments.done", call_id: "hold1", name: "show_interaction_draft", arguments: JSON.stringify({ contact_name: "Ken Ito", date: "2026-10-25", meetingType: "In person", summary: "Met Ken this morning; talked about the gala." }) });
   await p.waitForTimeout(600);
   ok(await p.evaluate(() => !V), "the form opened before the officer's transcript arrived");
-  await said(p, "I met Ken Ito this morning, we talked about the gala.");
+  await said(p, "I met Ken Ito in person this morning, we talked about the gala.");
   await ev(p, { type: "response.done", response: { status: "completed" } }); await p.waitForTimeout(500);
   let d = await p.evaluate(() => V && V.data);
   ok(d && d.meetingType === "In person", "the meeting type the officer said was dropped (the call did not wait for the transcript): " + JSON.stringify(d && { meetingType: d.meetingType }));

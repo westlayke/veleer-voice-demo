@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Nov 30, 6:13 PM",
+      "change": "Preview: fixes from Tiffany's Nov 29 and Grant's Nov 30 calls. \"A meeting\" or \"we met\" no longer counts as In person, and Ara never claims a form default. Talking over the read-back is never a yes (\"Actually\" isn't one either), and a change of mind just after a save gets an undo offer. Before another form replaces one with unsaved answers, Ara asks whether to finish it first. \"Ask her for...\" counts as a next step, the next-step question stays open past a cut-off line, and a next step in the officer's own words is confirmed rather than dropped. A one-payment pledge reads \"one payment of $50,000, due Dec 2\", never \"$1\". Asked what the optional details are, Ara names them first, and the FAQ says their order. After Closed Won, Ara asks whether to hear what's next on the list. An ask said while the opportunity was in Qualification is kept and offered back, already filled, after the move to Cultivation. The voice line opens while the name is typed, and a new phone fetches its slow-reply lines on opening. After the app was hidden, Ara says \"Welcome back\", never that the line dropped. Two failed starts in a row say the voice service isn't available.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "\"go ahead and make the changes in the voice demo you recommend for Tiffany's items 1 to 9, and both fixes you propose for Grant's issues as well\" (Nov 30, 5:38 PM ET), after reviewing the tester issues write-up."
+    },
+    {
       "date": "Nov 13, 7:55 PM",
       "change": "Live: the Nov 13, 5:10 PM ET preview build goes to production (release 1.1 plus everything since): the hang-up question on unclear ending words and the wider list of ending phrases, the next step asked after a task is marked done and on \"what's next\", and the scripted-lines switch in the code (its Settings control stays preview-only, so live keeps all lines scripted as before). The \"Hey Ara\" start-up address stays preview-only. Checked first: 172 of 172 preview checks, Patient Pat (100 conversations, 4.3 asks per 10 minutes, 88 Closed Won) and real Ara (20 conversations, 18 saved) with no regression against Nov 1, and the live-page check suite.",
       "area": "Release",
