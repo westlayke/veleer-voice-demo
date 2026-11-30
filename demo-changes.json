@@ -2,7 +2,7 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
-      "date": "Nov 30, 6:45 PM",
+      "date": "Nov 30, 6:29 PM",
       "change": "Live: the Nov 30, 6:13 PM ET preview build goes to production, with the fixes from Tiffany's Nov 29 and Grant's Nov 30 calls (see the preview row below). Checked first: 175 of 175 preview checks and 173 of 173 on the live page.",
       "area": "Release",
       "requestedBy": "Carverhill",
