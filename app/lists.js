@@ -88,7 +88,7 @@ const LIST_WORDS = {
   campaign: Object.fromEntries(CAMPAIGNS.map(c => [c, c === "National" ? /\bnational\b|\bnation ?wide\b|\bfederal\b|\bcountry ?wide\b/ : new RegExp("\\b" + listEsc(listText(c)) + "\\b")])), /* "the state one" is read against the entity's own campaigns in listMatch */
   status: { "To do": /\bto do\b|\bnot started\b|\bnot done\b|\bopen\b|\breopen|\bundo\b|\bback to\b/, "In progress": /\bin progress\b|\bstarted\b|\bworking on\b|\bunder ?way\b|\bbegun\b|\bdoing\b/,
     "Waiting": /\bwait|\bon hold\b|\bblocked\b|\bpending\b|\bheld up\b/, "Done": /\bdone\b|\bfinished\b|\bcomplete|\bwrapped up\b|\btaken care of\b/ },
-  meetingType: { "In person": /\bin person\b|\bmet\b|\bmeeting\b|\blunch\b|\bcoffee\b|\bdinner\b|\bbreakfast\b|\boffice\b|\bvisit|\bface to face\b|\bevent\b|\bparty\b|\bdropped by\b|\bstopped by\b|\bhouse\b|\bhome\b/,
+  meetingType: { "In person": /\bin person\b|\blunch\b|\bcoffee\b|\bdinner\b|\bbreakfast\b|\boffice\b|\bvisit|\bface to face\b|\bevent\b|\bparty\b|\bdropped by\b|\bstopped by\b|\bhouse\b|\bhome\b/, /* not "met" or "meeting": they don't say how (Tiffany, Nov 29: "log a meeting with Pat" was taken as In person, and the type never asked) */
     "Event": /\bevent\b|\bgala\b|\bparty\b|\breception\b|\bfundraiser\b|\bconference\b|\bluncheon\b|\bbanquet\b|\bopening\b|\bceremony\b/, "Email": /\bemail|\be-mail|\bwrote\b|\breplied\b|\bmessage\b|\bnote\b/,
     "Phone call": /\bphone\b|\bcall(ed|s)?\b|\brang\b|\bdialed\b/, "Video call": /\bvideo\b|\bzoom\b|\bteams\b|\bfacetime\b|\bgoogle meet\b|\bonline\b|\bvirtual/ },
   response: { "Accepted": /\baccept|\bagreed\b|\bsaid yes\b|\byes to\b|\bcommitted\b|\bhe's in\b|\bshe's in\b|\bthey're in\b|\bhanded\b|\bcheck\b|\bcheque\b|\bpledged\b|\bgave\b|\bwrote\b/,

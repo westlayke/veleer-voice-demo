@@ -86,12 +86,12 @@ function namedLoad() { let st = null; try { st = JSON.parse(localStorage.getItem
 function decodeNamed() { const c = G.ctx; if (!c) return; Object.entries(namedRaw).forEach(([t, b]) => { if (!namedBuf[t] && b) c.decodeAudioData(b.slice(0)).then(buf => { namedBuf[t] = buf; }).catch(() => {}); }); }
 // fetched once per name (the key holder keeps each line 30 days, so the second phone with the same name waits on nobody), never while a line is down
 async function prepNamedLines(why) {
-  const n = officerFirst(); if (G.namedBusy || lineIs("down") || !navigator.onLine) return; namedLoad();
+  const n = officerFirst(); if (G.namedBusy) { G.namedAgain = why; return; } if (lineIs("down") || !navigator.onLine) return; namedLoad(); /* a call while busy runs straight after (a name typed while the app-open fetch runs) */
   const want = namedTexts(n).filter(t => !namedRaw[t]); if (!want.length) { decodeNamed(); return; }
   G.namedBusy = true; let got = 0, fail = "";
   for (const t of want) { try { const r = await fetch(tokenUrl() + "/tts", { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE }, body: JSON.stringify({ text: t, voice: NAMED_VOICE }), signal: AbortSignal.timeout(15000) }); /* the demo code too: without it the key holder refused every line (Oct 28, never fetched on any phone) */
     if (!r.ok || !/audio/.test(r.headers.get("content-type") || "")) { fail = "answer " + r.status; continue; } const b = await r.arrayBuffer(); if (b.byteLength) { namedRaw[t] = b; got++; } } catch (e) { fail = e && e.name === "TimeoutError" ? "no answer in 15 s" : "no connection"; } }
-  G.namedBusy = false;
+  G.namedBusy = false; if (G.namedAgain) { const w = G.namedAgain; G.namedAgain = ""; setTimeout(() => prepNamedLines(w), 0); }
   if (!got && fail) vlog(`Phone lines not fetched (${why}): ${fail}; the stock recordings stand in`); /* voice log only: an activity row here kept resetting the log batch timer (the "fetched" row is the sign it worked) */
   if (got) { const lines = {}; namedTexts(n).forEach(t => { if (namedRaw[t]) lines[t] = bufb64(namedRaw[t]); }); try { localStorage.setItem(NAMED_KEY, JSON.stringify({ name: n, lines })); } catch (e) {}
     vlog(`${got} phone lines${n ? " with " + n + "'s name" : ""} fetched (${why})`); act("step", `${got} phone line${got === 1 ? "" : "s"}${n ? " with " + n + "'s name" : ""} fetched (${why}): the phone keeps them for a dead spot or a slow reply`); }
@@ -255,6 +255,14 @@ function warmLine() {
 }
 function takeWarm() { const w = G.warm; G.warm = null; if (!w) return null; if (w.ws && (w.ws.readyState > 1 || Date.now() - w.at > WARM_MAX_MS)) { try { w.ws.close(); } catch (e) {} w.ws = null; } return w; }
 document.addEventListener("pointerdown", (e) => { if (!G.live && e.target.closest("[data-act2=mic], [data-act4=voice], [data-act4=welcome-ok], #rsmGo")) warmLine(); }, { passive: true });
+/* the name box too: the line opens while the name is typed, so Ara can greet soon after Start (Grant, Nov 30: 4.7 s to the greeting on a new phone);
+   a warmed line closes after WARM_MAX_MS, and the next key opens another */
+document.addEventListener("input", (e) => { if (e.target.id !== "wlName") return; clearTimeout(G.warmTyped); G.warmTyped = setTimeout(() => { if (!G.live && e.target.isConnected && e.target.value.trim()) warmLine(); }, 700); }); /* once the typing pauses, with the name as typed; not once Start has closed the box */
+/* two starts in a row that never opened: the voice service itself is out (Tiffany, Nov 29: 11 of 12 taps failed while the xAI credit had run out),
+   so the toast says so rather than "try again" */
+const START_FAILS_MS = 5 * 60000; let startFails = [];
+function startFailed() { const now = Date.now(); startFails = startFails.filter(t => now - t < START_FAILS_MS).concat(now);
+  toast(startFails.length >= 2 ? "The voice service isn't available right now. Please try again later." : `Couldn't connect to ${PROV().name} voice. Try again in a moment.`); }
 /* ---------- the voice line: opened at the start, and opened again when it drops (a phone in a car loses signal) ---------- */
 function openSocket(token, first, second, warm) {
   // a line opened again within 25 minutes picks up the same conversation (xAI keeps it 30 minutes)
@@ -277,7 +285,7 @@ function openSocket(token, first, second, warm) {
     setTimeout(() => { if (G.live && G.ws === ws && ws.readyState === 0) { netLog(`Voice line didn't open in ${OPEN_TIMEOUT_MS / 1000} s`); reconnect("the line didn't open"); } }, OPEN_TIMEOUT_MS);
   }
   ws.onopen = () => {
-    if (ws.opened) return; ws.opened = true; /* a warmed line that was already open is told once */
+    if (ws.opened) return; ws.opened = true; startFails = []; /* a warmed line that was already open is told once */
     if (G.ws !== ws && !(second && G.tries && G.tries.has(ws))) return;
     if (G.tries) G.tries.forEach(o => { if (o !== ws) { try { o.onclose = null; o.close(); } catch (e) {} } }); G.tries = null; G.ws = ws; G.lockResume = false;
     if (ws.warmed && warm && warm.cfg) { G.sentRules = warm.cfg.rules; G.sentCtx = warm.cfg.ctx; /* sent at the touch; only what changed since goes again */
@@ -310,7 +318,7 @@ function openSocket(token, first, second, warm) {
     netLog(`Voice line closed (code ${ev && ev.code}${ev && ev.reason ? ", " + String(ev.reason).slice(0, 120) : ""})${opened ? "" : " before it opened"}`);
     if (document.visibilityState === "hidden") { if (G.hiddenAt) { lockPause("the line closed by itself"); return; } interrupted("connection closed while away", "The connection closed while the app was in the background."); return; } // locked: the line reopens when the app is back
     if (!opened && ws.resumed) { G.convId = null; act("step", "Couldn't pick up the same conversation: opening a new one"); reconnect("the conversation couldn't be picked up"); return; }
-    if (!opened && !G.drops && !G.lockResume) { endCall("couldn't connect"); toast(`Couldn't connect to ${PROV().name} voice. Try again in a moment.`); return; }
+    if (!opened && !G.drops && !G.lockResume) { endCall("couldn't connect"); startFailed(); return; }
     if (opened && G.drops && Date.now() - (G.openedAt || 0) > STABLE_MS) { vlog("the line had been up a while: reconnect count starts afresh"); G.drops = 0; }
     reconnect("the voice line dropped");
   };
@@ -395,7 +403,7 @@ async function openAgain(lock) {
     const back = lock ? "Line reopened" : "Reconnected", say = (line, why) => { G.justNow = { text: reconnectLine(lock, line) + (fp ? " " + fp.where : ""), at: Date.now() };
       act("step", `${back}: ${why}`);
       whenIdle("instr");
-      syncWait(() => forceSay(`Sorry, I lost you for a moment. ${line}`)); }; /* the sorry line goes once the service has confirmed Ara's state for the new line (or after SYNC_RECEIPT_MS), so she has the picture before the officer answers (Carverhill, Oct 29) */
+      syncWait(() => forceSay(`${backLine(lock)} ${line}`)); }; /* the sorry line goes once the service has confirmed Ara's state for the new line (or after SYNC_RECEIPT_MS), so she has the picture before the officer answers (Carverhill, Oct 29) */
     if (fp && fp.ask) { if (fp.arm) fp.arm();
       // the line the old line never started ("Rating B is on the form. Save it, or...") is what the officer missed: it is said in full when it ends in the same
       // question, else its lead goes before the form's question. Ara says it, the app checks her reply (Carverhill, Oct 31 5:43 PM: "I don't want the app saying things")
@@ -403,14 +411,18 @@ async function openAgain(lock) {
       const lead = pf && !same && /\?\s*$/.test(pf) ? pf.slice(0, pf.length - pq.length).trim() : pf && !/\?\s*$/.test(pf) ? pf.trim() : "";
       const line = `${typeof formIntro === "function" ? formIntro() + " " : ""}${same ? pf.trim() : (lead ? lead + " " : "") + fp.ask}`;
       if (RECONNECT_BY() === "ara") { G.justNow = { text: reconnectLine(lock, "") + " " + fp.where, at: Date.now() }; act("step", `${back}: Ara is asked to say where we were herself (form${pf ? ", with the line the old line never played" : ""}); the app checks her reply`); whenIdle("instr");
-        const w = lastLineContext(line); w.kind = "form"; syncWait(() => contextAsk("reconnect", w)); }
+        const w = lastLineContext(line); w.kind = "form"; syncWait(() => contextAsk("reconnect", w, lock)); }
       else say(line, `the app says where we are and asks the pending question itself (${fp.where})`); } /* "We're on the interaction report for Elon." first: the officer may have been away a while */
     else if (pf) say(pf, "the app says the scripted line the old line never started");
     else { const q = lastQuestion();
       const w = q.where && q.where.kind !== "none" ? q.where : /last line again itself|last question again itself|form was saved/.test(q.why) ? lastLineContext(q.line) : null; /* her last line, or the app's own save line, is said by Ara too (real-Ara and Patient Pat drops after a save, Oct 30: every one took the app's path) */
-      if (w && RECONNECT_BY() === "ara") { G.justNow = { text: reconnectLine(lock, ""), at: Date.now() }; act("step", `${back}: Ara is asked to say where we were herself (${w.kind}); the app checks her reply`); whenIdle("instr"); syncWait(() => contextAsk("reconnect", w)); } /* Ara composes it from "Where we are" in her instructions; the app's line is the floor after CONTEXT_ASKS misses */
+      if (w && RECONNECT_BY() === "ara") { G.justNow = { text: reconnectLine(lock, ""), at: Date.now() }; act("step", `${back}: Ara is asked to say where we were herself (${w.kind}); the app checks her reply`); whenIdle("instr"); syncWait(() => contextAsk("reconnect", w, lock)); } /* Ara composes it from "Where we are" in her instructions; the app's line is the floor after CONTEXT_ASKS misses */
       else { say(q.line, q.why); if (q.then) guide(q.then); } } }); /* no form open: the app still says the whole line, so Ara can't stop after the sorry (9:45 AM call, Oct 29: 12 s of dead air); q.then = the officer's heard answer, for Ara to act on */
 }
+// the first words after the line comes back: "Welcome back" when the officer had only locked the phone or switched away (Grant, Nov 30: "the line
+// dropped" after he switched away for 5 s); the sorry for a real drop
+const backLine = (lock) => { const n = typeof officerFirst === "function" ? officerFirst() : ""; return lock ? `Welcome back${n ? ", " + n : ""}.` : "Sorry, I lost you for a moment."; };
+const BACK_RE = /^((Sorry, I lost you for a moment|Welcome back(, [^.]+)?)\.\s*)+/i; /* backLine's words, stripped wherever a line is said again */
 // After a drop (Oct 31: with a form open too), Ara herself says where we were (Carverhill, 10:36 AM call Oct 30: "she always needs to explain what we were doing", and
 // "How do we make it so Ara, not the app, plays these messages"): the app asks her for it, checks the reply (the person named, her closing question the
 // pending one, no open "what would you like to do") and asks again up to CONTEXT_ASKS times; then its own scripted line is the floor. The same check
@@ -421,8 +433,8 @@ const RECONNECT_BY = () => window.__reconnectBy || (typeof S !== "undefined" && 
 // save line; every other line goes to Ara as guidance with the say-check (one nudge). Settings on the preview, or window.__scripted in the harnesses.
 const SCRIPTED = () => window.__scripted || (typeof S !== "undefined" && S.settings && S.settings.scripted) || "all";
 function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
-function contextAsk(kind, w) {
-  const guide = `The line was down and is back. Say sorry in a few words, then say in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
+function contextAsk(kind, w, lock) {
+  const guide = `${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
   contextWatch(kind, Object.assign({ guide }, w)); act("step", `Ara is asked to say where we were herself (${kind}, 1 of ${CONTEXT_ASKS})`); askReply(guide);
 }
 function contextCheck(r) {
@@ -439,7 +451,7 @@ function contextCheck(r) {
   const why = open ? "asked an open question" : !named ? `didn't name ${c.need.who}` : "didn't ask the pending question";
   if (c.tries >= CONTEXT_ASKS) { act("step", `Ara didn't say where we were in ${CONTEXT_ASKS} tries (${why}, "${bot.slice(0, 80)}"): the app stops asking and says nothing (Carverhill, Nov 1: no app lines in new fixes)`); guardFired("Ara didn't say where we were", `"${bot.slice(0, 80)}"`); checkEnd("", "ctxWatch"); return; }
   /* the retry asks only for what was missing, never a second sorry; the last try gives her the sentence word for word, still in her own voice (Carverhill, Nov 1) */
-  const where = (c.need.q && c.line.endsWith(c.need.q) ? c.line.slice(0, -c.need.q.length) : c.line).replace(/^Sorry, I lost you for a moment\.\s*/i, "").trim().replace(/"/g, "'"), say = `${where} ${c.need.q}`.trim();
+  const where = (c.need.q && c.line.endsWith(c.need.q) ? c.line.slice(0, -c.need.q.length) : c.line).replace(BACK_RE, "").trim().replace(/"/g, "'"), say = `${where} ${c.need.q}`.trim();
   c.tries++; const last = c.tries >= CONTEXT_ASKS; act("step", `Ara's reply ${why} ("${bot.slice(0, 80)}"): asked again for where we were (${c.tries} of ${CONTEXT_ASKS}${last ? ", the sentence word for word" : ", the missing part only"})`);
   const g = last ? `Your last reply ("${bot.slice(0, 100)}") ${why}. Don't say sorry again. Say exactly this, word for word, and nothing else: "${say}"`
     : `Your last reply ("${bot.slice(0, 100)}") ${why}. Don't say sorry again and don't repeat yourself. Say only: "${say}" Never ask what they'd like to do or what's next.`;
@@ -451,7 +463,7 @@ function lastLineContext(line) { const w = typeof whereWeAre === "function" ? wh
 function lastQuestion() {
   // her last line may itself be the app's reconnect line: a second drop with no word from the officer must not stack the sorry (Patient Pat on the real
   // line, Oct 29: five in a row)
-  const bot = String(G.lastBot || "").trim().replace(/^(Sorry, I lost you for a moment\.\s*)+/, "").replace(/\s*(You said: "[^"]*"\.|I didn't catch your answer\.|Then you started to say something\. Can you repeat what you said\?)\s*$/, ""), heardAt = G.lastHeard && G.lastHeard.at || 0, answered = heardAt > 0 && heardAt >= (G.lastBotAt || 0);
+  const bot = String(G.lastBot || "").trim().replace(BACK_RE, "").replace(/\s*(You said: "[^"]*"\.|I didn't catch your answer\.|Then you started to say something\. Can you repeat what you said\?)\s*$/, ""), heardAt = G.lastHeard && G.lastHeard.at || 0, answered = heardAt > 0 && heardAt >= (G.lastBotAt || 0);
   const asked = /\?\s*$/.test(bot) && bot.length > 3 && bot.length <= 220; // Ara had asked something: the whole line is said again, so the officer knows where they were (Carverhill, 3:57 PM call Oct 29: "Could you say that again?" alone left him asking "say what again?")
   // Carverhill, 4:15 PM Oct 29: "Could you say that again?" after a statement sounded like a request to repeat the statement
   const statement = !asked && bot.length > 3 && bot.length <= 220 ? { line: `${bot} Then you started to say something. Can you repeat what you said?`, why: "the app says Ara's last line (a statement) again and asks for what the officer had started to say" } : { line: "Could you say that again?", why: "the app asks the officer to repeat what they said" };
@@ -469,7 +481,7 @@ function lastQuestion() {
 }
 // after a drop the app no longer rebuilds Ara's memory of the call (what was said, what was saved): she resumes her own conversation and the
 // tool guards refuse anything stale; the one thing the app adds is its own pending form question (Carverhill, Oct 28: hold the state, don't reprogram hers)
-const reconnectLine = (lock, said) => `${lock ? "The officer's phone was locked for a moment and the app reopened the line to you" : "The connection to the officer dropped for a moment (they may be driving) and the app reconnected you"}. Carry on where you were. ${G.spokeInGap ? "The officer was talking while the line was down and you didn't hear it: ask them to say that again. " : ""}If they ask whether you're there, say yes in two words and carry on; don't say "welcome back"${spookyMode() || xmasMode() ? ", and don't turn the theme on again or announce it" : ""}. ${said ? `The app has just said, in your voice, "Sorry, I lost you for a moment. ${said}": don't say it or anything like it again, wait for the officer's answer.` : `Say "Sorry, I lost you for a moment." with no ${spookyMode() ? "spooky" : xmasMode() ? "festive" : "other"} aside, then ask just one question: the one still waiting for an answer, if any, else the next one needed.`} Anything already saved stays saved; never redo it.`;
+const reconnectLine = (lock, said) => `${lock ? "The officer locked the phone or switched away from the app for a moment, and the app reopened the line to you when they came back" : "The connection to the officer dropped for a moment (they may be driving) and the app reconnected you"}. Carry on where you were. ${G.spokeInGap ? "The officer was talking while the line was down and you didn't hear it: ask them to say that again. " : ""}If they ask whether you're there, say yes in two words and carry on; ${lock ? "never say the line dropped" : 'don\'t say "welcome back"'}${spookyMode() || xmasMode() ? ", and don't turn the theme on again or announce it" : ""}. ${said ? `The app has just said, in your voice, "${backLine(lock)} ${said}": don't say it or anything like it again, wait for the officer's answer.` : `Say "${backLine(lock)}" with no ${spookyMode() ? "spooky" : xmasMode() ? "festive" : "other"} aside, then ask just one question: the one still waiting for an answer, if any, else the next one needed.`} Anything already saved stays saved; never redo it.`;
 // while the line is down the phone itself speaks, since Grok can't: "The line dropped..." at 5 s, "Still trying..." at 12 s and every 10 s after (Carverhill, Oct 25: he had no idea what was going on)
 function linePrep() { // fetch and decode the recorded lines, so they can play the moment the line drops
   Object.entries(LINE_FILES).forEach(([k, f]) => { if (!lineRaw[k]) lineRaw[k] = fetch((ON_PREVIEW ? "preview/" : "app/") + "sounds/" + f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); });

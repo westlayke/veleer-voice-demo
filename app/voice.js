@@ -59,6 +59,7 @@ function officerResponse() {
 // the last few officer lines, newest last, and the line Ara said just before the officer's latest
 /* the officer's own words about ending the call; the ambiguous ones only as the whole end of a line ("that's it" also skips an optional field, "I'm done with this contact" is a cancel) */
 const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?(,? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?)[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
+function araLines(n = 3) { return (G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-n).map(l => l.replace(/^[^:]+: /, "")).join(" "); } /* Ara's last n lines, whoever spoke between them */
 function officerLines(n = 4) { return (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-n).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
 function askedBefore(n = 1) { const r = G.recent || [];
   let i = r.length - 1;
@@ -227,9 +228,9 @@ function grokInstructions() {
 - After a save the app itself says it's saved and the next step, then "Do you want to do that now, yes or no?": don't repeat it. Yes opens that step (its tool, never save_form); "no, <something>" means do that; a bare no is answered by the app. Never ask an open "what would you like to do?" or "what's next?" when a next step exists. After a drop, say where we were ("Where we are" under Right now) before the pending question. Never ask if they want to stop or are done. Never start another task on your own. If they want to stop, say a brief goodbye and call stop_conversation.
 - You can see saves: the app tells you each one and lists them under Right now. If the officer asks whether something saved, answer from that; never say you can't see saves.
 ### Task by task
-- New contact: always ask for their email and their mobile number (one at a time, skipping any already given); a contact needs at least one to save. Then the app has you ask once whether they'd like to add more details; if yes, call optional_fields with step start and let the app lead: it asks one question at a time and fills in each answer itself. Pass every answer to optional_fields (step answer, their words as value); "skip" and "that's enough" are steps skip and stop. Never list the optional fields or jump ahead of the app's questions. The same goes for a new opportunity's optional details.
+- New contact: always ask for their email and their mobile number (one at a time, skipping any already given); a contact needs at least one to save. Then the app has you ask once whether they'd like to add more details; if yes, call optional_fields with step start and let the app lead: it asks one question at a time and fills in each answer itself. Pass every answer to optional_fields (step answer, their words as value); "skip" and "that's enough" are steps skip and stop. Don't list the optional fields (asked: step start) or jump ahead. The same goes for a new opportunity's optional details.
 - Existing contact: to change their details call show_contact_edit_draft with only what changes; never use show_contact_draft for someone who is already a contact.
-- Logging a meeting (show_interaction_draft) or recording an ask (show_ask_result_draft): if the officer hasn't said how it happened, ask "Was it in person, a phone call, or a video call?" Always pass date (resolved, e.g. yesterday) and meetingType; left out, the draft shows today and In person.
+- Logging a meeting (show_interaction_draft) or recording an ask (show_ask_result_draft): if the officer hasn't said how it happened, ask "Was it in person, a phone call, or a video call?" Always pass date (resolved, e.g. yesterday); meetingType once said. No defaults: unsaid values are mistakes.
 - A substantive meeting whose outcome isn't Not interested or Referred elsewhere needs a next step and its due date, and so does an ask unless the investor declined: if not said, explain in one sentence that it becomes a Task for them, then ask whether they want to set it now and what it is and when it's due, before asking them to save. Never suggest the step, the date or the way of contacting anyone.
 - Booking a future meeting is show_meeting_draft (ask for the day and start time if not said). After they tap Add to Google Calendar, Google Calendar opens and the conversation ends.
 - Adding a task: always ask for the due date if none was said ("When is it due?"). If the contact has an open opportunity and the officer hasn't said, ask whether the task is for the contact or for their opportunity.
@@ -394,7 +395,7 @@ function act(role, text, sess) {
 // what was in a form when Save was tapped, for the activity log (the privacy notice says so)
 function formLog(A, d, fromVoice, typed) {
   const parts = A.fields.map(f => { const v = d[f.k]; if (v === null || v === undefined || v === "" || (f.type === "bool" && !v && !(f.k in d))) return "";
-    const shown = f.type === "bool" ? (v ? "yes" : "no") : f.type === "money" ? money(v) : String(v);
+    const shown = f.type === "bool" ? (v ? "yes" : "no") : fieldShown(f, v);
     return `${f.label}: ${shown}${fromVoice && fromVoice.has(f.k) ? " (by voice)" : ""}`; }).filter(Boolean);
   return `${A.title}${typed ? " (opened by tapping)" : ""}. ${parts.join("; ")}`;
 }
@@ -1006,7 +1007,7 @@ function onEvent(e) {
     smSend("WORDS", { text: e.transcript });
     act("user", e.transcript);
     recent("Officer", e.transcript);
-    if ((typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript))) {} else if (!(typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) && !voiceCommand(e.transcript) && typeof nextStepNo === "function") nextStepNo(e.transcript);
+    if ((typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript)) || (typeof undoAnswer === "function" && undoAnswer(e.transcript))) {} else if (!(typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) && !voiceCommand(e.transcript) && !(typeof undoOffer === "function" && undoOffer(e.transcript)) && typeof nextStepNo === "function") nextStepNo(e.transcript);
     if (typeof yesNoHeard === "function") yesNoHeard(e.transcript);
     if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(e.transcript);
     if (typeof heardAsk === "function" && heardAsk(e.transcript)) guide("The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); }
@@ -1020,7 +1021,7 @@ function onEvent(e) {
     if (typeof lineHeard === "function") lineHeard(G.bot); } /* real Ara run, Oct 29: 13 "said twice" rows were a words-only response followed by its sounded copy */
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else { clearTimeout(G.askWatch);
         G.askWatch = null;

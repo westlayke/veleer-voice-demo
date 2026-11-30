@@ -25,10 +25,12 @@ function ratedIn(lines, asked) {
 // did the officer say whether it was substantive (the word itself, or a yes/no to a question that used it)? Oct 25 consistency run: Grok marked 2 of 6 reports substantive on its own
 function substantiveIn(lines, asked) { const ls = lines.slice(-3); if (ls.some(t => /\bsubstantive\b/.test(t))) return true;
   const last = ls[ls.length - 1] || ""; return /\bsubstantive\b/.test(asked || "") && (hfYes(last) || /\b(no|not|wasn't|nope)\b/.test(last)); }
-// did the officer give a next step (an action word in their words, or an answer to a next-step question)? Oct 25: Grok invented "Follow up on James's interest"
+// did the officer give a next step (an action word in their words, or an answer to a next-step question)? Oct 25: Grok invented "Follow up on James's interest".
+// The question counts while it is still open, though a later line of Ara's was cut short (Tiffany, Nov 29: "I want to ask her for 50,000 ... at the end of
+// next week" came after Ara's cut-off " it due?" and was dropped): `asked` carries Ara's last few lines once the app has asked it
 function nextStepIn(lines, asked) { const ls = lines.slice(-4), last = ls[ls.length - 1] || "";
   if (/\b(next step|follow[- ]?up|follow up|what's next)\b/.test(asked || "") && last.split(/\s+/).length >= 2 && !/\b(no|none|nothing|not sure|don't know)\b/.test(last)) return true;
-  return ls.some(t => /\b(next step|follow[- ]?up|call (him|her|them|back)|give (him|her|them) a call|phone (him|her|them)|meet(ing)?|lunch|coffee|dinner|breakfast|send (him|her|them)?|email (him|her|them)?|text (him|her|them)|visit|drop by|stop by|check (in|back)|reach out|invite|schedule|set up|get back|circle back|touch base|task|remind|tour|introduce|proposal|deck|materials)\b/.test(t)); }
+  return ls.some(t => /\b(next step|follow[- ]?up|ask (him|her|them) for|ask for|make (the|an) ask|plan the ask|call (him|her|them|back)|give (him|her|them) a call|phone (him|her|them)|meet(ing)?|lunch|coffee|dinner|breakfast|send (him|her|them)?|email (him|her|them)?|text (him|her|them)|visit|drop by|stop by|check (in|back)|reach out|invite|schedule|set up|get back|circle back|touch base|task|remind|tour|introduce|proposal|deck|materials)\b/.test(t)); }
 // the question Ara (or the app) just asked listed this option, and the officer's short reply names it: that is the answer, whatever
 // the phrase table knows (Carverhill, 4:18 PM Oct 29: a phrase list always misses the next phrasing; the question asked is the stronger evidence)
 function optionAnswered(label, lines, asked) {
@@ -48,7 +50,7 @@ const HF_NO = /^(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b|\b(don'
 // the app asked its own yes/no question: a short reply (4 words or fewer) that isn't a no, a question or a command counts as yes, whatever the
 // words ("looks good", "lock it in", "it was") (Oct 29 phrase-list review: a yes list always misses the next phrasing)
 const appYes = (text) => { const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
-  if (/\?\s*$/.test(String(text)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara)\b/.test(t) || (typeof HEARD_WORDS !== "undefined" && HEARD_WORDS.test(String(text)))) return false; /* a question is never a yes: "Are you there?" saved a gift (6:23 PM call, Oct 29) */
+  if (/\?\s*$/.test(String(text)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || (typeof HEARD_WORDS !== "undefined" && HEARD_WORDS.test(String(text)))) return false; /* a question is never a yes: "Are you there?" saved a gift (6:23 PM call, Oct 29); nor is "Actually, Ara", the start of a change of mind (Tiffany, Nov 29) */
   if (hfYes(t)) return true;
   if (namesField(t)) return false; /* "The amount": what to change, not a yes */
   if (!t || t.split(" ").length > 4 || HF_NO.test(t) || /^(no|nope|nah|not|never|don't|dont|what|which|how|why|when|where|who|say|repeat|undo|cancel|wait|hold|hang|stop|skip|back|change|hmm|um|uh|huh|pardon|sorry)\b/.test(t) || /\b(no|not|don't|dont|wrong|change|undo|cancel|wait|again|driving|parked|drive|hands|free|bug|help|goodbye|bye)\b/.test(t)) return false; /* "I'm driving" is a switch, not a yes */
@@ -109,7 +111,7 @@ function fieldEvidence(action, f, v, data, lines, ctx = {}) {
   if (f.k === "capacity") return ratedIn(lines, ctx.asked); // the voice model tends to fill in a rating nobody gave (usually E)
   if (INTERACTION_ONLY.has(f.k)) { if (action !== "interaction") return null; // Grok marks reports substantive, picks outcomes and invents next steps on its own (Oct 25 consistency run, 2 of 6)
     if (f.k === "substantive") return ctx.askedSubst ? true : substantiveIn(lines, ctx.asked);
-    if (f.k === "nextStep") return nextStepIn(lines, ctx.asked);
+    if (f.k === "nextStep") return nextStepIn(lines, `${ctx.asked || ""} ${ctx.askedNext || ""}`);
     return listHeard("outcome", v, lines.slice(-4), ctx.asked) === true; } /* lists.js: the outcome words table, over the last four lines */
   const all = lines.join(" \n ");
   if (f.k === "fund") return listHeard("fund", v, lines); /* lists.js: the same words the answer-taker hears ("C-3" for National C3, Oct 31) */
@@ -135,7 +137,7 @@ function fieldSaidIn(action, f, lines) {
 function applyEvidence(action, data, name) {
   const A = ACTIONS[action]; if (!A) return [];
   const lines = G.live ? evidenceLines() : []; // nothing said yet in this call (or a typed test): nothing to check against, except a $0
-  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
+  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.askedNext && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
   const dropped = [], trio = {};
   const pre = voiceRule(action).prefilled || [];
   A.fields.forEach(f => {

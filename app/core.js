@@ -25,6 +25,7 @@ function spokenAmount(raw) {
 }
 // "Oct 25 (today)": the model misread a same-day due date as tomorrow (Oct 25 call), so dates are handed back with their day word
 const dayWord = (iso) => { const t = typeof todayISO === "function" ? todayISO() : ""; if (!iso || !t) return ""; const d = Math.round((new Date(iso) - new Date(t)) / 86400000); return d === 0 ? "today" : d === 1 ? "tomorrow" : d === -1 ? "yesterday" : ""; };
+const fieldShown = (f, v) => f.type === "money" ? (f.num ? String(toNum(v) || v) : money(v)) : String(v); /* a count kept in a money field (a pledge's number of payments) is shown as a number, not "$1" (Tiffany, Nov 29) */
 const dateSaid = (iso) => { const w = dayWord(iso); return fmtDate(iso) + (w ? ` (${w})` : ""); };
 /* the next-step question, as the app words it or as Ara words it herself ("Do you want to set that now, and if so, what is it and when is it due?", next-step-no run, Nov 1) */
 const NEXT_ASKED_RE = /set (it|that|one) now|set (a|the) next step|next step.*yes or no|what is it and when is it due/i; /* never "What's the next step, and when is it due?" itself: that is the detail question after a yes */
