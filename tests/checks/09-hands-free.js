@@ -1112,7 +1112,7 @@ test("Carverhill's 12:09 AM call (Nov 1): \"Let's set a new date\" with Ara send
   await said(p, "November 21st."); r = await ara(p, "show_ask_plan_edit_draft", { contact_name: "Elena Vasquez", plannedDate: "2026-11-21" });
   ok(await p.evaluate(() => V.data.plannedDate === "2026-11-21"), "the said date wasn't taken: " + JSON.stringify(r));
   /* the entity on the form from an earlier answer stays and is not reported as left out when a later tool call repeats it (since the 10:10 AM fix the finished edit is read back at once, so the officer's no keeps it open) */
-  ok(/^Edit planned ask for Elena Vasquez: Planned ask date: Nov 21, was /.test(r.read_back || ""), "the finished edit wasn't read back as the change: " + JSON.stringify(r));
+  ok(/^Edit planned ask for Elena Vasquez: Planned ask date: November 21, was /.test(r.read_back || ""), "the finished edit wasn't read back as the change: " + JSON.stringify(r));
   await said(p, "No, the amount is twelve thousand."); r = await ara(p, "show_ask_plan_edit_draft", { contact_name: "Elena Vasquez", plannedDate: "2026-11-21", fund: "New Hampshire C4", amount: 12000 });
   ok(!/Left out[^.]*entity/.test(await p.log()) && await p.evaluate(() => /New Hampshire/.test(V.data.fund)), "the entity already on the form was reported left out: " + (await p.log()).slice(-600));
   ok(/Amount: \$12,000, was \$40,000\. Yes to save/.test(r.read_back || ""), "the amount change wasn't read back with the date change: " + JSON.stringify(r));
@@ -1135,7 +1135,7 @@ test("Carverhill's 10:10 AM call (Nov 1): \"Yes, set a new date\" on a planned a
   ok(/planned ask date is blanked on the Edit planned ask form/.test(await p.log()), "the blanking wasn't logged: " + (await p.log()).slice(-300));
   // the date said: the read-back is the change only, then a yes saves it with no amount check
   await said(p, "November 21st."); r = await ara(p, "show_ask_plan_edit_draft", { contact_name: "Elena Vasquez", plannedDate: "2026-11-21" });
-  ok(r.saved === false && r.read_back === `Edit planned ask for Elena Vasquez: Planned ask date: Nov 21, was ${was}. Yes to save, or no to change something?`, "the read-back isn't the change only: " + JSON.stringify(r));
+  ok(r.saved === false && r.read_back === `Edit planned ask for Elena Vasquez: Planned ask date: November 21, was ${await p.evaluate((w) => toSpoken(w), was)}. Yes to save, or no to change something?`, "the read-back isn't the change only: " + JSON.stringify(r));
   await said(p, "Yes."); await p.waitForTimeout(600);
   let st = await state(p), o = st.opps.find(x => /Vasquez/.test(x.name));
   ok(o.asks[0].plannedDate === "2026-11-21" && !(await forcedAll()).some(t => /Just to be sure, the amount/.test(t)), "the date change didn't save on one yes, or the amount was checked: " + JSON.stringify([o.asks[0].plannedDate, (await forcedAll()).slice(-2)]));
@@ -1442,5 +1442,120 @@ test("Optional details named first on every form that offers them (Nov 30, after
   /* its payment plan starts filled in (one payment of the whole amount): nothing is left to list either */
   await said(p, "What are the optional details?"); const rg = await ara(p, "optional_fields", { step: "start" });
   ok(!rg.listed && rg.done && /details are in/.test(rg.status || ""), "pledge: " + JSON.stringify(rg).slice(0, 300)); await p.evaluate(() => cancelForm());
+});
+
+/* Ara's reply that carries a tool call, with a few words while the call goes out (the voice service's own pattern) */
+const araAck = (p, name, args, ack) => p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: ack }, { type: "response.function_call_arguments.done", call_id: "t" + Math.random(), name, arguments: JSON.stringify(args) }, { type: "response.done", response: { status: "completed" } }]);
+
+test("Grant, Dec 3: the substantive question is judged on Ara's reply after the tool's answer, not on her few words with the call: no nudge, no 'taking a moment', asked once", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await said(p, "Log a video call with Ruth, today.");
+  await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-12-03", meetingType: "Video call" });
+  await said(p, "I shared the Red Wall plan and she was very excited.");
+  await araAck(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", summary: "Shared the Red Wall plan; she was very excited." }, "Capturing her excitement."); await p.waitForTimeout(350);
+  ok(await p.evaluate(() => !!checkNow("sayWatch")), "the substantive question wasn't handed to Ara with the check");
+  ok(!/nudged once/.test(await p.log()), "Ara's few words with the tool call were judged as missing the question: " + (await p.log()).slice(-400));
+  await p.says("Was it a substantive interaction, one that moved the relationship forward, yes or no?"); await p.waitForTimeout(150);
+  ok(/Ara asked the question herself: "Was it a substantive/.test(await p.log()) && await p.evaluate(() => !checkNow("sayWatch") && !G.asked), "Ara's question wasn't counted, or a reply request is still waiting: " + (await p.log()).slice(-400));
+  // a nudge already sent, then Ara's own earlier reply asks it: the app stops waiting on the nudge's reply (no "Ara's taking a moment", no second ask)
+  await p.evaluate(() => { sayWatch("Is that right?", "Ask exactly: \"Is that right?\""); });
+  await p.says("Noted."); await p.waitForTimeout(150);
+  ok(/Ara's reply didn't ask "Is that right\?" \("Noted\."\): nudged once/.test(await p.log()), "a plain reply without the question wasn't nudged: " + (await p.log()).slice(-300));
+  await p.evaluate(() => { G.asked = true; }); /* the nudge's reply request, not answered yet */
+  await p.says("Is that right?"); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => !G.asked && !G.askWatch), "the app kept waiting on the nudge's reply after Ara asked the question");
+  // and if the nudge's reply starts after she asked (with sound), it is cut as a doubled answer
+  await p.evaluate(() => { G.spokeSince = Date.now() + 5; }); await p.waitForTimeout(20);
+  await p.fire([{ type: "response.created" }]); await p.waitForTimeout(100);
+  ok(/Grok started a second answer to the same ask; cut it off/.test(await p.log()), "the nudge's late reply wasn't cut: " + (await p.log()).slice(-300));
+});
+
+test("Grant, Dec 3, every form: a tool call's few words never count as a missed question (middle path, all questions with Ara)", async (p) => {
+  await p.evaluate(() => { window.__scripted = "fewer"; });
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  const forms = [["show_contact_draft", { first: "Jeremy", last: "Smith" }, "Add a contact, Jeremy Smith."],
+    ["show_task_draft", { contact_name: "Ruth Abernathy" }, "Add a task for Ruth."],
+    ["show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-12-03" }, "Log a meeting with Ruth today."],
+    ["show_opportunity_draft", { contact_name: "Jeremy Smith" }, "Create an opportunity for Jeremy Smith."],
+    ["show_ask_plan_draft", { contact_name: "Ruth Abernathy" }, "Add a planned ask for Ruth."],
+    ["show_pledge_draft", { contact_name: "Ruth Abernathy" }, "Record a pledge from Ruth."],
+    ["show_gift_draft", { contact_name: "Ruth Abernathy" }, "Record a gift from Ruth."]];
+  let armed = 0;
+  for (const [name, args, words] of forms) {
+    await p.evaluate(() => { V = null; renderOverlay(); G.lastSaved = null; checkEnd("", "sayWatch"); });
+    await said(p, words);
+    const n0 = (await p.log()).length;
+    await araAck(p, name, args, "On it."); await p.waitForTimeout(350);
+    const w = await p.evaluate(() => { const c = checkNow("sayWatch"); return c ? c.q : ""; });
+    ok(!/nudged once/.test((await p.log()).slice(n0)), `${name}: the tool call's few words were nudged: ` + (await p.log()).slice(n0, n0 + 400));
+    if (w) { armed++; await p.says(w); await p.waitForTimeout(150); ok(/Ara asked the question herself/.test((await p.log()).slice(n0)) && !/nudged once/.test((await p.log()).slice(n0)), `${name}: Ara's question "${w}" wasn't counted`); }
+  }
+  ok(armed >= 3, "too few forms handed a question to Ara to show the rule: " + armed);
+});
+
+test("Grant, Dec 3: dates go to the voice with the month in full ('Dec' was read as 'deck'); the screen keeps the short form", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await said(p, "I'm driving"); await p.waitForTimeout(900);
+  await said(p, "Add a task for Ruth: send her the agenda, due December 17.");
+  let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the agenda", due: "2026-12-17" });
+  ok(/December 17\. Yes to save/.test(r.read_back || ""), "the read-back didn't reach the voice with the month in full: " + JSON.stringify(r));
+  const sent = await p.evaluate(() => __sent.filter(s => !/input_audio_buffer/.test(s)).join("\n"));
+  ok(/December 17/.test(sent), "the date didn't reach the voice in full");
+  ok(!/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d/.test(sent), "a short month went to the voice: " + (sent.match(/.{40}\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d.{20}/) || [""])[0]);
+  ok(await p.isVisible("#overlay >> text=Dec 17") || await p.evaluate(() => /Dec 17/.test(document.body.innerText)), "the screen no longer shows the short date");
+  ok(await p.evaluate(() => sameWords("Due December 17") === sameWords("Due Dec 17") && sameWords("Mary") === "mary"), "Ara saying the month in full no longer matches the app's line");
+});
+
+test("Grant, Dec 3: the service's copy of the officer's last words, landing after Ara's next question, is no answer to it (no form opens, no yes, Ara told)", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await p.evaluate(() => { G.lastSaved = { at: Date.now() }; recent(botName(), "Just to be sure, the amount is $5,000. Is that right?"); __sm.facts.speechAt = Date.now(); });
+  await said(p, "That is right.");
+  const n0 = await p.evaluate(() => G.heardN);
+  await p.says("Planned ask saved for Ruth. The next step in the process to move Ruth to Ask Made is to record the ask. Do you want to do that now, yes or no?");
+  await said(p, "That is right."); await p.waitForTimeout(150); /* the copy: no new speech since the first */
+  ok(/sent the officer's last words again \("That is right\."\) after Ara spoke/.test(await p.log()), "the copy wasn't recognised: " + (await p.log()).slice(-300));
+  ok(await p.evaluate((n0) => G.heardN === n0 && !/That is right/.test(G.recent.at(-1)), n0), "the copy counted as the officer speaking again");
+  ok(await p.evaluate(() => __sent.some(s => /repeating the officer's earlier words, which you already had/.test(s))), "Ara wasn't told it was a copy");
+  let r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", amount: 5000 });
+  ok(r.ok === false && /hasn't asked for/.test(r.error || "") && !(await p.evaluate(() => V && V.action === "ask")), "the copy opened the ask form (Grant's case): " + JSON.stringify(r));
+  // their real answer, with speech heard, opens it
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", amount: 5000 });
+  ok(await p.evaluate(() => V && V.action === "ask"), "the officer's real yes didn't open the form: " + JSON.stringify(r));
+  // a real second "yes" (new speech heard) to a new question is an answer, not a copy
+  await p.evaluate(() => { V = null; renderOverlay(); __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  await p.says("Shall I add a task too, yes or no?"); await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  ok(!/sent the officer's last words again \("Yes\."\)/.test(await p.log()), "a real repeated yes after new speech was dropped as a copy");
+  // a copy that grew new words is new words; a long request of their own still opens its form when the service repeats it
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "That is right.");
+  await p.says("Do you want to record the ask now, yes or no?"); await said(p, "That is right, yes record it.");
+  ok(!/sent the officer's last words again \("That is right, yes/.test(await p.log()) && await p.evaluate(() => /yes record it/.test(G.recent.at(-1))), "new words after a repeat were dropped as a copy");
+  await p.evaluate(() => { V = null; renderOverlay(); G.lastSaved = { at: Date.now() }; __sm.facts.speechAt = Date.now(); }); await said(p, "Let's do the same thing for Ken Ito please.");
+  await p.says("Sure, one moment."); await said(p, "Let's do the same thing for Ken Ito please.");
+  ok(/sent the officer's last words again \("Let's do the same/.test(await p.log()) && await p.evaluate(() => formAskedFor("ask")), "a request of their own was refused because the service repeated it");
+});
+
+test("Grant, Dec 3, inside a form: a copy of 'Yes.' to the substantive question is not taken as a yes to the next-step question", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await said(p, "Log a video call with Ruth today, we went over the Red Wall plan.");
+  await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-12-03", meetingType: "Video call", summary: "Went over the Red Wall plan." });
+  await p.says("Was it a substantive interaction, one that moved the relationship forward, yes or no?");
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", substantive: true });
+  await p.says("A substantive interaction needs a next step and due date, and it becomes a Task for you. Do you want to set it now, yes or no?");
+  const n0 = await p.evaluate(() => G.heardN);
+  await said(p, "Yes."); await p.waitForTimeout(150); /* the copy */
+  ok(/sent the officer's last words again \("Yes\."\)/.test(await p.log()) && await p.evaluate((n0) => G.heardN === n0 && !/Yes/.test(G.recent.at(-1)), n0), "the copy was taken as an answer to the next-step question: " + (await p.log()).slice(-300));
+});
+
+test("Grant, Dec 3: speech the phone heard that brought back no words is logged (his answers left no trace)", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(1200); await p.fire([{ type: "input_audio_buffer.speech_stopped" }]);
+  await p.waitForTimeout(5400);
+  ok(/The officer spoke for 1 s but no words came back from the voice service/.test(await p.log()), "speech with no words wasn't logged: " + (await p.log()).slice(-300));
+  await p.fire([{ type: "input_audio_buffer.speech_started" }, { type: "input_audio_buffer.speech_stopped" }]); await said(p, "Yes."); await p.waitForTimeout(5400);
+  ok(((await p.log()).match(/no words came back/g) || []).length === 1, "speech that brought words was logged as wordless");
+  await p.fire([{ type: "input_audio_buffer.speech_started" }, { type: "input_audio_buffer.speech_stopped" }]); await said(p, "[noise]"); await p.waitForTimeout(5400);
+  ok(((await p.log()).match(/no words came back/g) || []).length === 1, "a noise transcript was logged as no words");
 });
 };

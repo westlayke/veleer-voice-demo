@@ -972,10 +972,10 @@ test("Ara: an entity comes from the state the officer names, a rating is never i
   await p.evaluate(() => { const c = S.contacts.find(x => x.first === "James"); const o = S.opps.find(o => o.id === "o_cult"); o.stage = "Qualification"; G.lastSaved = null; });
   await said(p, "Let's defer James's move, he's travelling until the new year, reconsider on January 15th.");
   r = await ara(p, "show_cultivation_decision", { contact_name: "James Okafor", decision: "Defer", reason: "Travelling until the new year", reconsiderOn: "2027-01-15" });
-  ok(/^Defer James's move to Cultivation, reason: Travelling until the new year, reconsider on Jan 15, 2027\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the deferral read-back: " + JSON.stringify(r));
+  ok(/^Defer James's move to Cultivation, reason: Travelling until the new year, reconsider on January 15, 2027\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the deferral read-back: " + JSON.stringify(r));
   await said(p, "Yes.");
   r = await ara(p, "save_form", { confirmed: true });
-  ok(r.saved && /^James's move to Cultivation is deferred until Jan 15, 2027\. /.test(r.ask_exactly || ""), "the deferral save line: " + JSON.stringify(r));
+  ok(r.saved && /^James's move to Cultivation is deferred until January 15, 2027\. /.test(r.ask_exactly || ""), "the deferral save line: " + JSON.stringify(r));
 });
 test("Carverhill's Bugs call (Oct 28): \"in-person\" is in person; \"a follow-up in seven days\" keeps the date the officer gave; a three-word echo isn't the scripted line; a replayed tool call after a pick-up isn't done twice", async (p) => {
   await signIn(p);
@@ -990,12 +990,12 @@ test("Carverhill's Bugs call (Oct 28): \"in-person\" is in person; \"a follow-up
   ok(d.meetingType === "In person" && !/Left out/.test(r.status || ""), "\"In-person.\" (with the hyphen) was not taken as the type: " + JSON.stringify({ type: d.meetingType, status: r.status }));
   await said(p, "He's going to think about it and talk to his wife.");
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-28", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it." });
-  const in14 = (() => { const d = new Date(); d.setDate(d.getDate() + 14); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); })(); /* not a fixed date: the check ran past midnight UTC once (Oct 29) */
+  const in14 = (() => { const d = new Date(); d.setDate(d.getDate() + 14); return d.toLocaleDateString("en-US", { month: "long", day: "numeric" }); })(); /* the month in full, as the voice gets it (Dec 7). Not a fixed date: the check ran past midnight UTC once (Oct 29) */
   ok(new RegExp("due in 14 days, on " + in14).test(r.ask_exactly || ""), "the suggestion didn't offer 14 days when no date was given: " + JSON.stringify(r));
   await said(p, "How about if it's a follow-up in seven days?");
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-28", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it.", nextDue: "2026-11-04" });
   d = await p.evaluate(() => V.data);
-  ok(d.nextDue === "2026-11-04" && !/Left out/.test(r.status || "") && /due on Nov 4 as you said/.test(r.ask_exactly || ""), "the officer's seven days was dropped or the suggestion ignored it: " + JSON.stringify({ due: d.nextDue, r }));
+  ok(d.nextDue === "2026-11-04" && !/Left out/.test(r.status || "") && /due on November 4 as you said/.test(r.ask_exactly || ""), "the officer's seven days was dropped or the suggestion ignored it: " + JSON.stringify({ due: d.nextDue, r }));
   await said(p, "Yes, use that.");
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-28", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it.", nextStep: `Follow up with ${first} to get an answer on the ask`, nextDue: "2026-11-04" });
   d = await p.evaluate(() => V.data);
@@ -1289,7 +1289,7 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   await said(p, `Let's record the ask for ${name}. It was in person yesterday. He's going to think about it.`);
   let r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it." });
   const want = `Follow up with ${first} to get an answer on the ask`;
-  ok(r.field === "nextStep" && (r.ask_exactly || "").includes(`needs a follow-up task, which becomes a Task for you. I suggest "${want}", due in 14 days, on Nov 10. Shall I use that, yes or no?`) && /nextDue 2026-11-10/.test(r.next || ""), "the app didn't ask the follow-up question as a yes-or-no decision: " + JSON.stringify(r));
+  ok(r.field === "nextStep" && (r.ask_exactly || "").includes(`needs a follow-up task, which becomes a Task for you. I suggest "${want}", due in 14 days, on November 10. Shall I use that, yes or no?`) && /nextDue 2026-11-10/.test(r.next || ""), "the app didn't ask the follow-up question as a yes-or-no decision: " + JSON.stringify(r));
   await said(p, "Use that."); /* Carverhill's 3:12 PM call (Oct 30): "Use that" looped three times, it wasn't in the yes words */
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it.", nextStep: want, nextDue: "2026-11-10" });
   let d = await p.evaluate(() => V.data);
@@ -1298,7 +1298,7 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   await p.evaluate(() => { V = null; G.recent = []; G.hands = true; renderOverlay(); });
   await said(p, `Record the ask for ${name}, in person yesterday, awaiting his answer, he'll talk to his wife.`);
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He'll talk to his wife." });
-  ok(r.field === "nextStep" && /needs a follow-up task, which becomes a Task for you\. I suggest "Follow up with \w+ to get an answer on the ask", due in 14 days, on Nov 10\. Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "hands-free didn't ask with the suggestion: " + JSON.stringify(r));
+  ok(r.field === "nextStep" && /needs a follow-up task, which becomes a Task for you\. I suggest "Follow up with \w+ to get an answer on the ask", due in 14 days, on November 10\. Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "hands-free didn't ask with the suggestion: " + JSON.stringify(r));
   await said(p, "Sounds fine.");
   r = await ara(p, "save_form", { confirmed: false });
   d = await p.evaluate(() => V.data);

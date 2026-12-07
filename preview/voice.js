@@ -94,6 +94,7 @@ function formAskedFor(action) {
   const ls = officerLines(3).filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())); if (!ls.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
   if (ls.some(t => re.test(t))) return true;
   if (ls[ls.length - 1].split(/\s+/).length > 4 && !hfYes(ls[ls.length - 1]) && !/^(no|nope|nah|yes|yeah|yep|sure|ok|okay|please|go ahead|do it|let's do (it|that)|that's (right|fine|it))\b/.test(ls[ls.length - 1])) return true; /* a sentence of their own is a request, whatever words it uses (Oct 29 phrase-list review: "Let's do the same for Bob") */
+  if (G.copyHeardN === (G.heardN || 0)) return false; /* only a copy of their earlier words came since Ara's line: no yes to it yet (copyAfterAra) */
   const last = ls[ls.length - 1], a0 = askedBefore(2) + " " + ((G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-1)[0] || "").toLowerCase(),
     a = a0 + (/do that now/.test(a0) && G.lastSaved && G.lastSaved.nextLine ? " " + G.lastSaved.nextLine.toLowerCase() : ""); /* a yes to the step offer asked again without its step ("That was already saved. Do you want to do that now?"): the step is the one the save line named (Oct 31, Patient Pat: refused as "the officer hasn't asked for the form") */ // a yes to Ara offering that form counts; a yes to "shall I save it?" doesn't, even when the read-back names the form
   return (hfYes(last) || /^(yes|yeah|yep|sure|ok|okay|please|go ahead|let's|lets|do it)\b/.test(last)) && re.test(a) && !/shall i save|save it\?|save it, or change|yes to save|is that (right|correct)|ok to save|ready to save/.test(a);
@@ -457,7 +458,7 @@ const send = (o) => { if (o.type === "session.update" && G.ws) G.ws.upN = (G.ws.
   if (o.type !== "input_audio_buffer.append") vlog("→ " + o.type + (o.item ? " " + (o.item.type === "message" ? "notice: " + String(o.item.content[0].text).slice(40, 120) : o.item.type) : ""));
   if (G.ws && G.ws.readyState === 1) G.ws.send(wire(o)); };
 /* every message to the voice service, with record names swapped for spoken ones (core.js toSpoken): Ara never sees "C.A." */
-const wire = (o) => toSpoken(JSON.stringify(o));
+const wire = (o) => o.type === "input_audio_buffer.append" ? JSON.stringify(o) : toSpoken(JSON.stringify(o)); /* mic audio has no words to swap */
 /* Voice log: the last few hundred events of the conversation, kept on this phone so the officer can copy it from Settings when something sounds wrong. */
 const LOGKEY = "veleer-voice-log";
 let VLOG = []; try { VLOG = JSON.parse(localStorage.getItem(LOGKEY) || "[]"); } catch (e) {}
@@ -998,12 +999,14 @@ function onEvent(e) {
       + (t === "error" ? " " + JSON.stringify(e.error || e).slice(0, 200) : "") + (/input_audio_transcription\.completed/.test(t) ? ' "' + (e.transcript || "") + '"' : ""));
   }
   /* a transcript that is only a sound tag ("[noise] ...") is not the officer speaking (Oct 31 11:04 AM call: car noise was taken as a turn) */
+  if (/input_audio_transcription\.completed/.test(t)) G.wordsAt = Date.now(); /* any words back, noise or copy too (the no-words log) */
   if (/input_audio_transcription\.completed/.test(t) && e.transcript && onlyNoise(e.transcript)) act("step", `Heard only noise ("${String(e.transcript).slice(0, 40)}"): not taken as the officer speaking`);
+  else if (/input_audio_transcription\.completed/.test(t) && e.transcript && copyHeard(e)) {}
   else if (/input_audio_transcription\.completed/.test(t) && e.transcript) { G.heardN = (G.heardN || 0) + 1;
     G.heardWait = null;
     if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
       G.turnStep = 0; } /* the officer's turn is open until a reply starts (turnWatch); a partial transcript while they are still talking opens nothing (real-line runs Oct 29: "taking a moment" 4 s into a long sentence) */
-    G.lastHeard = { text: e.transcript, n: G.heardN, at: Date.now(), repeat: !!(G.lastHeard && Date.now() - G.lastHeard.at < REPEAT_MS && sameWords(e.transcript).startsWith(sameWords(G.lastHeard.text))) };
+    G.lastHeard = { text: e.transcript, itemId: e.item_id || "", n: G.heardN, at: Date.now(), repeat: repeatOf(G.lastHeard, e.transcript) };
     smSend("WORDS", { text: e.transcript });
     act("user", e.transcript);
     recent("Officer", e.transcript);
@@ -1023,14 +1026,11 @@ function onEvent(e) {
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
   if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
-      else { clearTimeout(G.askWatch);
-        G.askWatch = null;
-        clearTimeout(G.tickWatch);
-        G.asked = false;
-        act("step", "The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
+      else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
   else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…";
     smSend("SPEECH_STOP");
     G.heardWait = { n: G.heardN || 0, at: Date.now() };
+    const stop = Date.now(), from = speechAt(); setTimeout(() => { if (G.live && from && !((G.wordsAt || 0) > from)) act("step", `The officer spoke for ${(stop - from) / 1000 | 0} s but no words came back from the voice service`); }, NO_WORDS_MS); /* Dec 3: Grant's answers left no trace in the log */
     if (!araBusy()) { G.turnOpen = Date.now();
       G.turnStep = 0; if (typeof thinkArm === "function") thinkArm(); }
     paintCall(); } /* a reply already running (the app's save line on a quick "yes") answers this turn: real-line runs Oct 29 said "Ara's taking a moment" 3 s after every save line */ /* the transcript of this turn is still to come: a tool call before it waits (onTool) */
@@ -1084,11 +1084,35 @@ function onEvent(e) {
 // (Oct 25: the read-back twice, then "Are you there?"). The second telling is cut as soon as its words match.
 // the same words as the last line, which came without voice audio less than 15 s ago, now with audio: the sounded copy of that line, not a second telling
 const soundedCopy = (text) => { const r = G.lastLine; return !!(r && typeof AUDIO_MIN_S !== "undefined" && r.audioS < AUDIO_MIN_S && Date.now() - r.at < 15000 && (G.audioSamples || 0) / 24000 >= AUDIO_MIN_S && sameWords(r.text) === sameWords(text)); };
+const NO_WORDS_MS = 5000; /* the officer's speech ended and no words came back by now: logged */
 const REPEAT_MS = 6000; /* the service sends the same transcript again, sometimes grown by a word, within a few seconds: that is no new answer */
+/* the service's copy of the officer's last words that lands after Ara has spoken again (Grant, Dec 3: "That is right." to the amount check came
+   again 2 s later, just as Ara asked "record the ask now, yes or no?", and was taken as a yes). It is no answer to her new line: the app's answer
+   checks never see it, and Ara is told so. Returns why it is a copy, or "". */
+const speechAt = () => (window.__sm && __sm.facts && __sm.facts.speechAt) || 0; /* when the officer last started speaking (the machine keeps it) */
+const repeatOf = (p, text) => { if (!p || Date.now() - p.at >= REPEAT_MS) return false; const a = sameWords(p.text), b = sameWords(text); return b === a || b.startsWith(a + " "); };
+function copyAfterAra(e) {
+  const p = G.lastHeard; if (!p || Date.now() - p.at >= REPEAT_MS || sameWords(e.transcript) !== sameWords(p.text)) return ""; /* the same words exactly: a copy that grew has new words */
+  if (!((G.lastBotAt || 0) > p.at)) return ""; /* no line of Ara's finished since: the repeat flag covers it */
+  if (e.item_id && e.item_id === p.itemId) return "the same words item";
+  if (araIs("playing")) return "Ara's line was still playing";
+  if (speechAt() && speechAt() < p.at) return "no new speech since"; /* the service marks every start of speech: none since the first words */
+  return ""; }
+/* a copy: logged, kept out of the answer checks, Ara told; true when it was one */
+function copyHeard(e) {
+  const why = copyAfterAra(e); if (!why) return false;
+  G.copyHeardN = G.heardN || 0; G.heardWait = null; /* the words came: a tool call isn't held for them */
+  act("user", e.transcript);
+  act("step", `The voice service sent the officer's last words again ("${String(e.transcript).slice(0, 60)}") after Ara spoke (${why}): not an answer to her line`);
+  appNote(`(The app noticed this; the officer didn't speak again) "${e.transcript}" was the voice service repeating the officer's earlier words, which you already had. It is not an answer to anything you said after them; if you asked a question since, their answer is still to come.`);
+  return true; }
 /* only known sound tags are noise: "[B]" is the officer saying the letter B (Oct 31, 2:50 PM call) */
 const NOISE_TAG = /\[(noise|background noise|breath|breathing|music|laughter|laughs?|cough(ing)?|sigh|silence|inaudible|static|wind|traffic|applause|clears throat|blank_audio|unintelligible)\]/gi;
 const onlyNoise = (s) => { const t = String(s), rest = t.replace(NOISE_TAG, " "); return rest !== t && !rest.replace(/[^a-z0-9]/gi, "").length; };
-const sameWords = (s) => String(s).toLowerCase().replace(/[^a-z0-9$ ]/g, " ").replace(/\s+/g, " ").trim();
+/* a note from the app into the conversation (never a reply request of its own) */
+const appNote = (text) => send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+/* months fold to their short form: the app's lines say "Dec 17" and Ara now says "December 17" (toSpoken) */
+const sameWords = (s) => String(s).toLowerCase().replace(/[^a-z0-9$ ]/g, " ").replace(MONTH_FOLD, (m) => MONTH_BACK[m]).replace(/\s+/g, " ").trim();
 // the late-copy watches (G.lateForced, G.resend) cut a second telling of the same words; they end when a repeat is wanted: a new line after a
 // drop (the re-ask is the first telling on it), "are you there?" (Ara repeats her last line) or "say that again" (Carverhill's 5:50 PM call, Oct 30:
 // the re-ask after a second drop was cut as a duplicate of the first telling, and 38 s of dead air followed). The after-save cut keeps standing.

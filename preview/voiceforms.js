@@ -289,19 +289,23 @@ function ynCheck(r) {
    reply at all, while the same request after a tool result answers in under a second. The experiment (Carverhill, option 2): the nudge goes as a
    conversation item first, so there is something new in the conversation, then the reply request with the guidance as before. */
 function nudgeAra(g, why) {
-  send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: `(The app noticed this; the officer didn't speak) Your last reply ${why}. Do it now, without repeating this.` }] } });
+  appNote(`(The app noticed this; the officer didn't speak) Your last reply ${why}. Do it now, without repeating this.`);
   askReply(g); }
 // guidance with a check (Oct 31, the test of the middle path): the app tells Ara what to ask; if her reply doesn't ask it, one nudge, then the app waits
 // for the officer (formReask's 13 s backstop still stands). Cleared when the officer speaks again, or by the machine after its time limit (CHECK_RULES).
-function sayWatch(q, guideText) { checkStart("sayWatch", { q, guide: guideText, heardN: G.heardN || 0 }); }
+function sayWatch(q, guideText) { checkStart("sayWatch", { q, guide: guideText, heardN: G.heardN || 0, seq: G.respSeq || 0 }); }
 function sayCheck(r) {
   const w = checkNow("sayWatch"); if (!w || !G.live) return;
   if ((G.heardN || 0) > w.heardN) { checkEnd("", "sayWatch"); return; }
   if (!replyCounts(r)) return; const bot = G.bot.trim();
+  /* a reply that started before Ara was handed the question, or that carried a tool call, can't hold it: her question comes in the reply after
+     the tool's answer (Grant, Dec 3: "Capturing his excitement." with the draft call was nudged, the question came 2 s later and the
+     unanswered nudge brought "Ara's taking a moment" and a second ask) */
   const asksQ = /\?\s*$/.test(w.q), single = asksQ && lastQuestionOf(w.q) === w.q.trim(); /* a single question is judged on the reply's last sentence; a line handed to Ara (the middle path: a statement, or sentences ending in a question) on the whole reply, as a scripted line said in her own words is (saidLine) */
-  if (single ? wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); checkEnd("", "sayWatch"); return; }
+  if (single ? wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); if (w.tries > 1) dropAsk("Ara asked the question before the nudge's reply came: that request is dropped (no second ask)"); checkEnd("", "sayWatch"); return; }
+  if ((G.respSeq || 0) <= w.seq || G.respTool) return;
   if (w.tries >= CHECK_RULES.sayWatch.asks) { act("step", `Ara's reply still didn't ask "${w.q}" after one nudge ("${bot.slice(0, 80)}"): waiting for the officer`); guardFired("Ara didn't ask the question after a nudge", `"${bot.slice(0, 80)}"`); checkEnd("", "sayWatch"); return; }
-  w.tries++; smSend("CHECK_NUDGED"); act("step", `Ara's reply didn't ask "${w.q}" ("${bot.slice(0, 80)}"): nudged once`); guardFired("Ara didn't ask the question she was given", `"${bot.slice(0, 80)}"`);
+  w.tries++; smSend("CHECK_NUDGED"); G.retriedAt = Date.now(); G.heardSinceRetry = false; /* if Ara asks before the nudge's reply starts, that reply is cut as a doubled answer */ act("step", `Ara's reply didn't ask "${w.q}" ("${bot.slice(0, 80)}"): nudged once`); guardFired("Ara didn't ask the question she was given", `"${bot.slice(0, 80)}"`);
   const g = `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askReply(g); }, 0);
 }
 // the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,

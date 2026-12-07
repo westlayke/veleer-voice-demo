@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 7, 5:49 PM",
+      "change": "Preview: fixes from Grant's Dec 3 call. Ara's few words while she fills a form (\"Capturing his excitement.\") no longer count as skipping the question she was handed, so no nudge, no \"Ara's taking a moment\" and no second ask; if a nudge was already sent and she asks anyway, its extra reply is cut. Dates go to the voice with the month in full (\"December 17\"), since \"Dec\" was read as \"deck\"; the screens keep \"Dec 17\". When the voice service sends the officer's last words again after Ara's next question, they no longer count as an answer to it (Grant's doubled \"That is right\" opened the ask record), and Ara is told it was a repeat. The log now notes speech the phone heard that brought back no words.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "\"Yes\" to building the fixes for Grant's two bug reports and the doubled \"That is right\" (Dec 7, 5:19 PM ET)."
+    },
+    {
       "date": "Nov 30, 6:29 PM",
       "change": "Live: the Nov 30, 6:13 PM ET preview build goes to production, with the fixes from Tiffany's Nov 29 and Grant's Nov 30 calls (see the preview row below). Checked first: 175 of 175 preview checks and 173 of 173 on the live page.",
       "area": "Release",
