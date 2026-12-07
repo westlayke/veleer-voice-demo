@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 7, 6:11 PM",
+      "change": "Live: the Dec 7, 6:00 PM ET build, a one-line follow-up to the Dec 7 fixes. GitHub's own test run found that when the officer's speech and the voice service's copy of their words are stamped in the same millisecond, the copy could still count as an answer; it no longer does. 182 of 182 preview checks and 180 of 180 on the live page.",
+      "area": "Release",
+      "requestedBy": "Carverhill",
+      "why": "\"And after it passes the checks on preview put it into the production release\" (Dec 7, 5:20 PM ET)."
+    },
+    {
       "date": "Dec 7, 5:56 PM",
       "change": "Live: the Dec 7, 5:49 PM ET preview build goes to production, with the fixes from Grant's Dec 3 call (see the preview row below). Checked first: 182 of 182 preview checks and 180 of 180 on the live page.",
       "area": "Release",

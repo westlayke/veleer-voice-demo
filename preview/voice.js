@@ -1096,7 +1096,7 @@ function copyAfterAra(e) {
   if (!((G.lastBotAt || 0) > p.at)) return ""; /* no line of Ara's finished since: the repeat flag covers it */
   if (e.item_id && e.item_id === p.itemId) return "the same words item";
   if (araIs("playing")) return "Ara's line was still playing";
-  if (speechAt() && speechAt() < p.at) return "no new speech since"; /* the service marks every start of speech: none since the first words */
+  if (speechAt() && speechAt() <= p.at) return "no new speech since"; /* the service marks every start of speech: none since the first words */
   return ""; }
 /* a copy: logged, kept out of the answer checks, Ara told; true when it was one */
 function copyHeard(e) {

@@ -1508,7 +1508,7 @@ test("Grant, Dec 3: dates go to the voice with the month in full ('Dec' was read
 
 test("Grant, Dec 3: the service's copy of the officer's last words, landing after Ara's next question, is no answer to it (no form opens, no yes, Ara told)", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
-  await p.evaluate(() => { G.lastSaved = { at: Date.now() }; recent(botName(), "Just to be sure, the amount is $5,000. Is that right?"); __sm.facts.speechAt = Date.now(); });
+  await p.evaluate(() => { G.lastSaved = { at: Date.now() }; recent(botName(), "Just to be sure, the amount is $5,000. Is that right?"); __sm.facts.speechAt = Date.now() - 50; });
   await said(p, "That is right.");
   const n0 = await p.evaluate(() => G.heardN);
   await p.says("Planned ask saved for Ruth. The next step in the process to move Ruth to Ask Made is to record the ask. Do you want to do that now, yes or no?");
@@ -1519,18 +1519,18 @@ test("Grant, Dec 3: the service's copy of the officer's last words, landing afte
   let r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", amount: 5000 });
   ok(r.ok === false && /hasn't asked for/.test(r.error || "") && !(await p.evaluate(() => V && V.action === "ask")), "the copy opened the ask form (Grant's case): " + JSON.stringify(r));
   // their real answer, with speech heard, opens it
-  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now() + 1; }); await said(p, "Yes.");
   r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", amount: 5000 });
   ok(await p.evaluate(() => V && V.action === "ask"), "the officer's real yes didn't open the form: " + JSON.stringify(r));
   // a real second "yes" (new speech heard) to a new question is an answer, not a copy
-  await p.evaluate(() => { V = null; renderOverlay(); __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
-  await p.says("Shall I add a task too, yes or no?"); await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  await p.evaluate(() => { V = null; renderOverlay(); __sm.facts.speechAt = Date.now() + 1; }); await said(p, "Yes.");
+  await p.says("Shall I add a task too, yes or no?"); await p.evaluate(() => { __sm.facts.speechAt = Date.now() + 1; }); await said(p, "Yes.");
   ok(!/sent the officer's last words again \("Yes\."\)/.test(await p.log()), "a real repeated yes after new speech was dropped as a copy");
   // a copy that grew new words is new words; a long request of their own still opens its form when the service repeats it
-  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "That is right.");
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now() - 50; }); await said(p, "That is right.");
   await p.says("Do you want to record the ask now, yes or no?"); await said(p, "That is right, yes record it.");
   ok(!/sent the officer's last words again \("That is right, yes/.test(await p.log()) && await p.evaluate(() => /yes record it/.test(G.recent.at(-1))), "new words after a repeat were dropped as a copy");
-  await p.evaluate(() => { V = null; renderOverlay(); G.lastSaved = { at: Date.now() }; __sm.facts.speechAt = Date.now(); }); await said(p, "Let's do the same thing for Ken Ito please.");
+  await p.evaluate(() => { V = null; renderOverlay(); G.lastSaved = { at: Date.now() }; __sm.facts.speechAt = Date.now() - 50; }); await said(p, "Let's do the same thing for Ken Ito please.");
   await p.says("Sure, one moment."); await said(p, "Let's do the same thing for Ken Ito please.");
   ok(/sent the officer's last words again \("Let's do the same/.test(await p.log()) && await p.evaluate(() => formAskedFor("ask")), "a request of their own was refused because the service repeated it");
 });
@@ -1540,7 +1540,7 @@ test("Grant, Dec 3, inside a form: a copy of 'Yes.' to the substantive question 
   await said(p, "Log a video call with Ruth today, we went over the Red Wall plan.");
   await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-12-03", meetingType: "Video call", summary: "Went over the Red Wall plan." });
   await p.says("Was it a substantive interaction, one that moved the relationship forward, yes or no?");
-  await p.evaluate(() => { __sm.facts.speechAt = Date.now(); }); await said(p, "Yes.");
+  await p.evaluate(() => { __sm.facts.speechAt = Date.now() - 50; }); await said(p, "Yes.");
   await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", substantive: true });
   await p.says("A substantive interaction needs a next step and due date, and it becomes a Task for you. Do you want to set it now, yes or no?");
   const n0 = await p.evaluate(() => G.heardN);
