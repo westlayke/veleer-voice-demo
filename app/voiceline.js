@@ -583,6 +583,10 @@ const CREATE_WAIT_MS = 2500; // serial engines: a second reply request waits for
 // a reply is running, or was asked for and hasn't reported started yet: on a serial engine nothing else may ask for one (OpenAI refuses it)
 const replyBusy = () => araBusy() || (PROV().serial && !!G.createAt && Date.now() - G.createAt < CREATE_WAIT_MS);
 const PAUSE_FRESH_MS = 30000, PAUSE_ASK_MS = 4000; /* a reply request within 30 s of a lock or sound pause gets 4 s to start */
+/* a reply request the app no longer needs (the officer spoke, or Ara already asked what the nudge was for): stop waiting on it, so no
+   "Ara's taking a moment" and no second ask follow */
+function dropAsk(line) {
+  if (!G.asked) return; clearTimeout(G.askWatch); G.askWatch = null; clearTimeout(G.tickWatch); G.asked = false; act("step", line); }
 function askReply(guidance) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
   if (PROV().serial && replyBusy()) { // one at a time: held until the running reply is done

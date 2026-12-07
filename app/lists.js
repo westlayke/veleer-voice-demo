@@ -23,7 +23,13 @@ const ENTITY_SPOKEN = ENTITIES.map(e => e[1]);
 const entitySpoken = (f) => ENTITY_KEY[f] || f;
 /* any record name in text bound for the voice service -> its spoken name, longest first ("C.A. North Dakota Fed PAC" before "C.A. Fed PAC") */
 const SPOKEN_SWAP = ENTITIES.filter(e => e[0] !== e[1]).sort((a, b) => b[0].length - a[0].length);
-const toSpoken = (text) => { let t = String(text); for (const [rec, said] of SPOKEN_SWAP) if (t.includes(rec)) t = t.split(rec).join(said); return t; };
+/* a short month before a day is said in full ("Dec 17" was read as "deck 17", Grant, Dec 3); the screens keep the short form */
+const MONTH_FULL = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Sept: "September", Oct: "October", Nov: "November", Dec: "December" };
+const MONTH_SHORT = new RegExp(`\\b(${Object.keys(MONTH_FULL).join("|")})\\.? (?=\\d{1,2}\\b)`, "g");
+/* sameWords folds a month said in full back to its short form, so Ara's "December 17" matches the app's "Dec 17" */
+const MONTH_BACK = Object.fromEntries(Object.entries(MONTH_FULL).map(([s, f]) => [f.toLowerCase(), s.toLowerCase().slice(0, 3)]).concat([["sept", "sep"]]));
+const MONTH_FOLD = new RegExp(`\\b(${Object.keys(MONTH_BACK).join("|")})\\b`, "g");
+const toSpoken = (text) => { let t = String(text); for (const [rec, said] of SPOKEN_SWAP) if (t.includes(rec)) t = t.split(rec).join(said); return t.replace(MONTH_SHORT, (m, mo) => MONTH_FULL[mo] + " "); };
 const fundFromSpoken = (v) => { if (!v) return v; if (FUNDS.includes(v)) return v; const k = Object.keys(ENTITY_KEY).find(f => ENTITY_KEY[f].toLowerCase() === String(v).toLowerCase().trim()); if (k) return k; const m = matchEntity(v).hits; return m.length === 1 ? m[0] : v; }; /* a key or a close spoken form -> the record name */
 const CAMPAIGNS = ["National", "Idaho", "North Dakota", "New Hampshire", "Pennsylvania"];
 const oppNeedsCampaign = (action, d) => (action === "opportunity" || action === "editOpportunity") && d && d.fund && !d.campaign && campaignsFor(d.fund).length > 1;
