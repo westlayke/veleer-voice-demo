@@ -210,8 +210,13 @@ details.othbr > summary { cursor: pointer; color: var(--brand); font-weight: 700
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 8px; padding: 12px 14px; }
 .col { background: var(--surface2); border-radius: 10px; padding: 8px; min-height: 120px; }
 .col h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; } .col h3 span { color: var(--muted); font-weight: 400; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; position: relative; }
 .card.me { border: 2px solid var(--brand); }
+.card b { padding-right: 26px; }
+.cmenu { position: absolute; top: 4px; right: 4px; width: 28px; height: 24px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); font: 700 11px/1 inherit; letter-spacing: 1px; cursor: pointer; }
+.scrim.cmscrim { background: transparent; z-index: 60; display: block; } /* the card menu sits by its button, the page stays visible */
+.cmpop { position: fixed; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px 0; } .cmpop .mitem { min-height: 44px; font-size: 15px; padding: 10px 16px; }
+.actbtn { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; } .cmenu:hover, .cmenu:focus-visible, .actbtn:hover, .actbtn:focus-visible { border-color: var(--brand); color: var(--brand); }
 .card .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -235,7 +240,7 @@ details.othbr > summary { cursor: pointer; color: var(--brand); font-weight: 700
 .mdrawer { width: min(82%, 320px); height: 100%; overflow-y: auto; background: var(--surface); box-shadow: var(--shadow); padding-top: env(safe-area-inset-top, 0px); }
 .mhead { display: flex; gap: 12px; align-items: center; padding: 20px 18px 16px; border-bottom: 1px solid var(--line); } .mhead b { display: block; font-size: 17px; } .mhead div span { color: var(--muted); font-size: 14px; }
 .mitem { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; border: 0; background: none; padding: 12px 18px; font: inherit; font-size: 17px; color: var(--fg); text-align: left; cursor: pointer; } .mitem svg { color: var(--muted); flex: none; }
-.mitem.on { color: var(--brand); font-weight: 600; background: var(--brand-soft); } .mitem.on svg { color: var(--brand); } .mdrawer hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.mitem.on { color: var(--brand); font-weight: 600; background: var(--brand-soft); } .mitem.on svg { color: var(--brand); } .mdrawer hr, .cmpop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
 .gsmodal { max-width: 440px; } .gsmodal .search { margin: 0; width: calc(100% - 34px); }
 .gsrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 10px 4px; font: inherit; text-align: left; cursor: pointer; } .gsrow b { color: var(--brand); font-weight: 400; font-size: 16px; } .gsrow span { color: var(--muted); font-size: 13.5px; }
 /* sheet */
