@@ -263,4 +263,37 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
     MIGRATIONS[6](st); return st.tasks.map(t => [t.oppId, t.text, t.due]); });
   ok(mig.length === 2 && mig[0][1] === "Check on the answer to the $8,000 ask" && mig[0][2] === "2026-10-24" && mig[1][1] === "Check on the answer to the $30,000 ask" && mig[1][2] === "2026-10-24", "the data upgrade didn't add or rename the check tasks: " + JSON.stringify(mig));
 });
+test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Open opportunity; the card itself still opens", async (p) => {
+  await signIn(p); await tab(p, "Opportunities");
+  await p.tap('.seg button:has-text("Board")'); await p.waitForTimeout(250);
+  const n = (await p.$$("main .card[data-opp]")).length;
+  ok(n > 0 && (await p.$$("main .card .cmenu")).length === n, "not every board card has a menu button");
+  await p.tap("main .card .cmenu >> nth=0"); await p.waitForTimeout(200);
+  const items = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim()));
+  ok(items.join("|") === "Add interaction report|Add task|Open opportunity", "menu items: " + items.join("|"));
+  ok(await titleOf(p) === "Opportunities", "the menu button opened the card");
+  await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
+  await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
+  await p.tap("main .card .cmenu >> nth=0"); await p.waitForTimeout(200);
+  await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(200);
+  ok(!(await p.$(".cmpop")), "tapping outside did not close the menu");
+  await p.tap("main .card[data-opp] b >> nth=0"); await p.waitForTimeout(300);
+  ok(await titleOf(p) === "Opportunity", "the card no longer opens the opportunity");
+});
+test("Opportunity Actions menu (guide v1.13, Dec 8): lists only the forms that fit the stage", async (p) => {
+  await signIn(p);
+  const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
+    await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); const t = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim())); return t; };
+  let t = await items("Ito");
+  ok(t.join("|") === "Record the response|Record pledge|Record gift|Add interaction report|Add task", "Ask Made awaiting: " + t.join("|"));
+  await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
+  await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
+  t = await items("Abernathy");
+  ok(t.join("|") === "Add ask|Record the ask|Add interaction report|Add task", "Cultivation: " + t.join("|"));
+  await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(200);
+  t = await items("Okafor");
+  ok(t.join("|") === "Move to Cultivation?|Add interaction report|Add task", "Qualification, ready: " + t.join("|"));
+});
 };

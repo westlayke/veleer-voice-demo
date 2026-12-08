@@ -128,6 +128,8 @@ document.addEventListener("click", (e) => {
     hintCard(say); return; }
   const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`); return; } // the Prepare button sits inside the meeting row
   const ct = e.target.closest("[data-contact]"); if (ct) { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); return; }
+  const cm = e.target.closest("[data-cardmenu]"); if (cm) { cardMenu(cm); return; } /* the card's ••• menu, not the card */
+  const am = e.target.closest("[data-oppactions]"); if (am) { oppActions(am); return; }
   const op = e.target.closest("[data-opp]"); if (op) { S.sel.opp = op.dataset.opp; if (wide() && S.screen === "board" && (S.oppView || "list") === "list" && op.closest(".split-list")) { save(); render(); } else go("opp"); tellPicked("opp"); return; }
   const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } go(g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;

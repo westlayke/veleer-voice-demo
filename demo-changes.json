@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 8, 3:12 PM",
+      "change": "Preview: a ••• menu on each Opportunities board card (Add interaction report, Add task, Open opportunity; guide v1.14) and an Actions menu on the opportunity record listing only the forms that fit the stage (Move to Cultivation?, Add ask, Record the ask, Record the response, Record pledge, Record gift, then Add interaction report and Add task; guide v1.13). Add note, Add participant, Move stage back... and Close as lost... are not in the proof of concept yet.",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "\"I believe we added a 3 dot menu on the opportunities list board view but I did not see it in the document\" (2:59 PM ET); \"Go ahead and do it and include changes we made recently to the actions menu\" (3:06 PM ET)"
+    },
+    {
       "date": "Dec 8, 2:25 PM",
       "change": "Live: the doc 2 v10 restyle (SpiceCRM top row with menu, search, initials and + at the far right; saved views on Contacts; computer layout from 768 px with Contacts and Tasks tables; red Overdue) and the Titillium Web font files, which the live site had been missing.",
       "area": "Screens",

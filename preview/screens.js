@@ -199,7 +199,7 @@ function helpModal() {
     <button type="button" class="btn blue" data-helpx="1">Close</button></div></div>`;
 }
 document.addEventListener("click", (e) => { const x = e.target.closest("[data-helpx]"); if (!x) return; if (x.classList.contains("scrim") && e.target !== x) return; document.getElementById("modal").innerHTML = ""; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".hmodal")) document.getElementById("modal").innerHTML = ""; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".hmodal, .cmpop")) document.getElementById("modal").innerHTML = ""; });
 let WELCOME_FULL = false; // set when the officer chooses to type their name on the first screen
 function welcomeModal() {
   const h = document.getElementById("modal");
@@ -619,7 +619,7 @@ function oppScreen() {
   const btn = (!label ? "" : `<button class="btn blue" data-form="${FORM_FOR[sayIt] || (outright ? "gift" : "")}" data-cid="${c.id}">${label}</button>`)
     + (o.stage === "Ask Made" && !outright ? `<button class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button>` : ""); // money can arrive before a pledge: an implied commitment
   return topbar("Opportunity", "board") + `<main>
-  <section class="panel"><div class="hero"><h2>${esc(o.name)}</h2><div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
+  <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(o.name)}</h2>${o.stage === "Closed" ? "" : `<button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button>`}</div><div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
     ${trackHTML(idx + 1, o.closed)}
     <div class="tiles"><div class="tile"><div class="k">Potential</div><div class="v">${money(o.potential)}</div></div><div class="tile ${asked ? "hl" : ""}"><div class="k">Asked</div><div class="v">${money(asked)}</div></div>${o.gift ? `<div class="tile hl"><div class="k">Received</div><div class="v">${money(o.gift.amount)}</div></div>` : `<div class="tile ${o.pledge ? "hl" : ""}"><div class="k">${o.pledge && (o.pledge.implied || o.pledge.outright) ? "Committed" : "Pledged"}</div><div class="v">${money(o.pledge ? o.pledge.amount : 0)}</div></div>`}</div>
     ${nextBlock(nextStep(o) && nextStep(o).line, nextStep(o) && nextStep(o).warn, readyForCultivation(o) ? `<button class="btn blue" data-act2="cultivate">Move to Cultivation?</button>` : btn)}
@@ -676,9 +676,32 @@ function boardScreen(split) {
     const os = show.filter(o => o.stage === s);
     return `<div class="col"><h3>${s} <span>${os.length}</span></h3><div style="display:flex;flex-direction:column;gap:6px">${os.map(o => { const a = latestAsk(o);
       const amt = oppAmountText(o, a);
-      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${o.example ? "" : `<span class="via">${mic(11)} added by voice</span>`}</div>`; }).join("")}</div></div>`;
+      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><button type="button" class="cmenu" data-cardmenu="${o.id}" aria-label="More for ${esc(o.name)}">•••</button><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${o.example ? "" : `<span class="via">${mic(11)} added by voice</span>`}</div>`; }).join("")}</div></div>`;
   }).join("")}</div></div>
   <div class="empty" style="font-size:12.5px">Cards move only when something is recorded. Swipe sideways to see every stage.</div></section></main>`;
+}
+// a short menu beside its button: the board card ••• menu (guide v1.14) and the opportunity's Actions menu (guide v1.13); items are [label, fn], null draws a line
+const POP_W = 220; /* .cmpop width */
+function popMenu(btn, label, items) {
+  const h = document.getElementById("modal"), r = btn.getBoundingClientRect();
+  h.innerHTML = `<div class="scrim cmscrim" data-helpx="1"><div class="cmpop" role="menu" aria-label="${esc(label)}" style="width:${POP_W}px;top:${Math.round(r.bottom + 4)}px;left:${Math.round(Math.max(8, Math.min(innerWidth - POP_W - 8, r.right - POP_W)))}px">
+    ${items.map((it, i) => it ? `<button type="button" class="mitem" role="menuitem" data-pm="${i}">${esc(it[0])}</button>` : "<hr>").join("")}</div></div>`;
+  h.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { h.innerHTML = ""; items[b.dataset.pm][1](); });
+}
+const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; /* as tapping a board card does (guide.js) */
+// Add note waits for a note form (guide v1.13); money and stage actions stay on the record (guide v1.14)
+function cardMenu(btn) {
+  const o = oppById(btn.dataset.cardmenu); if (!o) return;
+  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId)], ["Add task", () => openForm("task", o.contactId)], null, ["Open opportunity", () => openOppFrom(o)]]);
+}
+// the opportunity's Actions menu: every form that applies at this stage (the same rules the voice tools use); not yet here: Add note, Add participant, Move stage back..., Close as lost...
+const OPP_STAGE_ACTIONS = ["cultivate", "plan", "ask", "response", "pledge", "gift"], MENU_LABEL = { plan: "Add ask", ask: "Record the ask", interaction: "Add interaction report", task: "Add task" };
+function oppActions(btn) {
+  const o = oppById(btn.dataset.oppactions), c = o && contactById(o.contactId); if (!c) return;
+  const fits = (act) => { if (act === "ask" && o.stage === "Ask Made") return false; /* Record the ask is for an ask not yet made (Record the response follows it) */
+    const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
+  const item = (act) => [MENU_LABEL[act] || ACTIONS[act].title, () => openForm(act, c.id)], stage = OPP_STAGE_ACTIONS.filter(fits).map(item);
+  popMenu(btn, `Actions for ${o.name}`, [...stage, ...(stage.length ? [null] : []), item("interaction"), item("task")]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */
