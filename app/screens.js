@@ -4,7 +4,7 @@
 const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; S.screen = s; save(); render(); window.scrollTo(0, 0); };
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
 const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings" }; // iPhone-style back button shows where it goes
-// Christmas mode: a wreath beside the logo, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
+// Christmas mode: a wreath in the top row on Home, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
 const WREATH = '<span class="wreath" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="19" r="12" fill="none" stroke="#1f6b39" stroke-width="7"/><circle cx="20" cy="19" r="12" fill="none" stroke="#3f9a55" stroke-width="3" stroke-dasharray="2 4"/><g fill="#d4202f"><circle cx="11" cy="13" r="1.8"/><circle cx="29" cy="12" r="1.8"/><circle cx="31" cy="24" r="1.8"/><circle cx="9" cy="25" r="1.8"/></g><path d="M20 31l-6 6 2-8zM20 31l6 6-2-8z" fill="#c62f3b"/><circle cx="20" cy="30.5" r="2.6" fill="#e0303e"/></svg></span>';
 // Spooky mode's skeleton visitor: an original drawing (a tall, thin skeleton in a pinstripe suit with a bat bow tie), not a licensed character (Carverhill asked for a Jack Skellington picture on Oct 26; the retailer's product photo can't go in a public app)
 const SKELETON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 260" aria-label="A tall thin skeleton in a pinstripe suit with a bat bow tie"><defs><pattern id="pin" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#15121c"/><rect x="2.5" width="1" height="6" fill="#4a4458"/></pattern></defs><path d="M48 160 L44 240" stroke="url(#pin)" stroke-width="11" stroke-linecap="round"/><path d="M72 160 L78 240" stroke="url(#pin)" stroke-width="11" stroke-linecap="round"/><ellipse cx="40" cy="246" rx="13" ry="5" fill="#15121c"/><ellipse cx="82" cy="246" rx="13" ry="5" fill="#15121c"/><path d="M38 100 L82 100 L92 170 L28 170 Z" fill="url(#pin)"/><path d="M38 100 L60 128 L82 100 L78 100 L60 118 L42 100 Z" fill="#f2efe6"/><path d="M38 100 L50 100 L60 120 Z" fill="#2a2536"/><path d="M82 100 L70 100 L60 120 Z" fill="#2a2536"/><circle cx="60" cy="136" r="1.8" fill="#f2efe6"/><circle cx="60" cy="150" r="1.8" fill="#f2efe6"/><path d="M60 104 L46 96 L50 104 L46 112 Z M60 104 L74 96 L70 104 L74 112 Z" fill="#111"/><circle cx="60" cy="104" r="3" fill="#111"/><path d="M40 104 L20 150 L14 182" stroke="url(#pin)" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g class="sk-arm"><path d="M80 104 L100 140 L112 118" stroke="url(#pin)" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 118 l-2 -11 M112 118 l3 -11 M112 118 l7 -8 M112 118 l9 -3" stroke="#f2efe6" stroke-width="2.2" stroke-linecap="round" fill="none"/></g><g stroke="#f2efe6" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M14 182 l-4 10 M14 182 l1 11 M14 182 l5 9 M14 182 l8 6"/></g><g class="sk-skull"><rect x="56" y="84" width="8" height="14" rx="3" fill="#f2efe6"/><ellipse cx="60" cy="56" rx="34" ry="36" fill="#f6f3ea"/><ellipse cx="46" cy="52" rx="10" ry="12" fill="#111"/><ellipse cx="74" cy="52" rx="10" ry="12" fill="#111"/><path d="M57 68 l3 -6 l3 6 Z" fill="#111"/><path d="M34 76 Q60 94 86 76" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round"/><g stroke="#111" stroke-width="2" stroke-linecap="round"><path d="M42 77 v7 M50 81 v7 M60 84 v7 M70 81 v7 M78 77 v7"/></g></g></svg>';
@@ -19,12 +19,57 @@ const NATIVITY = `<section class="nativity" aria-label="Nativity scene: Mary and
   <circle cx="160" cy="95" r="9" fill="none" stroke="#ffe27a" stroke-width="1.5" opacity=".85"/><ellipse cx="160" cy="98" rx="9" ry="4.5" fill="#f7f1e3"/><circle cx="154" cy="96" r="3.4" fill="#f1d3b3"/>
   <g fill="#ece8df"><ellipse cx="70" cy="106" rx="11" ry="7"/><circle cx="60" cy="102" r="4"/></g><g fill="#ece8df"><ellipse cx="252" cy="107" rx="10" ry="6.5"/><circle cx="262" cy="103" r="3.8"/></g>
 </svg><div class="nat-cap">Merry Christmas</div></section>`;
-function topbar(title, back, logo) {
+// Doc 2 v10 (Part 1): SpiceCRM's own top row on every screen (menu at the top left, search, the user's initials, then + at the far right:
+// Carverhill, Dec 8), and under it our title row (back button, title) on every screen but Home. At 768 px and wider the top row also carries
+// the module tabs and the mic, and the bottom tab bar goes.
+const ICON = (p, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TABS = [["home", "Home", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'], ["contacts", "Contacts", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', "contact"],
+  ["board", "Opportunities", '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>', "opp"], ["tasks", "Tasks", '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>']];
+const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
+const micBtn = () => `<button class="micbtn ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
+function topbar(title, back, home) {
   if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
-  return `<header class="top${logo ? " withlogo" : ""}">${!logo && !back ? `<button class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>` : ""}${logo ? '<img class="top-logo" src="logo-v6.png" alt="Citizens Alliance" width="82" height="50">' + (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}${back ? `<button class="back" data-go="${back}" aria-label="Back to ${BACK_NAMES[back] || "previous screen"}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>${(BACK_NAMES[back] || "").length > 9 ? "Back" : (BACK_NAMES[back] || "Back")}</span></button>` : ""}${logo ? `<button class="who" data-act2="editname" aria-label="Change your name"><b>${OFFICER}</b><span>You're the gift officer</span></button>` : `<h1>${esc(title)}</h1>`}
-  ${title === "Settings" ? "" : `<button class="iconbtn setbtn" data-go="settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>`}
-  ${title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
-</header>`;
+  const w = wide(), n = w ? attentionItems().length : 0;
+  const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
+    ${w ? `<nav class="gtabs" aria-label="Modules">${TABS.map(t => { const on = tabOn(t); return `<button type="button" class="gtab${on ? " on" : ""}" data-go="${t[0]}"${on ? ' aria-current="page"' : ""}>${t[1]}</button>`; }).join("")}</nav>` : ""}
+    <button type="button" class="gsearch" data-act2="gsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<span>${w ? "Search everything" : "Search"}</span></button>
+    ${w ? micBtn() + `<button type="button" class="gbadge" data-go="home" aria-label="Needs attention: ${n}">!${n ? `<i>${n}</i>` : ""}</button>` : ""}
+    ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
+    <button type="button" class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>${add}</div>`;
+  const backBtn = back ? `<button class="back" data-go="${back}" aria-label="Back to ${BACK_NAMES[back] || "previous screen"}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>${(BACK_NAMES[back] || "").length > 9 ? "Back" : (BACK_NAMES[back] || "Back")}</span></button>` : "";
+  return `<header class="top${home ? " notitle" : ""}">${srow}${home ? "" : `<div class="tbar">${backBtn}<h1>${esc(title)}</h1></div>`}</header>`;
+}
+// the menu button: the modules, then Settings and help (SpiceCRM's stock menu holds Settings, the role's modules and Sign out)
+function menuModal() {
+  const h = document.getElementById("modal");
+  const item = (attrs, label, icon, on) => `<button type="button" class="mitem${on ? " on" : ""}" ${attrs}>${icon ? ICON(icon, 20) : ""}<span>${label}</span></button>`;
+  h.innerHTML = `<div class="scrim drawer" data-helpx="1"><aside class="mdrawer" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mhead"><span class="chip">${OFFICER_INITIALS}</span><div><b>${esc(OFFICER)}</b><span>Gift officer</span></div></div>
+    ${TABS.map(t => item(`data-mgo="${t[0]}"`, t[1], t[2], tabOn(t))).join("")}<hr>
+    ${item('data-mgo="settings"', "Settings", '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>', S.screen === "settings")}
+    ${item('data-mfn="help"', `How to talk to ${esc(botName())}`, '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>')}
+    ${item('data-mfn="flow"', "How the process works", '<path d="M4 6h10M4 12h16M4 18h7"/>')}
+    ${item('data-mfn="share"', "Share this proof of concept", '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/>')}</aside></div>`;
+  const close = () => { h.innerHTML = ""; };
+  h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); go(b.dataset.mgo); });
+  const fns = { help: helpModal, flow: () => { S.flowBack = BACK_NAMES[S.screen] ? S.screen : "home"; go("flow"); }, share: shareDemo };
+  h.querySelectorAll("[data-mfn]").forEach(b => b.onclick = () => { close(); fns[b.dataset.mfn](); });
+}
+// the top row's search: contacts and opportunities by name, every word typed must match
+function searchModal() {
+  const h = document.getElementById("modal");
+  h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal gsmodal" role="dialog" aria-modal="true" aria-label="Search">${HELP_X}
+    <input id="gsIn" class="search" type="search" placeholder="Search contacts and opportunities" autocomplete="off"><div id="gsOut"></div></div></div>`;
+  const inp = document.getElementById("gsIn"), out = document.getElementById("gsOut");
+  const show = () => { const ws = inp.value.trim().toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.toLowerCase().includes(x));
+    const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
+    const grp = (head, list, row) => list.length ? `<div class="qa-h">${head}</div>${list.map(row).join("")}` : "";
+    out.innerHTML = !ws.length ? `<div class="empty">Type a name.</div>` : (grp("Contacts", cs, c => `<button type="button" class="gsrow" data-gc="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
+      + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-go2="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`)) || `<div class="empty">Nothing matches.</div>`; };
+  inp.oninput = show; show(); inp.focus();
+  out.onclick = (e) => { const c = e.target.closest("[data-gc]"), o = e.target.closest("[data-go2]"); if (!c && !o) return; h.innerHTML = "";
+    if (c) { S.sel.contact = c.dataset.gc; go("contact"); tellPicked("contact"); } else { S.sel.opp = o.dataset.go2; go("opp"); tellPicked("opp"); } };
 }
 const SAY_GROUPS = [
   { tone: "look", lines: ["What are my open tasks?"] },
@@ -146,7 +191,7 @@ function helpModal() {
   h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal" role="dialog" aria-modal="true" aria-labelledby="hmTitle">
     ${HELP_X}
     <h2 id="hmTitle">How to talk to ${esc(botName())}</h2>
-    <ol class="hm-steps"><li>Tap <span class="wl-inmic" role="img" aria-label="microphone">${mic(13)}</span> at the bottom of the screen.</li>
+    <ol class="hm-steps"><li>Tap <span class="wl-inmic" role="img" aria-label="microphone">${mic(13)}</span> ${wide() ? "in the bar at the top" : "at the bottom of the screen"}.</li>
       <li>Say what you want, like <b>“Log a meeting with Ruth”</b> or <b>“What are my open tasks?”</b> You can interrupt at any time.</li>
       <li>${esc(botName())} fills in the form on screen. Check it, then tap <b>Save</b>.</li>
       <li>Tap the mic again to hang up. After ${(IDLE_MS - IDLE_ASK_BEFORE_MS) / 1000} seconds of quiet ${esc(botName())} asks whether to hang up; say no to carry on. With no answer the call ends at ${IDLE_MS / 1000} seconds (${IDLE_FORM_MS / 1000} with a form open).</li></ol>
@@ -236,7 +281,7 @@ function oppAlert(o) {
   if (o.stage === "Ask Made" && agreed(a)) return { tone: "warn", text: "Pledge to record", act: true, kind: "pledge" };
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) return { tone: "ok", text: "Gift to follow" };
   if (o.stage === "Ask Made" && a && a.status === "Made") { const days = daysAwaiting(a); return { tone: days >= AWAIT_WARN_DAYS ? "warn" : "info", text: `Awaiting response · ${days} day${days === 1 ? "" : "s"}`, act: days >= AWAIT_WARN_DAYS, kind: "awaiting", days }; }
-  if (o.stage === "Ask Planning" && a) { const days = Math.round((new Date(a.plannedDate) - new Date(todayISO())) / 864e5); return { tone: days <= 7 ? "warn" : "info", text: days < 0 ? `Ask date passed ${fmtDate(a.plannedDate)}` : `Ask planned for ${fmtDate(a.plannedDate)}`, act: days <= 7, kind: days < 0 ? "passed" : "planned" }; }
+  if (o.stage === "Ask Planning" && a) { const days = Math.round((new Date(a.plannedDate) - new Date(todayISO())) / 864e5); return { tone: days < 0 ? "bad" : days <= 7 ? "warn" : "info", text: days < 0 ? `Ask date passed ${fmtDate(a.plannedDate)}` : `Ask planned for ${fmtDate(a.plannedDate)}`, act: days <= 7, kind: days < 0 ? "passed" : "planned" }; }
   return null;
 }
 // the alert's to-do line (Home) or spoken line (the next-step offer, Needs attention read out), from the table
@@ -280,7 +325,7 @@ function nextPanel(o) {
     <span class="flowlink" data-act2="flowat" data-stage="${esc(o.stage)}">How ${esc(o.stage)} works ›</span></section>`;
 }
 // a task's alert: the same pill on Home (Needs attention), the Tasks screen and the record screens
-const taskAlert = (t) => !t.done && t.due && t.due < todayISO() ? { tone: "warn", text: "Overdue" } : null;
+const taskAlert = (t) => !t.done && t.due && t.due < todayISO() ? { tone: "bad", text: "Overdue" } : null; /* red: overdue (doc 2, Part 1) */
 const alertPill = (al) => al ? `<span class="alert ${al.tone}">${esc(al.text)}</span>` : "";
 // Needs attention: every item with its kind and urgency, so it can be filtered (chips) and grouped (All)
 function attentionItems() {
@@ -365,15 +410,40 @@ const pipelinePanel = (open, asked, pledged) => `<section class="panel"><div cla
     <div class="tile tap" data-go="board"><div class="k">Asked <span class="go">›</span></div><div class="v">${money(asked)}</div></div>
     <div class="tile tap ${pledged ? "hl" : ""}" data-go="board"><div class="k">Pledged <span class="go">›</span></div><div class="v">${money(pledged)}</div></div></div>
   </section>`;
+// the Contacts list's saved views (doc 2: My prospects, My investors, My lapsed investors, My allies; allies only in My allies), with All first because
+// the proof of concept has a handful of contacts, and the guided path's two filters after them
+const CVIEWS = { all: ["All", () => true, "My contacts"], prospects: ["My prospects", c => c.status === "Prospect" && !c.ally], investors: ["My investors", c => c.status === "Investor" && !c.ally],
+  lapsed: ["My lapsed investors", c => c.status === "Lapsed" && !c.ally], allies: ["My allies", c => !!c.ally, "My allies (Do Not Solicit)"],
+  ready: ["Ready for opportunity", oppReady], rating: ["Needs rating", needsRating, "Need a capacity rating"] };
+const overdueTask = (c) => S.tasks.find(t => t.contactId === c.id && taskAlert(t));
+const contactSearchText = (c) => [nameOf(c), c.email, c.mobile].filter(Boolean).join(" ").toLowerCase();
+// the name cell both layouts share: name, then New and the guided-path pill
+const contactName = (c) => `<span class="lnk">${esc(c.last)}, ${esc(c.first)}</span>${c.added === todayISO() ? ' <span class="alert info">New</span>' : ""}${oppPill(c)}`;
+const lastInteraction = (c) => S.interactions.filter(i => i.contactId === c.id).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
+// the Next column: the next open task, red when overdue; an open opportunity with no next step is red too, a contact with none is neutral (doc 2, Part 1)
+function nextCell(c) {
+  const t = S.tasks.filter(k => k.contactId === c.id && !k.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"))[0];
+  if (t) { const al = taskAlert(t); return al ? alertPill({ tone: al.tone, text: `${al.text} · ${fmtDate(t.due)}` }) : t.due ? fmtDate(t.due) : esc(t.text); }
+  return openOpp(c.id) ? alertPill({ tone: "bad", text: "None" }) : "—";
+}
 function contactsScreen() {
   const all = S.contacts.slice().sort((a, b) => `${a.last} ${a.first}`.localeCompare(`${b.last} ${b.first}`));
-  const F = { all: ["All", () => true, "My contacts"], ready: ["Ready for opportunity", oppReady, "Ready for opportunity"], rating: ["Needs rating", needsRating, "Need a capacity rating"] };
-  const fk = F[S.cFilter] ? S.cFilter : "all", rows = all.filter(F[fk][1]);
-  const chips = `<div class="cfilt" role="tablist" aria-label="Show">${Object.entries(F).map(([k, f]) => `<button type="button" role="tab" aria-selected="${k === fk}" class="${k === fk ? "on" : ""}" data-act2="cfilt" data-v="${k}">${f[0]}${k === "all" ? "" : ` <b>${all.filter(f[1]).length}</b>`}</button>`).join("")}</div>`;
-  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chips}<section class="panel"><div class="ph"><h2>${F[fk][2]}</h2><span class="meta">${rows.length}</span></div>${rows.length ? "" : `<div class="empty">${fk === "ready" ? "Nobody is ready yet. Contacts need a capacity rating and no open opportunity." : "Everyone is rated."}</div>`}
+  const fk = CVIEWS[S.cFilter] ? S.cFilter : "all", V = CVIEWS[fk], rows = all.filter(V[1]), title = V[2] || V[0];
+  const n = Object.fromEntries(Object.entries(CVIEWS).map(([k, f]) => [k, k === fk ? rows.length : all.filter(f[1]).length]));
+  const empty = rows.length ? "" : `<div class="empty">${fk === "ready" ? "Nobody is ready yet. Contacts need a capacity rating and no open opportunity." : fk === "rating" ? "Everyone is rated." : "Nobody in this view."}</div>`;
+  if (wide()) { // a computer: the list as a table (doc 2, mockup 0D)
+    const lst = (c) => { const i = lastInteraction(c); return i ? `${fmtDate(i.date)} · ${esc(String(i.type).toLowerCase())}` : "None"; };
+    return topbar("Contacts") + `<main><div class="lhead"><select id="cView" class="vsel" aria-label="Saved view">${Object.entries(CVIEWS).map(([k, f]) => `<option value="${k}"${k === fk ? " selected" : ""}>${f[0]} · ${n[k]}</option>`).join("")}</select>
+      <input id="cSearch" class="search" type="search" placeholder="Search in this view" autocomplete="off"><span class="grow"></span><button class="btn blue" data-form="contact">New contact</button></div>
+      <section class="panel"><table class="ltable"><thead><tr><th>Name</th><th>Status</th><th>Capacity</th><th>Last interaction</th><th>Open opportunity</th><th>Next</th><th></th></tr></thead><tbody>
+      ${rows.map(c => { const o = openOpp(c.id); return `<tr class="tap" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><td>${contactName(c)}</td>
+        <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${o ? esc(o.stage) : "None"}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`; }).join("")}
+      </tbody></table>${empty}</section><div class="lfoot">${rows.length} contact${rows.length === 1 ? "" : "s"} · email, mobile and city are on the record</div></main>`;
+  }
+  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span></div>${empty}
   ${rows.map(c => { const o = openOpp(c.id);
-    return `<div class="row tap" data-contact="${c.id}" data-name="${esc((nameOf(c) + " " + c.email + " " + (c.mobile || "")).toLowerCase())}"><div class="t"><span class="lnk">${esc(c.last)}, ${esc(c.first)}</span>${c.added === todayISO() ? ' <span class="alert info">New</span>' : ""}${oppPill(c)}<div class="s">${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}${o ? " · " + esc(o.stage) : ""}</div></div><span class="chev">${CHEV}</span></div>`; }).join("")}
-  </section><button class="btn out" data-form="contact">Add a contact</button></main>`;
+    return `<div class="row tap lrow" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><div class="t">${contactName(c)}${overdueTask(c) ? " " + alertPill(taskAlert(overdueTask(c))) : ""}<div class="s">${c.ally ? "Ally" : esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}${o ? " · " + esc(o.stage) : ""}</div></div><span class="chev">${CHEV}</span></div>`; }).join("")}
+  </section><button class="btn out" data-form="contact">New contact</button></main>`;
 }
 function historyPanel(filter) {
   const h = S.history.filter(filter); if (!h.length) return "";
@@ -466,7 +536,7 @@ function contactScreen() {
   const cOpps = S.opps.filter(x => x.contactId === c.id).sort((x, y) => (x.stage === "Closed") - (y.stage === "Closed"));
   const jn = journeyNext(c), nb = jn && jn.btn, firstTodo = checks.findIndex(x => !x.ok);
   const others = [["Log a meeting", "interaction"], ["Add a task", "task"], ...(o ? [] : [["Create opportunity", "opportunity"]])].filter(([, f]) => !(nb && nb.form === f));
-  return topbar("Contact", "contacts") + `<main>
+  const left = `
   <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button></div>
     <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="flags">${c.dnc ? '<span class="flag no dnc">✕ Do Not Contact</span>' : flag(c.permEmail, "Email") + flag(c.permCalls, "Calls") + flag(c.permText, "Texts")}${c.ally ? '<span class="flag no">✕ Do not solicit</span>' : ""}</div>
@@ -480,11 +550,12 @@ function contactScreen() {
     : `<section class="panel"><div class="ph"><h2>To create an opportunity</h2><span class="alert warn">${checks.filter(x => !x.ok).length} to do</span></div><ul class="gate inpanel">${checks.map((x, i) => `<li class="${x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"}"><span class="gk" aria-hidden="true">${x.ok ? "✓" : i === firstTodo && !c.dnc && !c.ally ? "→" : "!"}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`).join("")}</ul></section>`}
   ${givingPanel(c)}
   ${cOpps.length ? `<section class="panel"><div class="ph"><h2>Opportunities</h2></div>${cOpps.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : ""}
+`, right = `
   ${interactionsPanel(ints, true)}
   ${meetingsPanel(c)}
   ${tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Tasks")}
-  ${historyPanel(x => x.contactId === c.id)}
-  </main>`;
+  ${historyPanel(x => x.contactId === c.id)}`;
+  return topbar("Contact", "contacts") + (wide() ? `<main class="rec-wide"><div class="hcol">${left}</div><div class="hcol">${right}</div></main>` : `<main>${left}${right}</main>`);
 }
 const STAGE_BTN = { Qualification: "Log interaction", Cultivation: "+ Add planned ask", "Ask Planning": "Record the ask", "Ask Made": "Record pledge", Commitment: "Record gift" };
 const STAGE_SAY = { Qualification: "Log a meeting", Cultivation: "Plan an ask", "Ask Planning": "Record the ask", "Ask Made": "Record a pledge", Commitment: "Record a gift" };
@@ -575,7 +646,7 @@ const OPP_F = {
 };
 const oppFk = () => OPP_F[S.oFilter] ? S.oFilter : "open";
 const oppSearchText = (o) => { const c = contactById(o.contactId), a = latestAsk(o); return [nameOf(c), o.name, o.fund, a && a.fund, a && a.campaign].filter(Boolean).join(" ").toLowerCase(); };
-const chipRow = (F, fk, act, list, first) => `<div class="cfilt" role="tablist" aria-label="Show">${Object.entries(F).map(([k, f]) => `<button type="button" role="tab" aria-selected="${k === fk}" class="${k === fk ? "on" : ""}" data-act2="${act}" data-v="${k}">${f[0]}${k === first ? "" : ` <b>${list.filter(f[1]).length}</b>`}</button>`).join("")}</div>`;
+const chipRow = (F, fk, act, list, first, label = "Show") => `<div class="cfilt" role="tablist" aria-label="${label}">${Object.entries(F).map(([k, f]) => `<button type="button" role="tab" aria-selected="${k === fk}" class="${k === fk ? "on" : ""}" data-act2="${act}" data-v="${k}">${f[0]}${k === first ? "" : ` <b>${list.filter(f[1]).length}</b>`}</button>`).join("")}</div>`;
 function oppListHTML() {
   const show = S.opps.filter(OPP_F[oppFk()][1]);
   if (!show.length) return `<div class="empty">Nothing here right now.</div>`;
@@ -584,8 +655,8 @@ function oppListHTML() {
       const amt = oppAmountText(o, a);
       return `<div class="row tap" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><div class="t"><span class="lnk">${esc(nameOf(c))}</span><div class="s">${amt} · ${esc(o.fund || "")}</div>${nextStep(o) ? `<div class="nextline${nextStep(o).warn ? " warn" : ""}">Next: ${esc(nextStep(o).line)}</div>` : ""}${oppAlert(o) ? `<div style="margin-top:5px">${alertPill(oppAlert(o))}</div>` : ""}</div><span class="chev">${CHEV}</span></div>`; }).join(""); }).join("");
 }
-// a computer screen (1000 px or wider) gets a left menu and side-by-side layouts; a phone keeps the phone layout
-const WIDE_MQ = window.matchMedia("(min-width: 1000px)"), wide = () => WIDE_MQ.matches;
+// a computer screen (768 px or wider, doc 2 v10) gets tabs in the top row and side-by-side layouts; a phone keeps the phone layout
+const WIDE_MQ = window.matchMedia("(min-width: 768px)"), wide = () => WIDE_MQ.matches;
 WIDE_MQ.addEventListener("change", () => { try { render(); } catch (e) {} });
 function boardScreen(split) {
   const view = split ? "list" : S.oppView || "list";
@@ -627,12 +698,24 @@ function fieldChip(t) {
   const o = oppById(t.oppId), a = o && latestAsk(o), v = !a || a.status === "Made" ? "Awaiting" : a.status;
   return `<button type="button" class="fchip" data-form="response" data-cid="${t.contactId}" data-item="${t.oppId}" aria-label="Response: ${esc(v)}. Record the response">${FORM_IC}Response: <b>${esc(v)}</b> ${CHEV}</button>`;
 }
+const taskWhen = (t, st) => st === "done" ? "Done" + (t.doneOn ? " " + fmtDate(t.doneOn) : "") : st === "waiting" ? (t.due ? "Check back " + fmtDate(t.due) : "Waiting") : t.due ? "Due " + fmtDate(t.due) : "No due date";
+const taskText = (t) => askCheckTask(t) ? `<span class="ftext" data-form="response" data-cid="${t.contactId}" data-item="${t.oppId}" role="button" tabindex="0">${esc(t.text)}</span>` : esc(t.text);
+const taskKey = (t) => esc((t.text + " " + nameOf(contactById(t.contactId)) + " " + taskWhere(t)).toLowerCase());
+const taskCheck = (t, st) => `<button type="button" class="tcheck${st === "done" ? " on" : ""}" data-tk-done="${t.id}" aria-label="${st === "done" ? "Mark not done" : "Mark done"}">${st === "done" ? checkSvg : ""}</button>`;
+const taskStat = (t, st) => `<button type="button" class="tstat s-${st}" data-tk-stat="${t.id}" aria-label="Status: ${TSTAT[st]}. Change">${TSTAT[st]}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
+const taskPen = (t) => `<button type="button" class="rowedit inl pen" data-form="editTask" data-cid="${t.contactId}" data-item="${t.id}" aria-label="Edit task" title="Edit task">${PEN}</button>`;
+// a computer: one table row per task (doc 2: lists as tables with columns)
+function taskTr(t) {
+  const st = taskStatus(t), al = taskAlert(t);
+  return `<tr class="ttr${st === "done" ? " isdone" : ""}" data-tid="${t.id}" data-name="${taskKey(t)}"><td class="tc">${taskCheck(t, st)}</td><td><span class="ttext">${taskText(t)}</span>${askCheckTask(t) ? fieldChip(t) : ""}</td>
+    <td>${esc(taskWhere(t))}</td><td>${al ? alertPill(al) + " " : ""}${taskWhen(t, st)}</td><td>${taskStat(t, st)}</td><td>${st === "done" ? "" : taskPen(t)}</td></tr>`;
+}
 function taskRow(t, showWhere) {
   const st = taskStatus(t), al = taskAlert(t);
-  return `<div class="trow${st === "done" ? " isdone" : ""}" data-tid="${t.id}" data-name="${esc((t.text + " " + nameOf(contactById(t.contactId)) + " " + taskWhere(t)).toLowerCase())}"><div class="tacts"><button type="button" class="ta-wait" data-tk-wait="${t.id}">Waiting</button><button type="button" class="ta-done" data-tk-done="${t.id}">Done</button></div>
-    <div class="row tmain"><button type="button" class="tcheck${st === "done" ? " on" : ""}" data-tk-done="${t.id}" aria-label="${st === "done" ? "Mark not done" : "Mark done"}">${st === "done" ? checkSvg : ""}</button>
-    <div class="t">${alertPill(al)}<div class="ttext${al ? " na-do" : ""}">${askCheckTask(t) ? `<span class="ftext" data-form="response" data-cid="${t.contactId}" data-item="${t.oppId}" role="button" tabindex="0">${esc(t.text)}</span>` : esc(t.text)}</div>${askCheckTask(t) ? fieldChip(t) : ""}<div class="s">${st === "done" ? "Done" + (t.doneOn ? " " + fmtDate(t.doneOn) : "") : st === "waiting" ? (t.due ? "Check back " + fmtDate(t.due) : "Waiting") : t.due ? "Due " + fmtDate(t.due) : "No due date"}${showWhere ? " · " + esc(taskWhere(t)) : t.oppId ? " · on the opportunity" : ""}${st === "done" ? "" : ` · <button type="button" class="rowedit inl pen" data-form="editTask" data-cid="${t.contactId}" data-item="${t.id}" aria-label="Edit task" title="Edit task">${PEN}</button>`}</div></div>
-    <button type="button" class="tstat s-${st}" data-tk-stat="${t.id}" aria-label="Status: ${TSTAT[st]}. Change">${TSTAT[st]}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div></div>`;
+  return `<div class="trow${st === "done" ? " isdone" : ""}" data-tid="${t.id}" data-name="${taskKey(t)}"><div class="tacts"><button type="button" class="ta-wait" data-tk-wait="${t.id}">Waiting</button><button type="button" class="ta-done" data-tk-done="${t.id}">Done</button></div>
+    <div class="row tmain">${taskCheck(t, st)}
+    <div class="t">${alertPill(al)}<div class="ttext${al ? " na-do" : ""}">${taskText(t)}</div>${askCheckTask(t) ? fieldChip(t) : ""}<div class="s">${taskWhen(t, st)}${showWhere ? " · " + esc(taskWhere(t)) : t.oppId ? " · on the opportunity" : ""}${st === "done" ? "" : " · " + taskPen(t)}</div></div>
+    ${taskStat(t, st)}</div></div>`;
 }
 // Create opportunity tapped for a contact who isn't ready: list what must be true, ticked or not, and what's left to do
 function oppGate(c) {

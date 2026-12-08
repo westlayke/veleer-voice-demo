@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 8, 2:25 PM",
+      "change": "Live: the doc 2 v10 restyle (SpiceCRM top row with menu, search, initials and + at the far right; saved views on Contacts; computer layout from 768 px with Contacts and Tasks tables; red Overdue) and the Titillium Web font files, which the live site had been missing.",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "\"Go ahead and move the changes to the live site as well\" (Dec 8, 2:15 PM ET)"
+    },
+    {
       "date": "Dec 8, 2:07 PM",
       "change": "Preview: the second row on Home (the officer's name, the Citizens Alliance logo and the + button) is gone. The + button now sits at the far right of the top row on every screen, after the initials badge, so the search box is a little narrower. Other screens keep their Back + title row. The Halloween candle and Christmas wreath sit in Home's top row.",
       "area": "Screens",
