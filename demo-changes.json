@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 8, 2:07 PM",
+      "change": "Preview: the second row on Home (the officer's name, the Citizens Alliance logo and the + button) is gone. The + button now sits at the far right of the top row on every screen, after the initials badge, so the search box is a little narrower. Other screens keep their Back + title row. The Halloween candle and Christmas wreath sit in Home's top row.",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "\"The preview has a second row of objects at the top including the name of the flight officer, the citizens alliance logo and the plus sign. Can we remove that row and just move the plus sign up to the rightmost position on the top row, which I realize will shrink the size of the search entry field\" (Dec 8, 1:53 PM ET)"
+    },
+    {
       "date": "Dec 8, 1:46 PM",
       "change": "Preview: the screens restyled to doc 2 v10 (Gift Officer Screens, Stages and SpiceCRM Build). Every screen has SpiceCRM's top row: the menu button at the top left (modules, Settings, help, the process, share), a search box that finds contacts and opportunities, and the officer's initials; the title row with Back, the title and + sits under it. Contacts opens with All, then the four saved views from doc 2 (My prospects, My investors, My lapsed investors, My allies) and the two guided filters, and shows a red Overdue pill on a contact with an overdue task; overdue tasks and passed ask dates are now red. At 768 px and wider (doc 2's rule, was 1000 px) the module tabs, the mic and a Needs attention badge sit in a blue-grey top row instead of the left menu; Contacts and Tasks become tables (Name, Status, Capacity, Last interaction, Open opportunity, Next); the Contact record has two columns; forms open as a dialog. The Titillium Web font now loads (its files were missing beside the styles, so the app had been showing Helvetica).",
       "area": "Screens",

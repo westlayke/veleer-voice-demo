@@ -48,7 +48,7 @@ test("Ara reads a spoken name back, spelled, and saves it only once confirmed; t
   r = await ara(p, "set_user_name", { first_name: "Matt", confirmed: true });
   ok(r.ok && r.saved !== false && (await state(p)).settings.userName === "Matt", "the confirmed name was not saved");
   await p.waitForTimeout(300); await p.evaluate(() => document.getElementById("modal").innerHTML = "");
-  await p.tap("header.top .who"); await p.waitForTimeout(300);
+  await p.tap("header.top .srow .chip"); await p.waitForTimeout(300);
   ok((await titleOf(p)) === "Settings" && (await p.evaluate(() => document.activeElement && document.activeElement.id)) === "userName", "tapping the header name did not open the name field");
 });
 test("Ara: talk faster is remembered", async (p) => {

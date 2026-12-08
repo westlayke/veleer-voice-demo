@@ -13,7 +13,7 @@ test("Typing a name saves it, shows the full privacy notice, and starts Ara", as
   await p.tap("text=Start"); ok(await p.isVisible("#wlErr"), "empty name was accepted");
   await p.fill("#wlName", "Sam"); await p.press("#wlName", "Enter"); await p.waitForTimeout(500);
   ok((await state(p)).settings.userName === "Sam", "name not saved");
-  ok(await p.isVisible("header >> text=Sam"), "name not in the header");
+  ok(/Sam/.test(await p.getAttribute("header .srow .chip", "aria-label")) && (await p.textContent("header .srow .chip")).trim() === "S", "name not in the header's initials");
   ok(await p.evaluate(() => __sent.some(s => s.includes("session.update"))), "Ara's conversation did not start");
 });
 

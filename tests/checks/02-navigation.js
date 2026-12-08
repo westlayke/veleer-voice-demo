@@ -31,12 +31,13 @@ test("No screen scrolls sideways on a phone", async (p) => {
   }
 });
 
-test("Top row (doc 2): the menu button at the top left, search and the initials; the + button in the title row's right corner; the menu opens Settings", async (p) => {
+test("Top row (doc 2): the menu button at the top left, search, the initials and the + button at the far right; Home has no title row; the menu opens Settings", async (p) => {
   await signIn(p);
   for (const t of ["Home", "Contacts", "Tasks"]) { if (t !== "Home") await tab(p, t);
-    const r = await p.evaluate(() => [".top .menubtn", ".top .gsearch", ".top .srow .chip", ".top .tbar .addbtn"].map(s => document.querySelector(s).getBoundingClientRect()).concat([{ right: innerWidth }]));
+    const r = await p.evaluate(() => [".top .menubtn", ".top .gsearch", ".top .srow .chip", ".top .srow .addbtn"].map(s => document.querySelector(s).getBoundingClientRect()).concat([{ right: innerWidth }]));
     ok(r[0].left < 16 && r[0].left < r[1].left && r[1].right < r[2].left, `on ${t} the top row isn't menu, search, initials`);
-    ok(r[3].top >= r[0].bottom && r[4].right - r[3].right < 24, `on ${t} the + button is not in the title row's corner`); }
+    ok(r[3].left > r[2].right && r[4].right - r[3].right < 24, `on ${t} the + button is not at the far right of the top row`);
+    ok(!!(await p.$(".top .tbar")) === (t !== "Home"), `${t} ${t === "Home" ? "has" : "lacks"} a title row`); }
   await p.tap(".top .menubtn"); await p.waitForTimeout(250);
   for (const m of ["Home", "Contacts", "Opportunities", "Tasks", "Settings"]) ok(await p.isVisible(`.mdrawer >> text=${m}`), "the menu has no " + m);
   await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(300);

@@ -15,10 +15,10 @@ test("New contact needs a name and an email or mobile, then saves", async (p) =>
 test("The + button on every screen opens one menu to log, add or record anything", async (p) => {
   await signIn(p);
   for (const t of ["Home", "Contacts", "Opportunities", "Tasks"]) { if (t !== "Home") await tab(p, t); ok(await p.locator("header.top .addbtn").isVisible(), `no + button on ${t}`); }
-  // a small phone: the title clears the + button
+  // a small phone: the search box keeps room beside the initials and the + button
   await p.setViewportSize({ width: 375, height: 700 }); await tab(p, "Opportunities");
-  const [h1, add] = await Promise.all(["header.top h1", "header.top .addbtn"].map(s => p.locator(s).boundingBox()));
-  ok(h1.x + h1.width + 8 < add.x, `the Opportunities title runs into the + button: ${JSON.stringify({ h1, add })}`);
+  const [srch, add] = await Promise.all(["header.top .gsearch", "header.top .addbtn"].map(s => p.locator(s).boundingBox()));
+  ok(srch.width >= 150 && add.x + add.width <= 375, `the top row is too tight on a small phone: ${JSON.stringify({ srch, add })}`);
   await p.setViewportSize({ width: 390, height: 844 }); await tab(p, "Home");
   // from a list: pick the contact, then the form opens for them
   await p.tap("header.top .addbtn"); await p.waitForTimeout(250);
