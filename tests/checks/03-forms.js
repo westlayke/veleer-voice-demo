@@ -15,10 +15,10 @@ test("New contact needs a name and an email or mobile, then saves", async (p) =>
 test("The + button on every screen opens one menu to log, add or record anything", async (p) => {
   await signIn(p);
   for (const t of ["Home", "Contacts", "Opportunities", "Tasks"]) { if (t !== "Home") await tab(p, t); ok(await p.locator("header.top .addbtn").isVisible(), `no + button on ${t}`); }
-  // a small phone: the initials sit on the left and the title clears the + button
+  // a small phone: the title clears the + button
   await p.setViewportSize({ width: 375, height: 700 }); await tab(p, "Opportunities");
-  const [h1, add, chip] = await Promise.all(["header.top h1", "header.top .addbtn", "header.top .chip"].map(s => p.locator(s).boundingBox()));
-  ok(chip && chip.x < h1.x && h1.x + h1.width + 8 < add.x, `the Opportunities title runs into the + button: ${JSON.stringify({ h1, add, chip })}`);
+  const [h1, add] = await Promise.all(["header.top h1", "header.top .addbtn"].map(s => p.locator(s).boundingBox()));
+  ok(h1.x + h1.width + 8 < add.x, `the Opportunities title runs into the + button: ${JSON.stringify({ h1, add })}`);
   await p.setViewportSize({ width: 390, height: 844 }); await tab(p, "Home");
   // from a list: pick the contact, then the form opens for them
   await p.tap("header.top .addbtn"); await p.waitForTimeout(250);
@@ -70,7 +70,7 @@ test("Ending a conversation with a form open brings back the voice button, keepi
   ok(/Coffee with Ken/.test(start), "the new conversation was not told what is already on the form");
 });
 test("An interaction report shows the contact's saved capacity rating", async (p) => {
-  await signIn(p); await tab(p, "Contacts"); await p.tap("text=Add a contact"); await p.waitForTimeout(300);
+  await signIn(p); await tab(p, "Contacts"); await p.tap("main >> text=New contact"); await p.waitForTimeout(300);
   await p.fill("#f_first", "Lee"); await p.fill("#f_last", "Park"); await p.fill("#f_email", "lee.park@example.org");
   await p.selectOption("#f_capacity", "B"); await p.tap("text=Save contact"); await p.waitForTimeout(400);
   await p.tap("header.top .addbtn"); await p.waitForTimeout(250); await p.tap("[data-qa=interaction]"); await p.waitForTimeout(300);

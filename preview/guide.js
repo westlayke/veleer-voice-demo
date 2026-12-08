@@ -54,8 +54,8 @@ function tasksScreen() {
   const rows = S.tasks.filter(F[1]).sort(fk === "done" ? (x, y) => (y.doneOn || "").localeCompare(x.doneOn || "") : (x, y) => (x.due || "9999").localeCompare(y.due || "9999"));
   const none = !S.tasks.length ? "No tasks yet. Say “Add a task”, or mention a next step when you log a meeting." : fk === "open" ? "Nothing open. Nice work." : "Nothing here right now.";
   return topbar("Tasks") + `<main><input id="tSearch" class="search" type="search" placeholder="Search tasks" autocomplete="off">${chipRow(TASK_F, fk, "tfilt", S.tasks, "")}<section class="panel"><div class="ph"><h2>${F[2]}</h2><span class="meta">${rows.length}</span></div>
-  ${rows.length ? rows.map(t => taskRow(t, true)).join("") : `<div class="empty">${none}</div>`}
-  ${fk === "done" ? "" : `<div class="thint">Tap the circle when a task is done, or tap its status to change it. You can also swipe a task left, or just tell ${esc(botName())}.</div>`}</section></main>`;
+  ${!rows.length ? `<div class="empty">${none}</div>` : wide() ? `<table class="ltable ttable"><thead><tr><th></th><th>Task</th><th>For</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(taskTr).join("")}</tbody></table>` : rows.map(t => taskRow(t, true)).join("")}
+  ${fk === "done" ? "" : `<div class="thint">Tap the circle when a task is done, or tap its status to change it.${wide() ? "" : " You can also swipe a task left."} Or just tell ${esc(botName())}.</div>`}</section></main>`;
 }
 function settingsScreen() {
   return topbar("Settings", "home") + `<main>
@@ -107,14 +107,8 @@ function render() {
   const app = document.getElementById("app");
   const s = S.screen;
   app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? (wide() ? boardScreen(true) : oppScreen()) : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : homeScreen();
-  const tab = (id, label, icon, also) => `<button class="tab ${s === id || s === also ? "on" : ""}" data-go="${id}">${icon}<span>${label}</span></button>`;
-  const I = (p) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-  document.getElementById("tabs").innerHTML =
-    tab("home", "Home", I('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>')) +
-    tab("contacts", "Contacts", I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'), "contact") +
-    `<button class="micbtn ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>` +
-    tab("board", "Opportunities", I('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>'), "opp") +
-    tab("tasks", "Tasks", I('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'));
+  const tab = (t) => `<button class="tab ${tabOn(t) ? "on" : ""}" data-go="${t[0]}">${ICON(t[2])}<span>${t[1]}</span></button>`;
+  document.getElementById("tabs").innerHTML = TABS.slice(0, 2).map(tab).join("") + micBtn() + TABS.slice(2).map(tab).join("");
 }
 
 document.addEventListener("input", (e) => { if (!["cSearch", "oSearch", "tSearch"].includes(e.target.id)) return; const q = e.target.value.trim().toLowerCase();
@@ -162,6 +156,8 @@ document.addEventListener("click", (e) => {
   else if (act === "qr") showQR();
   else if (act === "addbtnx") { S.settings.hideAddBtn = true; save(); render(); toast("Hidden. The steps are in Settings."); }
   else if (act === "quickadd") quickAdd();
+  else if (act === "menu") menuModal();
+  else if (act === "gsearch") searchModal();
   else if (act === "editname") { go("settings"); setTimeout(() => { const el = document.getElementById("userName"); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); el.select(); } }, 60); }
   else if (act === "addbtn") { go("settings"); setTimeout(() => { const el = document.getElementById("setSave"); if (el) { el.scrollIntoView({ block: "start" }); el.classList.add("flash"); } }, 50); }
   else if (act === "hintson") { delete S.settings.noHints; save(); render(); toast("Hints are back on"); }
@@ -180,7 +176,8 @@ function saveVoice() { const was = S.settings.voice + "|" + botName(); S.setting
 document.addEventListener("change", (e) => { const id = e.target.id;
   if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { V.data = readDraft(); const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
   if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { V.data = prefill(V.action, readDraft(), V.target); delete V.data.badCampaign; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
-  if (id === "userName") saveName();
+  if (id === "cView") { S.cFilter = e.target.value; save(); render(); }
+  else if (id === "userName") saveName();
   else if (id === "provSel") saveProvider(e.target.value);
   else if (id === "voiceSel" || id === "botName") saveVoice();
   else if (id === "reasonSel") { S.settings.reasoning = e.target.value; save(); if (G.live && PROV().extras) sessUpdate({ reasoning: { effort: e.target.value } }); toast(e.target.value === "none" ? "Quick thinking: Grok answers sooner" : "Careful thinking (the service's default)"); }

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 8, 1:46 PM",
+      "change": "Preview: the screens restyled to doc 2 v10 (Gift Officer Screens, Stages and SpiceCRM Build). Every screen has SpiceCRM's top row: the menu button at the top left (modules, Settings, help, the process, share), a search box that finds contacts and opportunities, and the officer's initials; the title row with Back, the title and + sits under it. Contacts opens with All, then the four saved views from doc 2 (My prospects, My investors, My lapsed investors, My allies) and the two guided filters, and shows a red Overdue pill on a contact with an overdue task; overdue tasks and passed ask dates are now red. At 768 px and wider (doc 2's rule, was 1000 px) the module tabs, the mic and a Needs attention badge sit in a blue-grey top row instead of the left menu; Contacts and Tasks become tables (Name, Status, Capacity, Last interaction, Open opportunity, Next); the Contact record has two columns; forms open as a dialog. The Titillium Web font now loads (its files were missing beside the styles, so the app had been showing Helvetica).",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "\"Yes, go ahead and update the poc to doc 2's styling, then build the new document with all the screens\" (Dec 8, 1:18 PM ET), so his developer gets high-fidelity mockups of every screen, phone and desktop."
+    },
+    {
       "date": "Dec 7, 6:11 PM",
       "change": "Live: the Dec 7, 6:00 PM ET build, a one-line follow-up to the Dec 7 fixes. GitHub's own test run found that when the officer's speech and the voice service's copy of their words are stamped in the same millisecond, the copy could still count as an answer; it no longer does. 182 of 182 preview checks and 180 of 180 on the live page.",
       "area": "Release",

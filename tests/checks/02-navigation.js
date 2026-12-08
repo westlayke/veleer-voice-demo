@@ -31,20 +31,38 @@ test("No screen scrolls sideways on a phone", async (p) => {
   }
 });
 
-test("Top bar: the + button sits in the top-right corner, with Settings just to its left", async (p) => {
+test("Top row (doc 2): the menu button at the top left, search and the initials; the + button in the title row's right corner; the menu opens Settings", async (p) => {
   await signIn(p);
   for (const t of ["Home", "Contacts", "Tasks"]) { if (t !== "Home") await tab(p, t);
-    const [a, g] = await p.evaluate(() => [".top .addbtn", ".top .setbtn"].map(s => document.querySelector(s).getBoundingClientRect().left));
-    ok(a > g, `on ${t} the + button is not to the right of Settings`);
-    ok(await p.evaluate(() => innerWidth - document.querySelector(".top .addbtn").getBoundingClientRect().right) < 24, `on ${t} the + button is not in the corner`); }
+    const r = await p.evaluate(() => [".top .menubtn", ".top .gsearch", ".top .srow .chip", ".top .tbar .addbtn"].map(s => document.querySelector(s).getBoundingClientRect()).concat([{ right: innerWidth }]));
+    ok(r[0].left < 16 && r[0].left < r[1].left && r[1].right < r[2].left, `on ${t} the top row isn't menu, search, initials`);
+    ok(r[3].top >= r[0].bottom && r[4].right - r[3].right < 24, `on ${t} the + button is not in the title row's corner`); }
+  await p.tap(".top .menubtn"); await p.waitForTimeout(250);
+  for (const m of ["Home", "Contacts", "Opportunities", "Tasks", "Settings"]) ok(await p.isVisible(`.mdrawer >> text=${m}`), "the menu has no " + m);
+  await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(300);
+  ok(await titleOf(p) === "Settings" && !(await p.isVisible(".mdrawer")), "the menu didn't open Settings and close");
+  await p.tap(".top .gsearch"); await p.waitForTimeout(250); await p.fill("#gsIn", "ito"); await p.waitForTimeout(150);
+  await p.tap(".gsrow >> text=Ito, Ken"); await p.waitForTimeout(300);
+  const st = await state(p);
+  ok(await titleOf(p) === "Contact" && st.sel.contact === st.contacts.find(c => c.last === "Ito").id, "search didn't open Ken's record");
 });
-test("A computer screen gets a left menu, a two-column Home and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
+test("A computer screen (768 px and up) gets the module tabs and the mic in the top row, tables for Contacts and Tasks, a two-column Home and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
   await signIn(p);
   ok(!(await p.$("main.home-wide")), "the phone got the computer layout");
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
   ok(await p.$("main.home-wide .hcol"), "Home didn't switch to two columns on a wide screen");
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".tabbar")).width === "220px"), "the tab bar didn't become a left menu");
-  ok(await p.evaluate(() => getComputedStyle(document.body, "::before").left === "220px"), "the band behind the call bar covers the left menu's mic");
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".tabbar")).display === "none"), "the bottom tab bar stayed on a computer");
+  ok(await p.evaluate(() => fetch((ON_PREVIEW ? "preview/" : "app/") + "fonts/titillium-web-400.woff2").then(r => r.ok)), "the Titillium Web font file isn't beside the styles (Dec 8: the app fell back to Helvetica)");
+  ok(await p.isVisible(".top .gtab.on >> text=Home") && await p.isVisible(".top .srow .micbtn"), "the top row has no module tabs or mic");
+  await p.click(".top .gtab >> text=Contacts"); await p.waitForTimeout(300);
+  ok(await p.isVisible("table.ltable >> text=Last interaction") && await p.isVisible("tr[data-contact] >> text=Overdue"), "Contacts isn't a table with the Next column");
+  await p.selectOption("#cView", "investors"); await p.waitForTimeout(300);
+  ok((await p.$$("tr[data-contact]")).length === 3, "the saved view didn't filter the table");
+  await p.click(".top .gtab >> text=Tasks"); await p.waitForTimeout(300);
+  ok(await p.isVisible("table.ttable [data-tk-stat]"), "Tasks isn't a table");
+  await p.setViewportSize({ width: 800, height: 900 }); await p.waitForTimeout(400);
+  ok(await p.isVisible("table.ttable"), "768 to 999 px didn't get the computer layout");
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400); await p.click(".top .gtab >> text=Home"); await p.waitForTimeout(300);
   await p.evaluate(() => go("board")); await p.waitForTimeout(300);
   const first = await p.$eval(".split-list [aria-current=true]", r => r.dataset.opp).catch(() => null);
   ok(first && await p.$(".split-detail .stepper, .split-detail h2, .split-detail section"), "the list and the open opportunity aren't side by side");

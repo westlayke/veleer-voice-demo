@@ -2,7 +2,7 @@
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
 
 test("Settings: speaking speed saves, Restart asks first", async (p) => {
-  await signIn(p); await p.tap("[data-go=settings] >> nth=0"); await p.waitForTimeout(400);
+  await signIn(p); await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(400);
   ok(await titleOf(p) === "Settings", "Settings did not open");
   ok(await p.isVisible("text=No audio is kept"), "privacy notice missing from Settings");
   const ver = await p.evaluate(() => { const h = [...document.querySelectorAll(".ph h2")].find(x => x.textContent === "Version"); return h ? h.nextElementSibling.textContent : ""; });
@@ -72,7 +72,7 @@ test("Halloween: in October a spider, pumpkin or ghost crosses without blocking 
   ok(drops > 5 && drops < 35, "the pumpkin dropped from the top " + drops + " times in 40");
   await p.waitForTimeout(9500);
   ok(!(await p.$(".spk[data-t]")), "Halloween visitors should leave the screen when done");
-  await p.tap("[data-go=settings]"); await p.waitForTimeout(400);
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(400);
   const october = await p.evaluate(() => new Date().getMonth() === 9);
   if (october) { await p.click("#spookyTgl"); await p.waitForTimeout(200); ok((await state(p)).settings.noSpooky === true, "the Halloween switch did not turn it off"); }
   else ok(!(await p.$("#spookyTgl")), "the Halloween switch should only show in October");
@@ -197,7 +197,7 @@ test("Christmas mode: visitors and sounds (sleigh bells, ho ho ho, chime, carol)
   await p.evaluate(() => { V = null; renderOverlay(); });
   const won = await p.evaluate(() => { const n = window.__demo.spkPlayed; celebrate(); const party = document.querySelector(".party"); return { played: window.__demo.spkPlayed - n, gifts: party.querySelectorAll(".bat").length, balloons: party.querySelectorAll(".bl").length, sleigh: !!document.querySelector(".spk-sleigh") }; });
   ok(won.played >= 1 && won.gifts === 9 && !won.balloons && won.sleigh, "Closed Won wasn't celebrated with gifts, the sleigh and a carol");
-  await p.tap("header .setbtn"); await p.waitForTimeout(300);
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(300);
   ok(await p.isChecked("#xmasMode"), "Settings didn't show Christmas mode as on");
   await p.uncheck("#xmasMode"); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => xmasMode())), "Settings couldn't turn Christmas mode off");
@@ -205,7 +205,7 @@ test("Christmas mode: visitors and sounds (sleigh bells, ho ho ho, chime, carol)
 test("Spooky mode: a creak when a form opens, thunder on Save, bats and a cackle on Closed Won, visitors more often", async (p) => {
   /* any month: spooky mode is available all year since Nov 1 (Carverhill) */
   await signIn(p); await p.tap(".cb-end").catch(() => {}); await p.waitForTimeout(300); await p.tap("nav >> text=Contacts"); await p.waitForTimeout(300);
-  await p.tap("header .setbtn"); await p.waitForTimeout(300); await p.check("#spookyMode"); await p.waitForTimeout(300);
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(300); await p.check("#spookyMode"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.documentElement.classList.contains("spooky")), "the Settings switch didn't turn spooky mode on");
   const creak = await p.evaluate(() => { const n = window.__demo.spkPlayed; openForm("contact"); return window.__demo.spkPlayed - n; });
   ok(creak === 1, "no creak when a form opened");
@@ -248,7 +248,7 @@ test("Settings: the location switch asks the phone first, and connection notes c
   await signIn(p);
   await p.evaluate(() => { const pos = { coords: { latitude: 40.12345, longitude: -74.56789, accuracy: 12 } };
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok(pos), watchPosition: (ok) => { ok(pos); return 7; }, clearWatch: () => {} } }); });
-  await p.tap("[data-go=settings] >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(400);
   ok(await p.isVisible("text=Your exact location is added to the notes about the voice line only if you turn that on in Settings"), "the privacy notice doesn't mention the location switch");
   ok(!(await p.isChecked("#locTgl")), "the location switch is not off by default");
   ok(!(await p.evaluate(() => locInfo())), "a connection row carried a location while the switch was off");
@@ -273,7 +273,7 @@ test("Hey Ara start-up address (#call): one big mic, one tap starts the conversa
   await p.waitForTimeout(7000); const open = (await p.evaluate(() => __logs)).flatMap(b => b.events.map(e => e.text)); /* log rows go out in batches; the silent-line judge at 2 s restarts the 4 s batch clock */
   ok(open.some(t => /Hey Ara start-up address/.test(t)), "the start-up open was not logged: " + open.slice(-5).join(" | "));
   await p.tap(".cb-end").catch(() => {}); await p.waitForTimeout(300); await p.tap("nav >> text=Home").catch(() => {}); await p.waitForTimeout(200);
-  await p.tap("[data-go=settings] >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(400);
   ok(/#call$/.test(await p.inputValue("#callUrl")), "Settings does not show the start-up address");
   ok(await p.isVisible("text=Vocal Shortcuts"), "the Shortcut steps are missing from Settings");
 }, { page: "preview-flow.html" }); /* the start-up address is on preview only until Carverhill has tried it (Oct 26) */
