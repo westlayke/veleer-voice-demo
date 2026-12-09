@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 9, 2:30 PM",
+      "change": "Live: entity short names on screen and voice, legal names and Anedot codes, HRW C4 as the 12th entity, saved-data rename, the entity code tidy-up and Ara's shorter instructions (Dec 9, 1:35 and 2:03 PM ET previews).",
+      "area": "Lists",
+      "requestedBy": "Carverhill",
+      "why": "\"Please make all changes live on production\" (Dec 9, 2:25 PM ET)."
+    },
+    {
       "date": "Dec 9, 2:03 PM",
       "change": "Preview: Ara's instructions trimmed from 20,008 to 19,346 characters with Dana Rivera signed in (no rule dropped; repeats removed), and the length check now signs in with a long name and keeps 300 characters spare. Entity code tidied: the old spoken-name helpers are gone and the entity word rules (HRW, C3, C4, PAC) are built from the entity table.",
       "area": "Voice",
