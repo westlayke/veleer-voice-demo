@@ -113,8 +113,8 @@ test("New contact, new opportunity and the other forms show every field (no More
   ok(/Save it, or add the optional details first\?$/.test(r.ask_exactly || ""), "the opportunity's optional fields weren't offered: " + JSON.stringify(r));
   r = await ara(p, "optional_fields", { step: "start" });
   ok(r.field === "fund", "the opportunity's first optional question wasn't the entity");
-  r = await ara(p, "optional_fields", { step: "answer", value: "Citizens Alliance C3" });
-  ok(r.field === "potential" && (await p.inputValue("#f_fund")) === "Citizens Alliance C3", "the entity wasn't filled in, or the potential amount didn't come next");
+  r = await ara(p, "optional_fields", { step: "answer", value: "National C3" });
+  ok(r.field === "potential" && (await p.inputValue("#f_fund")) === "National C3", "the entity wasn't filled in, or the potential amount didn't come next");
   r = await ara(p, "optional_fields", { step: "answer", value: "50k" });
   ok(r.field === "notes", "notes didn't come last");
   r = await ara(p, "optional_fields", { step: "stop" });
@@ -139,14 +139,14 @@ test("Interaction report: Next step is a three-line box, and Summary and Next st
 });
 test("Ask planning: the campaign choices follow the entity (touch and voice)", async (p) => {
   await signIn(p);
-  let r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Citizens Alliance C3", campaign: "Pennsylvania", plannedDate: "2026-12-01", amount: 50000 });
+  let r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "Pennsylvania", plannedDate: "2026-12-01", amount: 50000 });
   ok(r.still_needed && r.still_needed.some(x => /Pennsylvania isn't a campaign for National C3.*National/ /* Ara hears spoken names (Oct 31) */.test(x)), "Ara was not told the campaign doesn't suit the entity: " + JSON.stringify(r).slice(0, 200));
   const opts = async () => p.$$eval("#f_campaign option", os => os.map(o => o.value).filter(Boolean));
   ok((await opts()).join() === "National", "C3 should offer National only");
-  await p.selectOption("#f_fund", "C.A. Idaho C4"); await p.waitForTimeout(300);
+  await p.selectOption("#f_fund", "Idaho C4"); await p.waitForTimeout(300);
   ok((await opts()).join() === "National,Idaho", "Idaho C4 should offer National and Idaho: " + (await opts()).join());
   const ents = await p.$$eval("#f_fund option", os => os.map(o => o.value).filter(Boolean));
-  ok(ents.length === 11 && !ents.some(e => / - Citizens Alliance$/.test(e)), "the entity list is not the new 11");
+  ok(ents.length === 12 && !ents.some(e => / - Citizens Alliance$|C\.A\./.test(e)), "the entity list is not the 12 short names (Dec 9)");
 });
 test("Contacts can be edited by touch and voice; changes go to History; Do Not Contact stays locked on", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("text=Abernathy, Ruth"); await p.waitForTimeout(300);

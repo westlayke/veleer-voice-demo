@@ -150,12 +150,12 @@ const FORM_TOOL = { contact: "show_contact_draft", opportunity: "show_opportunit
 const forForm = (ctx, args) => [FORM_TOOL[ctx.form] || "show_interaction_draft", Object.assign({ contact_name: C }, args)]; /* the stand-in sends only what the officer just said: the app's evidence guard drops anything else */
 /* the entity Pat names, by its spoken name (Oct 31: Pat used to say "the North Dakota Fed PAC", which also matched the record name, so runs never met the
    "National C4" loop); one per conversation, by seed; ENTITY=<spoken name> pins one, ENTITY=old keeps the pre-Oct 31 answer */
-const ENTS = [["National C3", "Citizens Alliance C3", "National"], ["National C4", "C.A. of America Action C4", "National"], ["National Federal PAC", "C.A. Fed PAC", "National"],
+const ENTS = [["National C3", "Citizens Alliance C3", "National"], ["National C4", "C.A. of America Action C4", "National"], ["National Federal PAC", "C.A. Fed PAC", "National"], ["HRW C4", "HRW C4", "National"],
   ["Idaho C4", "C.A. Idaho C4", "Idaho"], ["Idaho PAC", "C.A. Idaho PAC", "Idaho"], ["North Dakota C4", "C.A. North Dakota C4", "North Dakota"],
   ["North Dakota State PAC", "C.A. North Dakota State PAC", "North Dakota"], ["North Dakota Federal PAC", "C.A. North Dakota Fed PAC", "North Dakota"],
   ["New Hampshire C4", "C.A. New Hampshire C4", "New Hampshire"], ["Pennsylvania C4", "C.A. Pennsylvania C4", "Pennsylvania"], ["Pennsylvania State PAC", "C.A. Pennsylvania State PAC", "Pennsylvania"]];
 const entFor = (seed) => { const e = process.env.ENTITY; if (e === "old") return { said: "the North Dakota Fed PAC", fund: "C.A. North Dakota Fed PAC", campaign: "North Dakota" };
-  const r = (e && ENTS.find(x => x[0].toLowerCase() === e.toLowerCase())) || ENTS[seed % ENTS.length]; return { said: "the " + r[0], fund: r[1], campaign: r[2] }; };
+  const r = (e && ENTS.find(x => x[0].toLowerCase() === e.toLowerCase())) || ENTS[seed % ENTS.length]; return { said: "the " + r[0], fund: r[0], campaign: r[2] }; }; /* Grok sends the name the screens show (Dec 9); r[1] is the legal name */
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const BOOK = [
   { q: /Just to be sure, the amount is/i, say: "Yes." },

@@ -271,7 +271,7 @@ ${G.hands ? "### Hands-free mode\n- " + HF_RULES + "\n" : ""}
 ## Guardrails
 ${PROV().rules ? PROV().rules + "\n" : ""}- Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields, except the ones named above (email, mobile, the optional-field questions the app gives you, and the next step for a substantive meeting).
 - Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. A field you could guess is still left empty: a guessed value the officer confirms by habit is worse than a question.
-- Call the money's recipient the "entity" (C3, C4 or PAC), never "fund". Use these short names, as the fund value too, and never a longer form. The only entities, by state: ${ENTITIES_BY_STATE()}. Never name any other; for a state, list exactly those.
+- Call the money's recipient the "entity" (C3, C4 or PAC), never "fund". Use these names, as the fund value too, and never a longer form. The only entities, by state: ${ENTITIES_BY_STATE()}. Never name any other; for a state, list exactly those.
 - Say "gift", never "payment". Write spoken email addresses as real addresses. Resolve relative dates against today.
 - When the officer spells something letter by letter, use exactly those letters in the field they mean; "T as in Tom" and words like Tango or Delta stand for their first letter. When they correct how a name is spelled, ask once whether the email address should change to match.
 - Never joke about investors, money, Do Not Contact or Ally flags, or the officer's mistakes.
@@ -457,7 +457,7 @@ const sendBin = (buf) => { if (G.ws && G.ws.readyState === 1) G.ws.send(buf); };
 const send = (o) => { if (o.type === "session.update" && G.ws) G.ws.upN = (G.ws.upN || 0) + 1; /* every update is answered by one session.updated: the count pairs the state's receipt (syncAck) */
   if (o.type !== "input_audio_buffer.append") vlog("→ " + o.type + (o.item ? " " + (o.item.type === "message" ? "notice: " + String(o.item.content[0].text).slice(40, 120) : o.item.type) : ""));
   if (G.ws && G.ws.readyState === 1) G.ws.send(wire(o)); };
-/* every message to the voice service, with record names swapped for spoken ones (core.js toSpoken): Ara never sees "C.A." */
+/* every message to the voice service, with legal names swapped for the entity names (lists.js toSpoken): Ara never sees "C.A." */
 const wire = (o) => o.type === "input_audio_buffer.append" ? JSON.stringify(o) : toSpoken(JSON.stringify(o)); /* mic audio has no words to swap */
 /* Voice log: the last few hundred events of the conversation, kept on this phone so the officer can copy it from Settings when something sounds wrong. */
 const LOGKEY = "veleer-voice-log";
@@ -522,7 +522,7 @@ const talkSpeed = () => nearSpeed(Number(S.settings.speed) || 1);
 // xAI voice extras (Oct 24): conversation resumption (a dropped line picks up the whole conversation, tool calls included),
 // words for the speech recognizer to listen for, and pronunciation fixes. Each is sent in its own session.update after the
 // main one: xAI keeps the previous settings when it turns one down, so a rejected extra can't cost Ara her instructions.
-const SAY_AS = { "Fed PAC": "Fed pack", "State PAC": "State pack" }; /* "C.A." never reaches the voice service now (toSpoken, Oct 31) */
+const SAY_AS = { "Fed PAC": "Fed pack", "State PAC": "State pack" }; /* no legal name ("C.A. ...") reaches the voice service (toSpoken, Oct 31); the screens use the spoken names since Dec 9 */
 const KEY_WORDS = ["Citizens Alliance", "Qualification", "Cultivation", "Ask Planning", "Ask Made", "Commitment", "Closed Won", "Closed Lost", "substantive", "Ally", "Do Not Solicit", "Do Not Contact", "hands-free", "pledge", "Ara", "New Hampshire", "North Dakota", "Pennsylvania", "Idaho"];
 function keyTerms() {
   const all = [...KEY_WORDS, ...ENTITY_SPOKEN, OFFICER, ...S.contacts.map(c => `${c.first} ${c.last}`)].map(w => String(w || "").trim().slice(0, 50)).filter(Boolean);

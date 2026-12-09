@@ -190,9 +190,9 @@ const checkRule = (kind) => CHECK_RULES[kind];
 /* ---------- giving history (example gifts already received) ---------- */
 const g = (date, amount, fund, method) => ({ date, amount, fund, method });
 const SEED_GIFTS = {
-  "Ruth Abernathy": [g("2026-03-15", 15000, "Citizens Alliance C3", "Check"), g("2025-11-20", 50000, "Citizens Alliance C3", "Stock"), g("2024-12-10", 40000, "Citizens Alliance C3", "Check"), g("2023-12-05", 30000, "C.A. of America Action C4", "Check"), g("2022-11-30", 25000, "Citizens Alliance C3", "Check")],
-  "Ken Ito": [g("2025-10-02", 12000, "C.A. of America Action C4", "Bank transfer"), g("2024-09-18", 10000, "C.A. of America Action C4", "Bank transfer")],
-  "Elena Vasquez": [g("2026-02-10", 2500, "C.A. Fed PAC", "Credit card"), g("2025-06-04", 8000, "Citizens Alliance C3", "Check"), g("2023-05-22", 5000, "Citizens Alliance C3", "Check")]
+  "Ruth Abernathy": [g("2026-03-15", 15000, "National C3", "Check"), g("2025-11-20", 50000, "National C3", "Stock"), g("2024-12-10", 40000, "National C3", "Check"), g("2023-12-05", 30000, "National C4", "Check"), g("2022-11-30", 25000, "National C3", "Check")],
+  "Ken Ito": [g("2025-10-02", 12000, "National C4", "Bank transfer"), g("2024-09-18", 10000, "National C4", "Bank transfer")],
+  "Elena Vasquez": [g("2026-02-10", 2500, "National Federal PAC", "Credit card"), g("2025-06-04", 8000, "National C3", "Check"), g("2023-05-22", 5000, "National C3", "Check")]
 };
 function givingOf(c) {
   const gs = (c.gifts || []).slice().sort((a, b) => b.date.localeCompare(a.date)), yr = todayISO().slice(0, 4);
@@ -232,9 +232,9 @@ function seed() {
   contacts.forEach(ct => { ct.mobile = SEED_MOBILES[ct.first + " " + ct.last] || ""; ct.email = SEED_EMAILS[ct.first + " " + ct.last] || ""; });
   contacts.forEach(ct => { ct.gifts = (SEED_GIFTS[ct.first + " " + ct.last] || []).map(g => Object.assign({}, g)); });
   const o = (ct, stage, fund, potential, ask) => ({ id: uid(), contactId: ct.id, name: `${ct.last}, ${ct.first} - ${YEAR}`, stage, fund, potential, asks: ask ? [ask] : [], pledge: null, created: "2026-02-01", example: true });
-  const opps = [o(ab, "Cultivation", "Citizens Alliance C3", 75000), o(it, "Ask Made", "C.A. Pennsylvania C4", 30000, { fund: "C.A. Pennsylvania C4", campaign: "Pennsylvania", amount: 30000, askType: "Pledge", status: "Made", askedOn: "2026-09-30", plannedDate: "2026-09-30" }),
-    o(ok, "Qualification", "C.A. Fed PAC", 20000), o(sa, "Cultivation", "Citizens Alliance C3", 25000),
-    o(va, "Ask Planning", "C.A. New Hampshire C4", 40000, { fund: "C.A. New Hampshire C4", campaign: "New Hampshire", amount: 40000, askType: "Outright", status: "Planned", plannedDate: addDays(todayISO(), 18) })];
+  const opps = [o(ab, "Cultivation", "National C3", 75000), o(it, "Ask Made", "Pennsylvania C4", 30000, { fund: "Pennsylvania C4", campaign: "Pennsylvania", amount: 30000, askType: "Pledge", status: "Made", askedOn: "2026-09-30", plannedDate: "2026-09-30" }),
+    o(ok, "Qualification", "National Federal PAC", 20000), o(sa, "Cultivation", "National C3", 25000),
+    o(va, "Ask Planning", "New Hampshire C4", 40000, { fund: "New Hampshire C4", campaign: "New Hampshire", amount: 40000, askType: "Outright", status: "Planned", plannedDate: addDays(todayISO(), 18) })];
   return { contacts, opps };
 }
 const fresh = () => Object.assign({ v: 2, screen: "home", sel: { contact: null, opp: null }, interactions: [], tasks: [], history: [], seenWelcome: false,
@@ -272,9 +272,9 @@ const MIGRATIONS = [
   (S) => { const FIXC = { "Building campaign 2027": "Pennsylvania", "Scholars campaign 2026": "National" };
     const OLDF = { "C3 - Citizens Alliance": "Citizens Alliance C3", "C4 - Citizens Alliance": "C.A. of America Action C4", "PAC - Citizens Alliance": "C.A. Fed PAC" };
     const STATE_C4 = { Idaho: "C.A. Idaho C4", "North Dakota": "C.A. North Dakota C4", "New Hampshire": "C.A. New Hampshire C4", Pennsylvania: "C.A. Pennsylvania C4" };
-    const fx = (x) => { if (!x) return; if (x.fund && !FUNDS.includes(x.fund)) x.fund = OLDF[x.fund] || "Citizens Alliance C3";
+    const fx = (x) => { if (!x) return; if (x.fund && !FUNDS.includes(entitySpoken(x.fund))) x.fund = OLDF[x.fund] || "Citizens Alliance C3";
       if (x.campaign && !CAMPAIGNS.includes(x.campaign)) x.campaign = FIXC[x.campaign] || "National";
-      if (x.fund && x.campaign && !campaignsFor(x.fund).includes(x.campaign)) x.fund = STATE_C4[x.campaign] || x.fund; }; // Oct 20 entity list: a state campaign goes with that state's entity
+      if (x.fund && x.campaign && !campaignsFor(entitySpoken(x.fund)).includes(x.campaign)) x.fund = STATE_C4[x.campaign] || x.fund; }; // Oct 20 entity list: a state campaign goes with that state's entity
     S.opps.forEach(o => { (o.asks || []).forEach(fx); const a = (o.asks || [])[0]; fx(o); if (a && a.fund) o.fund = a.fund; fx(o.pledge); if (o.pledge && a && a.fund) o.pledge.fund = a.fund; fx(o.gift); });
     S.contacts.forEach(c => (c.gifts || []).forEach(fx)); },
   // 5: earlier versions had no giving history
@@ -289,6 +289,11 @@ const MIGRATIONS = [
     else if (!S.tasks.some(t => t.oppId === o.id && askCheckTask(t))) S.tasks.unshift({ id: uid(), contactId: o.contactId, oppId: o.id, text: `Check on the answer to the ${money(a.amount)} ask`, due: addDays(a.askedOn || todayISO(), ASK_CHECK_DAYS), done: false, auto: true }); }); },
   // 8 (Oct 28): check-on-the-answer tasks made under the 30-day rule move to 14 days after the ask
   (S) => { (S.tasks || []).forEach(t => { if (!askCheckTask(t) || t.done) return; const o = (S.opps || []).find(x => x.id === t.oppId), a = o && latestAsk(o); if (!a || !a.askedOn) return; const due = addDays(a.askedOn, ASK_CHECK_DAYS); if (t.due > due) t.due = due; }); },
+  // 9 (Dec 9, Carverhill): entities are shown by their short names ("Idaho C4", not "C.A. Idaho C4"); saved records and texts take the new names
+  (S) => { const fx = (x) => { if (x && x.fund) x.fund = entitySpoken(x.fund); };
+    (S.opps || []).forEach(o => { fx(o); (o.asks || []).forEach(fx); fx(o.pledge); fx(o.gift); });
+    (S.contacts || []).forEach(c => (c.gifts || []).forEach(fx));
+    [[S.history, "text"], [S.interactions, "summary"], [S.tasks, "text"]].forEach(([rows, k]) => (rows || []).forEach(r => { if (r[k]) r[k] = legalToName(r[k]); })); },
 ];
 const DATA_VERSION = MIGRATIONS.length;
 // phones saved before versioning have no number and run every step once (each step is safe to repeat)

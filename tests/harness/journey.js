@@ -19,7 +19,7 @@ module.exports = [
     { say: "Yes.", tool: ["save_form", { confirmed: true }], field: "save", yes: true } ] },
   { id: "opportunity", title: "New opportunity", saved: /Opportunity created/, turns: [
     { say: "Yes, let's create the opportunity for Jordan.", tool: ["show_opportunity_draft", { contact_name: C }], field: "open" },
-    { say: "The North Dakota Fed PAC.", tool: ["optional_fields", { step: "answer", value: "C.A. North Dakota Fed PAC" }], field: "entity", scripted: true, opt: true },
+    { say: "The North Dakota Fed PAC.", tool: ["optional_fields", { step: "answer", value: "North Dakota Federal PAC" }], field: "entity", scripted: true, opt: true },
     { say: "North Dakota.", tool: ["optional_fields", { step: "answer", value: "North Dakota" }], field: "campaign", scripted: true, opt: true },
     { say: "Twenty-five thousand dollars.", tool: ["optional_fields", { step: "answer", value: "25000" }], field: "potential", scripted: true, opt: true },
     { say: "Move on.", tool: ["optional_fields", { step: "skip" }], field: "notes", scripted: true, opt: true },
@@ -35,7 +35,7 @@ module.exports = [
     { say: "Yes.", tool: ["save_form", { confirmed: true }], field: "save", yes: true } ] },
   { id: "plan", title: "Planned ask", saved: /Ask planned|Planned ask/, turns: [
     { say: "Yes, let's plan the ask for Jordan.", tool: ["show_ask_plan_draft", { contact_name: C }], field: "open", ara: "Next is to add a planned ask. Want to do that now?" },
-    { say: "The North Dakota Fed PAC.", tool: ["show_ask_plan_draft", { contact_name: C, fund: "C.A. North Dakota Fed PAC" }], field: "entity" },
+    { say: "The North Dakota Fed PAC.", tool: ["show_ask_plan_draft", { contact_name: C, fund: "North Dakota Federal PAC" }], field: "entity" },
     { say: "Today.", tool: ["show_ask_plan_draft", { contact_name: C, plannedDate: T }], field: "plannedDate" },
     { say: "Twenty-five thousand dollars.", tool: ["show_ask_plan_draft", { contact_name: C, amount: 25000 }], field: "amount", scripted: true },
     { say: "Yes.", tool: ["save_form", { confirmed: true }], field: "save", yes: true } ] },

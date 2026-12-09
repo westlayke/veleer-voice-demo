@@ -35,7 +35,7 @@ test("Hands-free: Ara saves only after a read-back and the officer's yes, money 
   await said(p, "Undo"); await p.waitForTimeout(900);
   ok(!(await state(p)).tasks.some(t => t.text === "Send Ruth the board deck"), "undo did not take back the hands-free save");
   // a gift needs a second yes on the amount
-  const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 1000, fund: "Citizens Alliance C3", status: "Current", confirmedBy: "Email", payments: [] }; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
+  const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 1000, fund: "National C3", status: "Current", confirmedBy: "Email", payments: [] }; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
   await said(p, `Record a gift from ${who}, a thousand dollars by check.`);
   await ara(p, "show_gift_draft", { contact_name: who, amount: 1000, date: "2026-10-22", method: "Check" });
   await ara(p, "save_form", { confirmed: false }); await said(p, "Yes.");
@@ -130,7 +130,7 @@ test("Hands-free: a new opportunity always asks the campaign when the entity has
   ok(await p.evaluate(() => idleMs() === 30000), "hands-free doesn't wait 30 seconds before the quiet hang-up");
   await p.evaluate(() => { const c = S.contacts.find(x => x.first === "James"); S.opps = S.opps.filter(o => o.contactId !== c.id); c.capacity = c.capacity || "C"; save(); });
   await said(p, "Create an opportunity for James, the Idaho C4.");
-  const r = await ara(p, "show_opportunity_draft", { contact_name: "James Okafor", fund: "C.A. Idaho C4" });
+  const r = await ara(p, "show_opportunity_draft", { contact_name: "James Okafor", fund: "Idaho C4" });
   ok((r.still_needed || []).some(x => /Campaign of interest/.test(x) && /National or Idaho/.test(x)), "the campaign wasn't asked for: " + JSON.stringify(r));
   const s1 = await ara(p, "save_form", { confirmed: false });
   ok(s1.saved === false && /which campaign/.test(s1.error || ""), "a read-back went ahead without the campaign: " + JSON.stringify(s1));
@@ -191,10 +191,10 @@ test("Oct 24 call fixes: email spelling, substantive asked and read back, edits 
   r = await ara(p, "optional_fields", { step: "skip" });
   ok(r.field === "potential" && !/Skip it and move on/.test(JSON.stringify(r)), "skip reply: " + JSON.stringify(r));
   r = await ara(p, "optional_fields", { step: "answer", value: "one of the New Hampshire entities" });
-  ok((await p.inputValue("#f_fund")) === "C.A. New Hampshire C4", "the entity answer given at the amount question wasn't used: " + JSON.stringify(r));
+  ok((await p.inputValue("#f_fund")) === "New Hampshire C4", "the entity answer given at the amount question wasn't used: " + JSON.stringify(r));
   r = await ara(p, "optional_fields", { step: "back", field: "entity" });
   ok(r.field === "fund", "back to the entity didn't ask the entity: " + JSON.stringify(r));
-  r = await ara(p, "optional_fields", { step: "answer", value: "C.A. New Hampshire C4" });
+  r = await ara(p, "optional_fields", { step: "answer", value: "New Hampshire C4" });
   r = await ara(p, "save_form", { confirmed: false });
   ok(r.ok === false && r.field && r.ask_exactly, "save_form read back before the optional questions finished: " + JSON.stringify(r));
   await ara(p, "optional_fields", { step: "stop" });
@@ -392,11 +392,11 @@ test("Hands-free: a planned ask with no entity said is read back without one and
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "Plan an ask for Ruth for today, seventy-five thousand dollars.");
   await p.evaluate(() => { const c = S.contacts.find(x => x.last === "Abernathy"); S.opps.filter(o => o.contactId === c.id).forEach(o => { o.fund = null; o.campaign = null; }); save(); }); // an opportunity with no entity of interest yet
-  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", plannedDate: "2026-10-26", amount: 75000, fund: "C.A. Idaho PAC" }, 900);
+  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", plannedDate: "2026-10-26", amount: 75000, fund: "Idaho PAC" }, 900);
   const d = await p.evaluate(() => readDraft());
-  ok(d.fund === "" || d.fund === undefined, "a blank entity became the first in the list (the Oct 26 drive saved Citizens Alliance C3 for an Idaho PAC ask): " + JSON.stringify(d.fund));
+  ok(d.fund === "" || d.fund === undefined, "a blank entity became the first in the list (the Oct 26 drive saved National C3 for an Idaho PAC ask): " + JSON.stringify(d.fund));
   const txt = [r.ask_exactly, r.read_back, r.status, r.say, (r.still_needed || []).join(" ")].join(" ");
-  ok(/entity/i.test(txt) && !/Citizens Alliance C3|National C3/.test(txt), "the app didn't ask for the entity, or named one: " + txt.slice(0, 300));
+  ok(/entity/i.test(txt) && !/National C3|National C3/.test(txt), "the app didn't ask for the entity, or named one: " + txt.slice(0, 300));
 });
 
 test("The phone locking (page hidden) closes the line at once and reopens the same conversation when the app is back, no Carry on tap", async (p) => {
@@ -1387,7 +1387,7 @@ test("Tiffany and Grant (Nov 29-30): no save on a talked-over read-back, the und
   const who = await p.evaluate(() => { const o = S.opps.find(x => x.stage === "Cultivation"); if (!o) return null; o.stage = "Qualification"; save(); const c = S.contacts.find(c => c.id === o.contactId); return nameOf(c); });
   ok(who, "no opportunity in Cultivation in the seed data");
   await said(p, `Plan an ask for ${who} of 50,000 dollars in the national C3 by December 15.`);
-  r = await ara(p, "show_ask_plan_draft", { contact_name: who, amount: 50000, fund: "Citizens Alliance C3", plannedDate: "December 15" });
+  r = await ara(p, "show_ask_plan_draft", { contact_name: who, amount: 50000, fund: "National C3", plannedDate: "December 15" });
   ok(r.ok === false && /still in Qualification/.test(r.error || "") && await p.evaluate(() => G.held && G.held.data.amount == 50000), "the ask wasn't held: " + JSON.stringify(r).slice(0, 300));
   const line = await p.evaluate((who) => { const o = S.opps.find(x => x.stage === "Qualification"); o.stage = "Cultivation"; save(); return nextStepLine(S.contacts.find(c => nameOf(c) === who)); }, who);
   ok(/^The next step is to go back to the \$50,000 ask you started for \w+ and plan it with what you already told me\. Do you want to do that now, yes or no\?$/.test(line), "the next step doesn't offer the held ask: " + line);

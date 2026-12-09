@@ -219,7 +219,7 @@ test("Oct 25 call notes: a new form opens only on the officer's word, a repeated
   await said(p, "The details."); r = await ara(p, "optional_fields", { step: "start" });
   ok(/entity/.test(r.ask_exactly || ""), "the opportunity's optional questions didn't start with the entity: " + JSON.stringify(r));
   await said(p, "The Idaho entity."); r = await ara(p, "optional_fields", { step: "answer", value: "The Idaho entity" });
-  await said(p, "The PAC."); r = await ara(p, "optional_fields", { step: "answer", value: "C.A. Idaho PAC" });
+  await said(p, "The PAC."); r = await ara(p, "optional_fields", { step: "answer", value: "Idaho PAC" });
   ok(/Which campaign: National, or Idaho\?/.test(r.ask_exactly || ""), "the campaign wasn't asked after the entity: " + JSON.stringify(r));
   r = await ara(p, "optional_fields", { step: "answer", value: "The PAC. C.A. Idaho PAC." }); // Grok re-sent the entity answer after a reconnect (Oct 25)
   let d = await p.evaluate(() => V && V.data);
@@ -239,7 +239,7 @@ test("Oct 25 call notes: a new form opens only on the officer's word, a repeated
 test("A $0 amount from the voice model counts as missing: the form shows it blank, Ara is told, and Save asks for it", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "Plan an ask for Ruth, the C3, December first.");
-  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Citizens Alliance C3", campaign: "National", plannedDate: "2026-12-01", amount: 0 });
+  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: "2026-12-01", amount: 0 });
   ok((r.still_needed || []).some(x => /^Amount/.test(x)), "a $0 amount was not asked for: " + JSON.stringify(r).slice(0, 300));
   ok(/amount of \$0/.test(JSON.stringify(r)), "Ara wasn't told the $0 was left out: " + JSON.stringify(r).slice(0, 300));
   ok((await p.inputValue("#f_amount")) === "", "the form shows the $0: " + (await p.inputValue("#f_amount")));
@@ -260,12 +260,12 @@ test("Evidence rule: a value the officer never said is left off the form and nam
   ok((await p.inputValue("#f_meetingType")) === "In person", "a meeting type the officer gave was not kept");
   await p.evaluate(() => cancelForm()); await p.waitForTimeout(300); /* dropped: since Nov 30 an unsaved report isn't left without Ara asking */
   await said(p, "Plan an ask for Ruth, the Idaho C4, ten thousand dollars, in December.");
-  r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "C.A. Idaho PAC", amount: 25000, plannedDate: "2026-12-01" });
+  r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Idaho PAC", amount: 25000, plannedDate: "2026-12-01" });
   ok((await p.inputValue("#f_amount")) === "", "an amount the officer never said stayed on the form: " + (await p.inputValue("#f_amount")));
-  ok((await p.inputValue("#f_fund")) !== "C.A. Idaho PAC", "an entity the officer never named stayed on the form: " + (await p.inputValue("#f_fund"))); // the opportunity's own entity fills in instead
+  ok((await p.inputValue("#f_fund")) !== "Idaho PAC", "an entity the officer never named stayed on the form: " + (await p.inputValue("#f_fund"))); // the opportunity's own entity fills in instead
   ok(/amount asked \(ask for it\)/.test(JSON.stringify(r)) || /amount \(ask for it\)/.test(JSON.stringify(r)), "Ara wasn't told the amount was left out: " + JSON.stringify(r).slice(0, 400));
-  r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "C.A. Idaho C4", amount: 10000, plannedDate: "2026-12-01" });
-  ok((await p.inputValue("#f_amount")) !== "" && (await p.inputValue("#f_fund")) === "C.A. Idaho C4", "the amount and entity the officer said were not kept: " + JSON.stringify(r).slice(0, 300));
+  r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Idaho C4", amount: 10000, plannedDate: "2026-12-01" });
+  ok((await p.inputValue("#f_amount")) !== "" && (await p.inputValue("#f_fund")) === "Idaho C4", "the amount and entity the officer said were not kept: " + JSON.stringify(r).slice(0, 300));
   ok((await p.inputValue("#f_plannedDate")) === "2026-12-01", "a date the officer gave (December) was not kept");
 });
 
@@ -503,14 +503,14 @@ test("Ara: a new opportunity's optional fields understand \"the C-3\" and \"one 
   r = await ara(p, "optional_fields", { step: "start" });
   ok(r.field === "fund", "the first question wasn't the entity");
   r = await ara(p, "optional_fields", { step: "answer", value: "The C, the C-3." });
-  ok(r.ok !== false && (await p.inputValue("#f_fund")) === "Citizens Alliance C3", "\"The C, the C-3\" wasn't read as Citizens Alliance C3: " + JSON.stringify(r).slice(0, 200));
+  ok(r.ok !== false && (await p.inputValue("#f_fund")) === "National C3", "\"The C, the C-3\" wasn't read as National C3: " + JSON.stringify(r).slice(0, 200));
   ok(/National campaign/.test(JSON.stringify(r)) && (await p.inputValue("#f_campaign")) === "National" && r.field === "potential", "the campaign wasn't filled in as National, or the amount didn't come next");
   r = await ara(p, "optional_fields", { step: "answer", value: "One hundred thousand." });
   ok(r.ok !== false && /100,000/.test(await p.inputValue("#f_potential")) && r.field === "notes", "\"One hundred thousand\" wasn't read as $100,000: " + JSON.stringify(r).slice(0, 200));
-  const idaho = await p.evaluate(() => { optSet("fund", "C.A. Idaho PAC"); optSet("campaign", ""); return [optNext() && optNext().k, optParse("campaign", "the state one"), optParse("campaign", "National"), matchEntity("Idaho").hits.length, matchEntity("C.A. Fed PAC").hits.join()]; });
+  const idaho = await p.evaluate(() => { optSet("fund", "Idaho PAC"); optSet("campaign", ""); return [optNext() && optNext().k, optParse("campaign", "the state one"), optParse("campaign", "National"), matchEntity("Idaho").hits.length, matchEntity("C.A. Federal PAC").hits.join()]; });
   ok(idaho[0] === "campaign" && idaho[1] === "Idaho" && idaho[2] === "National", "an Idaho entity didn't ask for its campaign: " + JSON.stringify(idaho));
-  ok(idaho[3] === 2 && idaho[4] === "C.A. Fed PAC", "entity matching is wrong: " + JSON.stringify(idaho));
-  await p.evaluate(() => optSet("fund", "Citizens Alliance C3"));
+  ok(idaho[3] === 2 && idaho[4] === "National Federal PAC", "entity matching is wrong: " + JSON.stringify(idaho));
+  await p.evaluate(() => optSet("fund", "National C3"));
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   const o = (await state(p)).opps.find(o => o.name.startsWith(who.split(" ").slice(-1)[0]));
   ok(o && o.campaign === "National" && o.potential === 100000, "the opportunity wasn't saved with its campaign and amount: " + JSON.stringify(o && { c: o.campaign, p: o.potential }));
@@ -525,7 +525,7 @@ test("Ara: texting permitted said by the officer reaches a new contact's form ev
 test("Ara has a friendly personality and congratulates the officer when a pledge is recorded", async (p) => {
   await signIn(p);
   const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage === "Ask Made") || S.opps.find(o => o.stage !== "Closed"); o.stage = "Ask Made"; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
-  const r = await ara(p, "show_pledge_draft", { contact_name: who, amount: 5000, fund: "Citizens Alliance C3", confirmedBy: "Email", confirmedOn: "2026-10-22", firstDue: "2026-11-10" });
+  const r = await ara(p, "show_pledge_draft", { contact_name: who, amount: 5000, fund: "National C3", confirmedBy: "Email", confirmedOn: "2026-10-22", firstDue: "2026-11-10" });
   ok(r.ok !== false, "the pledge draft did not open: " + JSON.stringify(r).slice(0, 160));
   const n = await p.evaluate(() => __sent.length);
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
@@ -548,11 +548,11 @@ test("Ara: a planned ask takes a spoken date in any common form", async (p) => {
   await signIn(p);
   const y = new Date().getFullYear(), want = (m, d) => { let iso = `${y}-${m}-${d}`; if (iso < new Date().toISOString().slice(0, 10)) iso = `${y + 1}-${m}-${d}`; return iso; };
   for (const [said, iso] of [["December 1", want("12", "01")], ["12/15/2026", "2026-12-15"], ["2026-11-3", "2026-11-03"]]) {
-    await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Citizens Alliance C3", campaign: "National", plannedDate: said, amount: 50000 });
+    await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: said, amount: 50000 });
     ok((await p.inputValue("#f_plannedDate")) === iso, `"${said}" did not become ${iso}: got ${await p.inputValue("#f_plannedDate")}`);
     await p.tap("[data-act=close]"); await p.waitForTimeout(250);
   }
-  await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Citizens Alliance C3", campaign: "National", planned_ask_date: "2026-12-20", amount: 50000 });
+  await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", planned_ask_date: "2026-12-20", amount: 50000 });
   ok((await p.inputValue("#f_plannedDate")) === "2026-12-20", "a date sent under another name was dropped");
 });
 test("Ara: sets a capacity rating on a new contact (in the draft, any wording, or with set_capacity_rating)", async (p) => {
@@ -898,7 +898,7 @@ test("Ara: sees opportunities closed this year, passes a question on after any y
 });
 test("Ara: a planned ask for an entity with a state campaign leaves the campaign blank so Ara asks for it", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
-  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "C.A. Pennsylvania C4" });
+  const r = await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Pennsylvania C4" });
   ok(await p.inputValue("#f_campaign") === "", "the campaign was filled in without asking");
   ok((r.still_needed || r.missing || []).some(x => /Campaign/.test(x) && /National or Pennsylvania/.test(x)), "Ara wasn't told to ask National or Pennsylvania");
 });
@@ -947,7 +947,7 @@ test("Ara: an entity comes from the state the officer names, a rating is never i
   // one entity in that state: filled in; several: exactly those are named
   await said(p, "Create an opportunity for James. Let's pick the New Hampshire entity.");
   let r = await ara(p, "show_opportunity_draft", { contact_name: "James Okafor" });
-  ok((await p.inputValue("#f_fund")) === "C.A. New Hampshire C4", "the New Hampshire entity wasn't filled in from the state: " + JSON.stringify(r));
+  ok((await p.inputValue("#f_fund")) === "New Hampshire C4", "the New Hampshire entity wasn't filled in from the state: " + JSON.stringify(r));
   await said(p, "Cancel."); await p.waitForTimeout(900);
   await said(p, "The North Dakota entity.");
   r = await ara(p, "show_opportunity_draft", { contact_name: "James Okafor" });
@@ -961,7 +961,7 @@ test("Ara: an entity comes from the state the officer names, a rating is never i
   r = await ara(p, "set_capacity_rating", { contact_name: "Ruth Abernathy", rating: "C", confirmed: false });
   ok(r.ok && /^Set Ruth's capacity to C, \$25,000 to \$100,000, yes or no\?$/.test(r.ask_exactly || ""), "a rating the officer did say wasn't confirmed as a yes-or-no decision with the letter and the range (Oct 30): " + JSON.stringify(r));
   // the Cultivation read-back opens with what the decision means
-  await p.evaluate(() => { const c = S.contacts.find(x => x.first === "James"); S.opps = S.opps.filter(o => o.contactId !== c.id); c.capacity = "C"; S.opps.unshift({ id: "o_cult", contactId: c.id, name: "Okafor, James - 2026", stage: "Qualification", asks: [], fund: "C.A. Idaho C4", campaign: "Idaho", officer: OFFICER, participants: "", createdOn: todayISO() }); S.interactions.unshift({ id: "i_cult", contactId: c.id, date: todayISO(), type: "In person", summary: "Good talk.", substantive: true, kind: "interaction" }); save(); });
+  await p.evaluate(() => { const c = S.contacts.find(x => x.first === "James"); S.opps = S.opps.filter(o => o.contactId !== c.id); c.capacity = "C"; S.opps.unshift({ id: "o_cult", contactId: c.id, name: "Okafor, James - 2026", stage: "Qualification", asks: [], fund: "Idaho C4", campaign: "Idaho", officer: OFFICER, participants: "", createdOn: todayISO() }); S.interactions.unshift({ id: "i_cult", contactId: c.id, date: todayISO(), type: "In person", summary: "Good talk.", substantive: true, kind: "interaction" }); save(); });
   await said(p, "I'm driving"); await p.waitForTimeout(900); await said(p, "Move James to Cultivation.");
   r = await ara(p, "show_cultivation_decision", { contact_name: "James Okafor", decision: "Move to Cultivation" });
   ok(/^Move James to Cultivation\? That means you, as the gift officer, believe they're ready to be pursued for a gift\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the Cultivation read-back isn't the decision with its meaning and the save question (Oct 29): " + JSON.stringify(r));
@@ -980,7 +980,7 @@ test("Ara: an entity comes from the state the officer names, a rating is never i
 test("Carverhill's Bugs call (Oct 28): \"in-person\" is in person; \"a follow-up in seven days\" keeps the date the officer gave; a three-word echo isn't the scripted line; a replayed tool call after a pick-up isn't done twice", async (p) => {
   await signIn(p);
   await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); });
-  await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(x => x.stage !== "Closed"); o.stage = "Ask Planning"; o.asks = [{ fund: "Citizens Alliance C3", campaign: "National", amount: 50000, askType: "Outright", status: "Planned", plannedDate: "2026-10-28" }]; delete o.pledge; S.tasks = S.tasks.filter(t => t.oppId !== o.id); window.__who = (() => { const c = S.contacts.find(c => c.id === o.contactId); return [c.first + " " + c.last, c.first]; })(); });
+  await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(x => x.stage !== "Closed"); o.stage = "Ask Planning"; o.asks = [{ fund: "National C3", campaign: "National", amount: 50000, askType: "Outright", status: "Planned", plannedDate: "2026-10-28" }]; delete o.pledge; S.tasks = S.tasks.filter(t => t.oppId !== o.id); window.__who = (() => { const c = S.contacts.find(c => c.id === o.contactId); return [c.first + " " + c.last, c.first]; })(); });
   const [name, first] = await p.evaluate(() => window.__who);
   await said(p, `Let's record the ask for ${name}.`);
   let r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-28" });
@@ -1284,7 +1284,7 @@ test("Carverhill's Ruth call (Oct 28): \"change the amount of the ask\" is the a
 test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and suggests the words; the officer's yes fills it; hands-free asks the same way", async (p) => {
   await signIn(p);
   await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); });
-  await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(x => x.stage !== "Closed"); o.stage = "Ask Planning"; o.asks = [{ fund: "Citizens Alliance C3", campaign: "National", amount: 5800, askType: "Outright", status: "Planned", plannedDate: "2026-10-23" }]; delete o.pledge; S.tasks = S.tasks.filter(t => t.oppId !== o.id); window.__who = (() => { const c = S.contacts.find(c => c.id === o.contactId); return [c.first + " " + c.last, c.first]; })(); });
+  await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(x => x.stage !== "Closed"); o.stage = "Ask Planning"; o.asks = [{ fund: "National C3", campaign: "National", amount: 5800, askType: "Outright", status: "Planned", plannedDate: "2026-10-23" }]; delete o.pledge; S.tasks = S.tasks.filter(t => t.oppId !== o.id); window.__who = (() => { const c = S.contacts.find(c => c.id === o.contactId); return [c.first + " " + c.last, c.first]; })(); });
   const [name, first] = await p.evaluate(() => window.__who);
   await said(p, `Let's record the ask for ${name}. It was in person yesterday. He's going to think about it.`);
   let r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it." });

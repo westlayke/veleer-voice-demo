@@ -14,7 +14,7 @@ test("Older saved data is upgraded once, in order, and newer data is left alone"
   let st = await state(p); const oid = await p.evaluate(() => localStorage.getItem("__t_oid")), cid = await p.evaluate(() => localStorage.getItem("__t_cid"));
   let a = st.opps.find(o => o.id === oid).asks[0], c = st.contacts.find(c => c.id === cid);
   ok(st.dataVersion === ver, "upgraded data should be at version " + ver + ", got " + st.dataVersion);
-  ok(a.response === "Accepted" && a.fund === "Citizens Alliance C3", "old ask response and entity should be upgraded, got " + a.response + " / " + a.fund);
+  ok(a.response === "Accepted" && a.fund === "National C3", "old ask response and entity should be upgraded, got " + a.response + " / " + a.fund);
   ok(c.mobile && Array.isArray(c.gifts), "example contact should get its mobile and giving history back");
   // data already at the latest version runs no steps, so an old-style value stays as saved
   await p.evaluate(() => { const S = window.__demo.state; S.opps.find(o => o.id === localStorage.getItem("__t_oid")).asks[0].response = "Yes";
@@ -22,6 +22,20 @@ test("Older saved data is upgraded once, in order, and newer data is left alone"
   await p.reload(); await p.waitForTimeout(700);
   st = await state(p); a = st.opps.find(o => o.id === oid).asks[0];
   ok(a.response === "Yes", "data at the latest version should not be upgraded again, got " + a.response);
+});
+
+test("Entities saved under their old names (\"C.A. Idaho C4\") take the new short names, in records and texts (Dec 9)", async (p) => {
+  await signIn(p);
+  await p.evaluate(() => { const S = JSON.parse(JSON.stringify(window.__demo.state)); S.dataVersion = 8;
+    const o = S.opps.find(o => o.asks && o.asks.length); o.fund = "C.A. Idaho C4"; o.asks[0].fund = "C.A. North Dakota Fed PAC"; localStorage.setItem("__t_oid", o.id);
+    const c = S.contacts.find(c => c.gifts && c.gifts.length); c.gifts[0].fund = "Citizens Alliance C3"; localStorage.setItem("__t_cid", c.id);
+    S.history.unshift({ at: new Date().toISOString(), text: "Planned ask: $5,000 to C.A. Fed PAC", via: false });
+    localStorage.setItem("veleer-voice-demo-v1", JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700);
+  const st = await state(p), oid = await p.evaluate(() => localStorage.getItem("__t_oid")), cid = await p.evaluate(() => localStorage.getItem("__t_cid"));
+  const o = st.opps.find(x => x.id === oid), c = st.contacts.find(x => x.id === cid);
+  ok(o.fund === "Idaho C4" && o.asks[0].fund === "North Dakota Federal PAC" && c.gifts[0].fund === "National C3", "saved entities weren't renamed: " + JSON.stringify([o.fund, o.asks[0].fund, c.gifts[0].fund]));
+  ok(st.history[0].text === "Planned ask: $5,000 to National Federal PAC", "history text wasn't renamed: " + st.history[0].text);
 });
 
 };

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 9, 1:35 PM",
+      "change": "Preview: entities use one short name on screen and in Ara's voice (\"Idaho C4\", \"National Federal PAC\"; no \"C.A.\", \"Federal\" not \"Fed\"), with the full name kept as the legal name and each entity's Anedot code. 12th entity HRW C4 (national). Saved phone data is renamed on load.",
+      "area": "Lists",
+      "requestedBy": "Carverhill",
+      "why": "Agreed in the project chat Dec 9: drop \"C.A.\" from display names, keep the full names as legal names, add the Anedot codes and HRW (\"make display name for hrw 'HRW C4'\")."
+    },
+    {
       "date": "Dec 8, 3:55 PM",
       "change": "Live: the Opportunities board card ••• menu and the opportunity Actions menu (Dec 8, 3:12 PM ET preview).",
       "area": "Screens",

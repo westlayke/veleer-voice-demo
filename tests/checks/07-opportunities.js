@@ -3,10 +3,10 @@ module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAG
 
 test("A save is acknowledged by Ara and listed for her, and a gift on a pledge sets off confetti and balloons", async (p) => {
   await signIn(p);
-  const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 1000, fund: "Citizens Alliance C3", status: "Current", confirmedBy: "Email", payments: [] }; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
+  const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 1000, fund: "National C3", status: "Current", confirmedBy: "Email", payments: [] }; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
   const gone = await ara(p, "show_payment_draft", { contact_name: who, amount: 1000, date: "2026-10-22", method: "Check" });
   ok(gone && gone.ok === false, "Ara still has a separate payment tool");
-  await ara(p, "show_gift_draft", { contact_name: who, amount: 1000, date: "2026-10-22", method: "Check", fund: "Citizens Alliance C3" });
+  await ara(p, "show_gift_draft", { contact_name: who, amount: 1000, date: "2026-10-22", method: "Check", fund: "National C3" });
   ok(/applied to the (pledge|commitment)/.test(await p.evaluate(() => document.body.innerText)), "Record gift in Commitment does not say it is applied to the pledge");
   const n = await p.evaluate(() => __sent.length);
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
@@ -36,10 +36,10 @@ test("Recording an outright gift by tapping also sets off confetti and balloons"
 test("A yes to an outright ask moves the opportunity to Commitment; a yes to a pledge ask waits for Record pledge", async (p) => {
   await signIn(p);
   const [who, other] = await p.evaluate(() => { const S = window.__demo.state, open = S.opps.filter(o => o.stage !== "Closed").slice(0, 2);
-    open.forEach((o, i) => { o.stage = "Ask Made"; o.asks = [{ fund: "Citizens Alliance C3", campaign: "National", amount: 5000, askType: i ? "Pledge" : "Outright", status: "Made", plannedDate: "2026-10-01", askedOn: "2026-10-01" }]; delete o.pledge; });
+    open.forEach((o, i) => { o.stage = "Ask Made"; o.asks = [{ fund: "National C3", campaign: "National", amount: 5000, askType: i ? "Pledge" : "Outright", status: "Made", plannedDate: "2026-10-01", askedOn: "2026-10-01" }]; delete o.pledge; });
     return open.map(o => { const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; }); });
   for (const name of [who, other]) {
-    await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-23", meetingType: "Phone call", amount: 5000, fund: "Citizens Alliance C3", response: "Accepted", summary: "Said yes on the call.", nextStep: "Thank them", nextDue: "2026-10-30" });
+    await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-23", meetingType: "Phone call", amount: 5000, fund: "National C3", response: "Accepted", summary: "Said yes on the call.", nextStep: "Thank them", nextDue: "2026-10-30" });
     for (let i = 0; i < 3 && !(await p.isVisible("[data-act=save]")); i++) await p.waitForTimeout(200);
     await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   }
@@ -72,7 +72,7 @@ test("Ask Made shows Record gift beside Record pledge, and Record gift in Commit
   ok(name, "no Ask Made pledge opportunity in the seed");
   await tab(p, "Opportunities"); await p.tap(`text=${name}`); await p.waitForTimeout(300);
   ok(await p.locator("button.btn.blue[data-form=response] >> text=Record the response").count() && await p.locator("button.btn.out[data-form=gift] >> text=Record gift").count(), "Ask Made awaiting its answer is missing Record the response (Oct 28) or the Record gift button");
-  await p.evaluate((name) => { const S = window.__demo.state, c = S.contacts.find(c => c.first + " " + c.last === name), o = S.opps.find(o => o.contactId === c.id && o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 3000, fund: "Citizens Alliance C3", confirmedBy: "Email", installments: 3, frequency: "Annual", firstAmount: 1000, firstDue: "2026-12-01" }; }, name);
+  await p.evaluate((name) => { const S = window.__demo.state, c = S.contacts.find(c => c.first + " " + c.last === name), o = S.opps.find(o => o.contactId === c.id && o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 3000, fund: "National C3", confirmedBy: "Email", installments: 3, frequency: "Annual", firstAmount: 1000, firstDue: "2026-12-01" }; }, name);
   await tab(p, "Home"); await tab(p, "Opportunities"); await p.tap(`text=${name}`); await p.waitForTimeout(300);
   ok(await p.locator("button.btn.blue >> text=Record gift").count(), "Commitment's button is not Record gift");
   await p.tap("button.btn.blue >> text=Record gift"); await p.waitForTimeout(300);
@@ -87,11 +87,11 @@ test("Planning an ask: the entity set on the opportunity is on the form, and Ara
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   await said(p, "Create an opportunity for Lee.");
   await ara(p, "show_opportunity_draft", { contact_name: "Lee Park" });
-  await p.selectOption("#f_fund", "C.A. North Dakota C4"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  await p.selectOption("#f_fund", "North Dakota C4"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   await p.evaluate(() => { window.__demo.state.opps.find(o => o.name.startsWith("Park")).stage = "Cultivation"; });
   await said(p, "Plan an ask for Lee.");
   const r = await ara(p, "show_ask_plan_draft", { contact_name: "Lee Park" });
-  ok((await p.inputValue("#f_fund")) === "C.A. North Dakota C4", "the planned ask form did not take the opportunity's entity");
+  ok((await p.inputValue("#f_fund")) === "North Dakota C4", "the planned ask form did not take the opportunity's entity");
   ok(/Already on the form[^.]*Entity: North Dakota C4/ /* Ara hears spoken names (Oct 31) */.test(r.status || r.next) && /Never ask for these again/.test(r.status || r.next), "Ara was not told the entity is already set: " + JSON.stringify(r));
   ok(!r.still_needed.includes("Entity") && /already set/.test(r.still_needed[0]), "Ara was asked for the entity again");
 });
@@ -130,7 +130,7 @@ test("Guided flow: a Next: line in the list, one Next block on each record (step
   ok(btns.length === 1 && /Move to Cultivation/.test(btns[0]), "a ready opportunity should offer one next step, Move to Cultivation: " + JSON.stringify(btns));
   ok(await p.locator(".track div").count() === 7 && /Qualif/.test(await p.textContent(".track div.on")), "the stepper does not mark Qualification as the current stage");
   ok(/^Next: /.test(await p.textContent(".nextblk .stepnext")) && await p.locator("main >> text=/^Next/").count() === 1, "the record should say Next once, in its Next block");
-  await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Citizens Alliance C3", campaign: "National", plannedDate: "2026-12-01", amount: 50000 });
+  await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: "2026-12-01", amount: 50000 });
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
   ok(/Planned ask saved/.test(await p.textContent(".nextblk .justsaved")) && /Next: record the ask/.test(await p.textContent(".nextblk .stepnext")), "the Next block does not show the save and the next step");
   ok(/Record the ask/.test(await p.textContent(".nextblk")) && /To reach Ask Made/.test(await p.textContent(".nextp .ph")), "the Next block has no Record the ask button, or the checklist is not titled To reach Ask Made");
@@ -201,7 +201,7 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
   await signIn(p);
   // two open opportunities with a planned ask; the ask is recorded with the answer still to come
   const [who, other] = await p.evaluate(() => { const S = window.__demo.state, open = S.opps.filter(o => o.stage !== "Closed").slice(0, 2);
-    open.forEach((o, i) => { o.stage = "Ask Planning"; o.asks = [{ fund: "Citizens Alliance C3", campaign: "National", amount: 5000, askType: i ? "Pledge" : "Outright", status: "Planned", plannedDate: "2026-10-20" }]; delete o.pledge; });
+    open.forEach((o, i) => { o.stage = "Ask Planning"; o.asks = [{ fund: "National C3", campaign: "National", amount: 5000, askType: i ? "Pledge" : "Outright", status: "Planned", plannedDate: "2026-10-20" }]; delete o.pledge; });
     S.tasks = S.tasks.filter(t => !open.some(o => o.id === t.oppId)); return open.map(o => { const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; }); });
   for (const name of [who, other]) {
     const r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-21", meetingType: "Phone call", response: "Awaiting", summary: "Made the ask on the call; they'll think it over.", nextStep: "Send the proposal", nextDue: "2026-10-25" });
@@ -246,7 +246,7 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
   ok(o2b.stage === "Closed" && o2b.closed === "Won" && st.tasks.find(k => k.id === check(o2).id).done, "a gift while awaiting didn't close the opportunity and the check task");
   // Needs attention: a check task due this week links to the response form too (not just the Tasks list)
   const nm = await p.evaluate(([a, b]) => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed" && o.id !== a && o.id !== b) || null; if (!o) return null; // a third opportunity, set up as an ask out for a while
-    o.stage = "Ask Made"; o.asks = [{ fund: "Citizens Alliance C3", campaign: "National", amount: 12000, askType: "Pledge", status: "Made", plannedDate: "2026-09-28", askedOn: "2026-09-28" }]; delete o.pledge;
+    o.stage = "Ask Made"; o.asks = [{ fund: "National C3", campaign: "National", amount: 12000, askType: "Pledge", status: "Made", plannedDate: "2026-09-28", askedOn: "2026-09-28" }]; delete o.pledge;
     S.tasks = S.tasks.filter(k => k.oppId !== o.id); S.tasks.unshift({ id: uid(), contactId: o.contactId, oppId: o.id, text: "Check on the answer to the $12,000 ask", due: new Date().toISOString().slice(0, 10), done: false, auto: true });
     save(); S.screen = "home"; render(); return o.name; }, [o1.id, o2.id]);
   ok(nm && await p.locator(`.row.tap[data-form=response][data-cid]`).count() >= 1, "Needs attention doesn't link the check task to the response form (seed opportunity: " + nm + ")");
