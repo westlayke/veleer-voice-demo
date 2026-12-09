@@ -23,13 +23,11 @@ const ENTITIES = [
 const ENTITY_STATE = Object.fromEntries(ENTITIES.map(e => [e[0], e[2]]));
 const FUNDS = ENTITIES.map(e => e[0]);
 const ENTITY_LEGAL = Object.fromEntries(ENTITIES.map(e => [e[0], e[1]]));
-const ENTITY_SPOKEN = FUNDS;
-const NAME_OF_LEGAL = Object.fromEntries(ENTITIES.map(e => [e[1], e[0]]));
 const ENTITY_BY_NAME = Object.fromEntries(ENTITIES.flatMap(e => [[e[1].toLowerCase(), e[0]], [e[0].toLowerCase(), e[0]]])); /* a name or legal name, any case -> the name */
-const entitySpoken = (f) => NAME_OF_LEGAL[f] || f; /* a legal name (saved before Dec 9, or sent by Grok) -> the entity's name */
+const nameOfLegal = (f) => ENTITY_BY_NAME[String(f).toLowerCase()] || f; /* a legal name (saved before Dec 9) -> the entity's name; any other value as it is */
 /* any legal name in text -> the entity's name, longest first ("C.A. North Dakota Fed PAC" before "C.A. Fed PAC") */
-const SPOKEN_SWAP = ENTITIES.filter(e => e[0] !== e[1]).map(e => [e[1], e[0]]).sort((a, b) => b[0].length - a[0].length);
-const legalToName = (text) => { let t = String(text); for (const [legal, name] of SPOKEN_SWAP) if (t.includes(legal)) t = t.split(legal).join(name); return t; };
+const LEGAL_SWAP = ENTITIES.filter(e => e[0] !== e[1]).map(e => [e[1], e[0]]).sort((a, b) => b[0].length - a[0].length);
+const legalToName = (text) => { let t = String(text); for (const [legal, name] of LEGAL_SWAP) if (t.includes(legal)) t = t.split(legal).join(name); return t; };
 /* a short month before a day is said in full ("Dec 17" was read as "deck 17", Grant, Dec 3); the screens keep the short form */
 const MONTH_FULL = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Sept: "September", Oct: "October", Nov: "November", Dec: "December" };
 const MONTH_SHORT = new RegExp(`\\b(${Object.keys(MONTH_FULL).join("|")})\\.? (?=\\d{1,2}\\b)`, "g");
@@ -42,8 +40,10 @@ const CAMPAIGNS = ["National", "Idaho", "North Dakota", "New Hampshire", "Pennsy
 const oppNeedsCampaign = (action, d) => (action === "opportunity" || action === "editOpportunity") && d && d.fund && !d.campaign && campaignsFor(d.fund).length > 1;
 const campaignsFor = (f) => ENTITY_STATE[f] === undefined ? CAMPAIGNS : ["National", ...(ENTITY_STATE[f] ? [ENTITY_STATE[f]] : [])];
 
+/* letters said one by one ("h r w", "H.R.W.") -> the acronym in a name ("HRW"), built from the table */
+const ACRONYMS = [...new Set(FUNDS.flatMap(f => f.split(" ").filter(w => /^[A-Z]{3,}$/.test(w))))].map(w => [new RegExp("\\b" + w.toLowerCase().split("").join("\\W{0,2}") + "\\b", "g"), w.toLowerCase()]);
 // a spoken entity -> one entity, or the few it could be: "the C-3", "Citizens Alliance C 3", "North Dakota Fed PAC" (Oct 24: "C-3" wasn't understood)
-const entityWords = (t) => String(t || "").toLowerCase().replace(/\bh\W{0,2}r\W{0,2}w\b/g, "hrw").replace(/c\.a\.|\bca\b/g, "citizens alliance").replace(/\bc\s*-?\s*([34])\b/g, "c$1").replace(/\bfed\b/g, "federal").replace(/[^a-z0-9 ]/g, " ")
+const entityWords = (t) => ACRONYMS.reduce((s, [re, w]) => s.replace(re, w), String(t || "").toLowerCase()).replace(/c\.a\.|\bca\b/g, "citizens alliance").replace(/\bc\s*-?\s*([34])\b/g, "c$1").replace(/\bfed\b/g, "federal").replace(/[^a-z0-9 ]/g, " ")
   .split(/\s+/).filter(w => w && !/^[a-z]$/.test(w) && !["the", "a", "an", "is", "it", "its", "it's", "one", "that", "this", "to", "for", "of", "let's", "lets", "go", "with", "please", "entity", "entities", "ones", "i", "think", "say", "make", "yes", "yeah"].includes(w));
 function matchEntity(t) {
   const ws = entityWords(t); if (!ws.length) return { hits: [] };
@@ -62,13 +62,14 @@ function entityHeardIn(fund, lines) {
   const st = (ENTITY_STATE[fund] || "").toLowerCase();
   return lines.some(t => st && t.toLowerCase().includes(st) && FUNDS.filter(f => ENTITY_STATE[f] === ENTITY_STATE[fund]).length === 1); /* the only entity in the state named */
 }
-const ENTITY_RULE = FUNDS.map(f => `${entitySpoken(f)}: ${campaignsFor(f).join(" or ")}`).join("; ");
+const ENTITY_RULE = FUNDS.map(f => `${f}: ${campaignsFor(f).join(" or ")}`).join("; ");
 // by state, so Ara never invents one (seen Oct 24: "C.A. Pennsylvania Fed PAC", which doesn't exist)
 
-const ENTITIES_BY_STATE = () => { const by = {}; FUNDS.forEach(f => { const st = ENTITY_STATE[f] || "National"; (by[st] = by[st] || []).push(entitySpoken(f)); }); return Object.entries(by).map(([st, fs]) => `${st}: ${fs.join(", ")}`).join("; "); };
+const entitiesByState = () => { const by = {}; FUNDS.forEach(f => { const st = ENTITY_STATE[f] || "National"; (by[st] = by[st] || []).push(f); }); return Object.entries(by); }; /* [[state, [names]]] in table order */
+const ENTITIES_BY_STATE = () => entitiesByState().map(([st, fs]) => `${st}: ${fs.join(", ")}`).join("; ");
 // the entity list as Ara reads it, by state (Carverhill, Oct 30: "have her read the list by default"): "National has C3, C4 and Federal PAC. Idaho has C4 and PAC. ..."
-const ENTITY_LIST_SPOKEN = () => { const by = {}; FUNDS.forEach(f => { const st = ENTITY_STATE[f] || "National", k = entitySpoken(f); (by[st] = by[st] || []).push(k.startsWith(st + " ") ? k.slice(st.length + 1) : k); });
-  return Object.entries(by).map(([st, fs]) => `${st} has ${fs.length > 1 ? fs.slice(0, -1).join(", ") + " and " + fs[fs.length - 1] : fs[0]}.`).join(" "); };
+const ENTITY_LIST_SPOKEN = () => entitiesByState().map(([st, all]) => { const fs = all.map(f => f.startsWith(st + " ") ? f.slice(st.length + 1) : f);
+  return `${st} has ${fs.length > 1 ? fs.slice(0, -1).join(", ") + " and " + fs[fs.length - 1] : fs[0]}.`; }).join(" ");
 const CAPACITY = { A: "$250k and up", B: "$100k to $250k", C: "$25k to $100k", D: "$5k to $25k", E: "Under $5k" };
 const CAPACITY_LIST = Object.entries(CAPACITY).map(([k, v]) => k + " = " + v).join(", "); // "A = $250k and up, B = ..." for Ara
 const CAPACITY_LONG = { A: "$250,000 and up", B: "$100,000 to $250,000", C: "$25,000 to $100,000", D: "$5,000 to $25,000", E: "under $5,000" }; // a rating is always spoken as its letter then its range in full (Carverhill, Oct 28)
@@ -138,11 +139,13 @@ function capFromWords(raw) {
 }
 // lists with their own way of reading an answer (text as said, t as the lists compare it, opts the form's values): the hits, or null to
 // read the answer like any other list (its values' names, then the words table)
+/* words that name an entity, never a campaign: each name's words but the states, "national", "state" and "federal" (C3, C4, PAC, HRW), and C.A. */
+const ENTITY_TYPE_RE = new RegExp("\\b(" + [...new Set(FUNDS.flatMap(entityWords))].filter(w => !entityWords(CAMPAIGNS.join(" ") + " state federal").includes(w)).concat(["c\\.?a\\.?", "citizens", "alliance", "entity"]).join("|") + ")\\b");
 const LIST_PICK = {
   fund: (text, t, opts) => { const h = matchEntity(text).hits; return opts ? h.filter(v => opts.includes(v)) : h; },
   capacity: (text) => { const v = capFromWords(text); return v ? [v] : []; },
   /* a campaign answer that names an entity ("The PAC. C.A. Idaho PAC.") is not a campaign; "the state one" is the entity's own state (Oct 25: a repeat after a drop filled the campaign) */
-  campaign: (text, t, opts) => { if (!/\bcampaign\b/.test(t) && /\b(pac|c3|c4|c\.?a\.?|citizens|alliance|entity|hrw)\b/.test(t)) return []; const st = (opts || CAMPAIGNS).filter(c => c !== "National"); return /\bstate\b/.test(t) && st.length === 1 ? st : null; }
+  campaign: (text, t, opts) => { if (!/\bcampaign\b/.test(t) && ENTITY_TYPE_RE.test(t)) return []; const st = (opts || CAMPAIGNS).filter(c => c !== "National"); return /\bstate\b/.test(t) && st.length === 1 ? st : null; }
 };
 // the officer's words -> the value(s) of a list they point to. One hit is the answer; several mean the app asks which one; none means
 // the words don't answer this list. opts: the values this form offers (a form can offer part of a list).

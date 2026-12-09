@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 9, 2:03 PM",
+      "change": "Preview: Ara's instructions trimmed from 20,008 to 19,346 characters with Dana Rivera signed in (no rule dropped; repeats removed), and the length check now signs in with a long name and keeps 300 characters spare. Entity code tidied: the old spoken-name helpers are gone and the entity word rules (HRW, C3, C4, PAC) are built from the entity table.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "\"Yes do the refactoring including refactoring the instructions for ara to get us under the limit\" (Dec 9, 1:53 PM ET)."
+    },
+    {
       "date": "Dec 9, 1:35 PM",
       "change": "Preview: entities use one short name on screen and in Ara's voice (\"Idaho C4\", \"National Federal PAC\"; no \"C.A.\", \"Federal\" not \"Fed\"), with the full name kept as the legal name and each entity's Anedot code. 12th entity HRW C4 (national). Saved phone data is renamed on load.",
       "area": "Lists",

@@ -619,9 +619,9 @@ test("Ara: reads contact and opportunity details, with who can change each field
   await p.evaluate(() => { const o = S.opps.find(x => x.contactId === S.contacts.find(c => c.first === "Elena").id); Object.assign(o, window.__gapKeep); save(); });
 });
 test("Ara's instructions stay short and the Process FAQ is looked up with get_process_faq", async (p) => {
-  await signIn(p);
+  await signIn(p, "Alexandria Montgomery-Fitzwilliam"); /* a long officer name (Dec 9: "Sam" passed at 19,999 while Dana Rivera was 20,008) */
   const instr = await p.evaluate(() => __sent.map(s => JSON.parse(s)).filter(e => e.session && e.session.instructions).map(e => e.session.instructions).at(-1));
-  ok(instr && instr.length < 20000, "instructions are " + (instr || "").length + " characters");
+  ok(instr && instr.length < 19700, "instructions are " + (instr || "").length + " characters: keep 300 under 20,000 for longer dates and the officer's own contacts under Right now");
   ok(!/\nQ: /.test(instr) && /get_process_faq/.test(instr) && /Ally - Do Not Solicit/.test(instr), "the FAQ is still sent whole, or the topics are missing");
   let r = await ara(p, "get_process_faq", { question: "Who can clear the ally flag?" });
   ok(r.ok && /clear the Ally - Do Not Solicit flag/.test(r.answers[0].q), "FAQ lookup missed: " + JSON.stringify(r.answers && r.answers[0]));

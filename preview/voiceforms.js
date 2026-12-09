@@ -76,7 +76,7 @@ function optNext() { // the next question still to ask: skips anything already a
 // The campaign question names the entity when the officer didn't just say it (Carverhill's 6:49 PM call, Nov 1: the planned ask came with the
 // opportunity's entity already set, "Which campaign: National, or North Dakota?" left him asking twice which entity that was)
 function campaignQ(d) { const f = d && d.fund, q = `Which campaign: National, or ${ENTITY_STATE[f] || "the state"}?`;
-  return f && V && V.fromVoice && !V.fromVoice.has("fund") ? `The entity is ${entitySpoken(f)}. ${q}` : q; }
+  return f && V && V.fromVoice && !V.fromVoice.has("fund") ? `The entity is ${f}. ${q}` : q; }
 function optSet(k, v) { const cur = readDraft(); (V.history = V.history || []).push(Object.assign({}, cur)); cur[k] = v; V.fromVoice.add(k); V.data = prefill(V.action, cur, V.target); renderOverlay(); }
 function optParse(k, raw, st) { // the officer's answer in their words -> the field's value, or null if it can't be read
   const t = String(raw || "").trim(), l = t.toLowerCase().replace(/[’‘]/g, "'"), f = (st && st.f) || (ACTIONS[V.action].fields.find(x => x.k === k) || {});
@@ -178,7 +178,7 @@ function optStep(callId, data) {
   if (v === null) {
     const hits = k === "fund" ? listMatch("fund", data.value).hits : [];
     if (hits.length > 1) { act("step", `optional field fund: "${data.value}" fits ${hits.length} entities; asking which`); /* "C4" is five of them: the app asks which, the question stays open (Oct 31, 3:02 PM call) */
-      const q = `Which one: ${hits.map(entitySpoken).join(", or ")}?`; toolReply(callId, { ok: true, field: k, status: `That fits ${hits.length} entities. Ask exactly: "${q}"` }); sayWatch(q, `"${data.value}" fits ${hits.length} entities. Ask exactly: "${q}"`); return; } /* Ara asks, the app checks (Carverhill, 4:17 PM) */
+      const q = `Which one: ${hits.join(", or ")}?`; toolReply(callId, { ok: true, field: k, status: `That fits ${hits.length} entities. Ask exactly: "${q}"` }); sayWatch(q, `"${data.value}" fits ${hits.length} entities. Ask exactly: "${q}"`); return; } /* Ara asks, the app checks (Carverhill, 4:17 PM) */
     toolReply(callId, { ok: false, field: k, error: `The app couldn't read "${data.value || ""}" as an answer to this question.`, say: k === "fund" ? `Say you didn't catch which entity. Give the short version: ${ENTITY_LIST_SPOKEN()} Ask which.` : `Say in a few words that you didn't catch that, then ask again: "${optQuestion(st, optWho())}"` });
     return; }
   if (st.group) st.group.forEach(gk => optSet(gk, v[gk])); else optSet(k, v);
@@ -410,7 +410,7 @@ function readbackParts(A, R, d, only) {
     if (f.type === "area") { out.push(`${optLabel(f)} noted`); return; } // long text is on the form; reading it out made the read-back about 13 s (Oct 24)
     if (f.type === "money") { out.push(money(v)); return; }
     if (f.type === "date") { out.push(`${/^Next step due/.test(f.label) ? "due " : /^(Received|Confirmed) on/.test(f.label) ? f.label.replace(/ on$/, "").toLowerCase() + " on " : ""}${dateSpoken(v)}`); return; }
-    if (f.type === "select") { out.push(f.k === "capacity" ? `rated ${v}` : f.k === "method" ? `by ${String(v).toLowerCase()}` : f.k === "fund" && typeof entitySpoken === "function" ? entitySpoken(v) : String(v)); return; }
+    if (f.type === "select") { out.push(f.k === "capacity" ? `rated ${v}` : f.k === "method" ? `by ${String(v).toLowerCase()}` : String(v)); return; }
     let x = String(v); const w = x.split(/\s+/); if (w.length > 14) x = w.slice(0, 14).join(" ") + "…";
     out.push(/^(first|last|text|title)$/.test(f.k) ? x : `${optLabel(f)}, ${x}`); });
   // a declared pair of plain-text fields (first and last name) is one item
@@ -439,7 +439,7 @@ const REQ_Q = {
   "meeting.title": () => "What's the meeting about?", "meeting.date": () => "When is it, date and time?",
   "cultivate.decision": (w) => `Move ${w} to Cultivation, or defer?`, "cultivate.reason": () => "What's the reason to defer, and when should it come up again?",
   lostReason: () => "What was the reason?", reason: () => "What's the reason?", campaign: (w, d) => campaignQ(d), fund: () => { const hits = typeof matchEntity === "function" ? matchEntity(officerLines(1)[0] || "").hits : [];
-    return hits.length > 1 && hits.length <= 6 ? `Which one: ${hits.map(entitySpoken).join(", ")}?` : "Which entity?"; }, email: (w) => `What's ${w}'s email address?`, mobile: (w) => `What's ${w}'s mobile number?`
+    return hits.length > 1 && hits.length <= 6 ? `Which one: ${hits.join(", ")}?` : "Which entity?"; }, email: (w) => `What's ${w}'s email address?`, mobile: (w) => `What's ${w}'s mobile number?`
 };
 // a contact with neither an email nor a mobile: the app's own question for the one it needs (6:58 PM call, Oct 29: after a reconnect the app said "that's everything the form needs" with no email or mobile on the form, and Ara had asked for them in her own words)
 function oneOfQuestion(action, d) {

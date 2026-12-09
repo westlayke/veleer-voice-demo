@@ -19,7 +19,7 @@ test("One entity list: every name is unique and has no C.A., and the matcher and
       if (toSpoken("x " + legal + " y") !== "x " + name + " y") out.push("toSpoken misses " + legal);
     });
     const cfg = JSON.stringify(sessionCfg()); /* Ara's instructions and Grok's tools as built, before the last-step swap in wire() */
-    SPOKEN_SWAP.forEach(([legal]) => { if (cfg.includes(legal)) out.push("Ara's set-up names " + legal); });
+    LEGAL_SWAP.forEach(([legal]) => { if (cfg.includes(legal)) out.push("Ara's set-up names " + legal); });
     return out;
   });
   ok(!bad.length, bad.slice(0, 6).join(" | "));
@@ -44,7 +44,7 @@ test("One entity list: an ask planned by the spoken name keeps the entity, is no
   ok((await p.inputValue("#f_fund")) === "National C4", "the entity said as \"National C4\" wasn't kept: " + (await p.inputValue("#f_fund")) + " " + JSON.stringify(r).slice(0, 300));
   ok(!/Which entity/.test(JSON.stringify(r)), "the entity was asked again after \"National C4\": " + JSON.stringify(r).slice(0, 300));
   await ara(p, "get_opportunity_details", { contact_name: "Ruth Abernathy" }).catch(() => {}); /* reads the record, whose entity is a record name */
-  const leaks = await p.evaluate(() => __sent.filter(s => typeof s === "string" && SPOKEN_SWAP.some(([rec]) => s.includes(rec))).map(s => s.slice(0, 160)));
+  const leaks = await p.evaluate(() => __sent.filter(s => typeof s === "string" && LEGAL_SWAP.some(([rec]) => s.includes(rec))).map(s => s.slice(0, 160)));
   ok(!leaks.length, "a legal name reached the voice service: " + leaks.slice(0, 2).join(" | "));
 });
 

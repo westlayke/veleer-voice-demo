@@ -272,9 +272,9 @@ const MIGRATIONS = [
   (S) => { const FIXC = { "Building campaign 2027": "Pennsylvania", "Scholars campaign 2026": "National" };
     const OLDF = { "C3 - Citizens Alliance": "Citizens Alliance C3", "C4 - Citizens Alliance": "C.A. of America Action C4", "PAC - Citizens Alliance": "C.A. Fed PAC" };
     const STATE_C4 = { Idaho: "C.A. Idaho C4", "North Dakota": "C.A. North Dakota C4", "New Hampshire": "C.A. New Hampshire C4", Pennsylvania: "C.A. Pennsylvania C4" };
-    const fx = (x) => { if (!x) return; if (x.fund && !FUNDS.includes(entitySpoken(x.fund))) x.fund = OLDF[x.fund] || "Citizens Alliance C3";
+    const fx = (x) => { if (!x) return; if (x.fund && !FUNDS.includes(nameOfLegal(x.fund))) x.fund = OLDF[x.fund] || "Citizens Alliance C3";
       if (x.campaign && !CAMPAIGNS.includes(x.campaign)) x.campaign = FIXC[x.campaign] || "National";
-      if (x.fund && x.campaign && !campaignsFor(entitySpoken(x.fund)).includes(x.campaign)) x.fund = STATE_C4[x.campaign] || x.fund; }; // Oct 20 entity list: a state campaign goes with that state's entity
+      if (x.fund && x.campaign && !campaignsFor(nameOfLegal(x.fund)).includes(x.campaign)) x.fund = STATE_C4[x.campaign] || x.fund; }; // Oct 20 entity list: a state campaign goes with that state's entity
     S.opps.forEach(o => { (o.asks || []).forEach(fx); const a = (o.asks || [])[0]; fx(o); if (a && a.fund) o.fund = a.fund; fx(o.pledge); if (o.pledge && a && a.fund) o.pledge.fund = a.fund; fx(o.gift); });
     S.contacts.forEach(c => (c.gifts || []).forEach(fx)); },
   // 5: earlier versions had no giving history
@@ -290,7 +290,7 @@ const MIGRATIONS = [
   // 8 (Oct 28): check-on-the-answer tasks made under the 30-day rule move to 14 days after the ask
   (S) => { (S.tasks || []).forEach(t => { if (!askCheckTask(t) || t.done) return; const o = (S.opps || []).find(x => x.id === t.oppId), a = o && latestAsk(o); if (!a || !a.askedOn) return; const due = addDays(a.askedOn, ASK_CHECK_DAYS); if (t.due > due) t.due = due; }); },
   // 9 (Dec 9, Carverhill): entities are shown by their short names ("Idaho C4", not "C.A. Idaho C4"); saved records and texts take the new names
-  (S) => { const fx = (x) => { if (x && x.fund) x.fund = entitySpoken(x.fund); };
+  (S) => { const fx = (x) => { if (x && x.fund) x.fund = nameOfLegal(x.fund); };
     (S.opps || []).forEach(o => { fx(o); (o.asks || []).forEach(fx); fx(o.pledge); fx(o.gift); });
     (S.contacts || []).forEach(c => (c.gifts || []).forEach(fx));
     [[S.history, "text"], [S.interactions, "summary"], [S.tasks, "text"]].forEach(([rows, k]) => (rows || []).forEach(r => { if (r[k]) r[k] = legalToName(r[k]); })); },
