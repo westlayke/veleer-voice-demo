@@ -29,12 +29,12 @@ const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
 const micBtn = () => `<button class="micbtn ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
 function topbar(title, back, home) {
   if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
-  const w = wide(), n = w ? attentionItems().length : 0;
+  const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
     ${w ? `<nav class="gtabs" aria-label="Modules">${TABS.map(t => { const on = tabOn(t); return `<button type="button" class="gtab${on ? " on" : ""}" data-go="${t[0]}"${on ? ' aria-current="page"' : ""}>${t[1]}</button>`; }).join("")}</nav>` : ""}
     <button type="button" class="gsearch" data-act2="gsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<span>${w ? "Search everything" : "Search"}</span></button>
-    ${w ? micBtn() + `<button type="button" class="gbadge" data-go="home" aria-label="Needs attention: ${n}">!${n ? `<i>${n}</i>` : ""}</button>` : ""}
+    ${w ? micBtn() : ""}<button type="button" class="gbadge" data-act2="ofilt" data-v="review" aria-label="Awaiting my review: ${n}">${ICON('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 16)}${n ? `<i>${n}</i>` : ""}</button>
     ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
     <button type="button" class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>${add}</div>`;
   const backBtn = back ? `<button class="back" data-go="${back}" aria-label="Back to ${BACK_NAMES[back] || "previous screen"}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>${(BACK_NAMES[back] || "").length > 9 ? "Back" : (BACK_NAMES[back] || "Back")}</span></button>` : "";
@@ -635,11 +635,15 @@ function oppScreen() {
   ${historyPanel(x => x.oppId === o.id)}
   </main>`;
 }
-// the guide's saved views for the Opportunities list (Awaiting my review is the Chief Gift Officer's)
+// the guide's saved views for the Opportunities list
+// Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
+// in the top row counts this view and opens it. The example data has no assigned opportunities, so both stay empty until Path B is built.
+const awaitingReview = (o) => o.stage !== "Closed" && !!o.assignedBy && !o.acceptedOn;
 const quarterOf = (iso) => iso ? iso.slice(0, 4) + "Q" + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) : "";
 const OPP_F = {
   open: ["Open", o => o.stage !== "Closed", "My open opportunities"],
   attention: ["Needs attention", o => o.stage !== "Closed" && !!oppAlert(o), "Need attention"],
+  review: ["Awaiting my review", awaitingReview, "Awaiting my review"],
   quarter: ["Asks this quarter", o => o.stage !== "Closed" && (o.asks || []).some(a => quarterOf(a.status === "Planned" ? a.plannedDate : a.askedOn || a.plannedDate) === quarterOf(todayISO())), "Asks this quarter"],
   pledges: ["Pledges to record", o => o.stage === "Ask Made" && agreed(latestAsk(o)), "Pledges to record"],
   closed: ["Closed this year", o => o.stage === "Closed" && String(o.closedOn || "").slice(0, 4) === todayISO().slice(0, 4), "Closed this year"],

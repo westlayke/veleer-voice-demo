@@ -423,6 +423,9 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .spk-sleigh { font-size: 34px; white-space: nowrap; } .spk-sleigh i { font-style: normal; display: inline-block; margin-left: -18px; transform: translateY(-8px); }
 .spk-tree { bottom: calc(90px + env(safe-area-inset-bottom, 0px)); font-size: 58px; } .spk-tree i { font-style: normal; position: absolute; top: -6px; right: -8px; font-size: 22px; animation: twk 1s infinite alternate; }
 @keyframes twk { from { opacity: .3; } to { opacity: 1; } }
+/* the review badge (guide v1.17): opportunities waiting for the officer to accept them, in the top row on a phone and a computer; it opens Awaiting my review */
+.gbadge { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 4px; padding: 0; border-radius: 50%; border: 1.5px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
+.gbadge i { position: absolute; top: -6px; right: -9px; background: var(--bad); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; line-height: 16px; border-radius: 999px; padding: 0 5px; }
 /* a computer screen (768 px or wider, doc 2 v10: tabs at 768 and up): the module tabs and the mic move into the top row (treatment D, a blue-grey
    bar), the bottom tab bar goes, 13 px body text, lists become tables, Home and the Contact record have two columns, Opportunities shows the list
    beside the open opportunity, and forms open as a dialog. Phones keep the layout above. */
@@ -438,8 +441,6 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   .gtab:hover { background: var(--surface2); } .gtab.on { background: var(--surface); border-bottom-color: var(--brand); }
   .gsearch { flex: 0 1 320px; margin-left: auto; height: 32px; font-size: 13px; } .srow .addbtn { width: 34px; height: 34px; margin-left: 4px; }
   .srow .micbtn { width: 36px; height: 36px; margin: 0 4px; box-shadow: none; animation: none; } .srow .micbtn svg { width: 18px; height: 18px; }
-  .gbadge { position: relative; flex: none; width: 30px; height: 30px; margin: 0 6px; border-radius: 50%; border: 1.5px solid var(--muted); background: none; color: var(--fg); font-weight: 700; font-size: 13px; cursor: pointer; }
-  .gbadge i { position: absolute; top: -6px; right: -9px; background: var(--bad); color: #fff; font-style: normal; font-size: 11px; line-height: 16px; border-radius: 999px; padding: 0 5px; }
   .srow .chip { width: 32px; height: 32px; font-size: 12px; background: var(--chip-wide); color: var(--chip-wide-ink); }
   .tbar { max-width: 1240px; margin: 0 auto; height: 54px; border-top: 0; padding: 0 24px; }
   :root { --head-h: 107px; } :root:has(.top.notitle) { --head-h: 53px; }

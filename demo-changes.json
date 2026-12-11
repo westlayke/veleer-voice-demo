@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 8:28 AM",
+      "change": "Preview: the top-row counter is now the review badge, on a computer and a phone. It counts opportunities someone else assigned to the officer that are not yet accepted, and tapping it opens the new Awaiting my review view of Opportunities (Ara can open it too). It replaces the Needs attention count. The example data has no assigned opportunities, so the badge shows no number for now.",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "\"let's update the docs to call it the review badge, and define in the relevant docs what it is for\" and \"yes change the proof of concept\" (Dec 11)."
+    },
+    {
       "date": "Dec 9, 2:30 PM",
       "change": "Live: entity short names on screen and voice, legal names and Anedot codes, HRW C4 as the 12th entity, saved-data rename, the entity code tidy-up and Ara's shorter instructions (Dec 9, 1:35 and 2:03 PM ET previews).",
       "area": "Lists",

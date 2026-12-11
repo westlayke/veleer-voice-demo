@@ -47,6 +47,20 @@ test("Top row (doc 2): the menu button at the top left, search, the initials and
   const st = await state(p);
   ok(await titleOf(p) === "Contact" && st.sel.contact === st.contacts.find(c => c.last === "Ito").id, "search didn't open Ken's record");
 });
+test("Review badge (guide v1.17): in the top row on a phone and a computer, it counts opportunities assigned and not yet accepted and opens Awaiting my review", async (p) => {
+  await signIn(p);
+  const badge = () => p.evaluate(() => { const b = document.querySelector(".top .srow .gbadge"); return b && { n: (b.querySelector("i") || {}).textContent || "", label: b.getAttribute("aria-label") }; });
+  let b = await badge(); ok(b && b.n === "" && /Awaiting my review: 0/.test(b.label), "the phone's top row has no empty review badge");
+  await p.evaluate(() => { S.opps[0].assignedBy = "Luis Ortega"; save(); render(); }); await p.waitForTimeout(200);
+  b = await badge(); ok(b.n === "1", "the review badge doesn't count an assigned, unaccepted opportunity");
+  await p.tap(".top .srow .gbadge"); await p.waitForTimeout(350);
+  ok(await titleOf(p) === "Opportunities" && await p.isVisible(".cfilt .on >> text=Awaiting my review") && (await p.$$("[data-opp]")).length === 1, "the badge didn't open Awaiting my review with the one assignment");
+  await p.evaluate(() => { S.opps[0].acceptedOn = todayISO(); save(); render(); }); await p.waitForTimeout(200);
+  ok((await badge()).n === "", "an accepted opportunity still counts");
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
+  const r = await p.evaluate(() => [".top .srow .micbtn", ".top .srow .gbadge", ".top .srow .chip"].map(s => document.querySelector(s).getBoundingClientRect().left));
+  ok(r[0] < r[1] && r[1] < r[2], "on a computer the review badge isn't between the mic and the initials");
+});
 test("A computer screen (768 px and up) gets the module tabs and the mic in the top row, tables for Contacts and Tasks, a two-column Home and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
   await signIn(p);
   ok(!(await p.$("main.home-wide")), "the phone got the computer layout");
