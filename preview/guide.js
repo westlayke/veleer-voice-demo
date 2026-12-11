@@ -130,6 +130,10 @@ document.addEventListener("click", (e) => {
   const ct = e.target.closest("[data-contact]"); if (ct) { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); return; }
   const cm = e.target.closest("[data-cardmenu]"); if (cm) { cardMenu(cm); return; } /* the card's ••• menu, not the card */
   const am = e.target.closest("[data-oppactions]"); if (am) { oppActions(am); return; }
+  const cm2 = e.target.closest("[data-cmail]"); if (cm2) { contactMail(cm2); return; }
+  const cp = e.target.closest("[data-cphone]"); if (cp) { contactPhone(cp); return; }
+  const ca = e.target.closest("[data-cactions]"); if (ca) { contactActions(ca); return; }
+  const cn = e.target.closest("[data-cnote]"); if (cn) { toast("Notes come with the CRM build: SpiceCRM's Notes module. Use an interaction report for now."); return; }
   const op = e.target.closest("[data-opp]"); if (op) { S.sel.opp = op.dataset.opp; if (wide() && S.screen === "board" && (S.oppView || "list") === "list" && op.closest(".split-list")) { save(); render(); } else go("opp"); tellPicked("opp"); return; }
   const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } go(g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;
@@ -139,6 +143,8 @@ document.addEventListener("click", (e) => {
   else if (act === "oppview") { S.oppView = a.dataset.v; save(); render(); }
   else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
   else if (act === "cfilters") contactFilters(a);
+  else if (act === "ctab") { S.cTab = a.dataset.v; save(); render(); }
+  else if (act === "apgfilt") { S.apgFilter = a.dataset.v; save(); render(); }
   else if (act === "cmore") contactMore(a);
   else if (act === "ofilt") { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } } /* a chip, or the review badge from any screen */
   else if (act === "tfilt") { S.tFilter = a.dataset.v; save(); render(); }

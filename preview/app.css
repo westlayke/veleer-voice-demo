@@ -98,7 +98,6 @@ main { gap: 18px; } main .panel { border: 1.5px solid var(--line-strong); box-sh
 .alert.mute { background: var(--surface2); color: var(--muted); border-color: var(--line-strong); }
 .opptag { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 7px; border-radius: 9px; font-size: 11.5px; font-weight: 700; color: var(--brand-ink); background: var(--brand-soft); border: 1px solid var(--brand-line); white-space: nowrap; vertical-align: 1px; }
 .opptag.off { color: var(--muted); background: var(--surface2); border-color: var(--line-strong); }
-.oppready { display: flex; gap: 12px; align-items: center; padding: 12px 14px; background: var(--ok-soft); border-color: var(--ok); } .oppready b { color: var(--ok); } .oppready .gk { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; font-weight: 700; }
 .gate.inpanel { padding: 12px 14px 4px; margin: 0; } .gatebtn { padding: 0 14px 14px 46px; }
 .alert.info { background: var(--brand-soft); color: var(--brand-ink); border-color: var(--brand-line); }
 .pill { display: inline-block; border-radius: 12px; padding: 2px 10px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--surface2); }
@@ -142,7 +141,6 @@ details.trouble > summary { list-style: none; cursor: pointer; } details.trouble
 .track div.done::after, .track div.on::after { background: var(--brand-line); }
 .track div.on::before { background: var(--brand); border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
 .track div.on { color: var(--brand); font-weight: 700; }
-.next .nextbtn { margin-bottom: 8px; } .next .nextbtn .btn { flex: 1; }
 .stepnext { font-size: 14px; font-weight: 600; color: var(--brand-ink); } .stepnext.warn { color: var(--warn); }
 .justsaved { font-size: 12.5px; font-weight: 600; color: var(--ok); }
 .nextblk { display: flex; flex-direction: column; gap: 8px; margin: 0 6px 8px; padding: 6px 8px 8px; border-radius: 12px; }
@@ -323,8 +321,6 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 /* toast */
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 35; background: var(--fg); color: var(--bg); border-radius: 12px; padding: 10px 14px; font-size: 14px; display: flex; gap: 14px; align-items: center; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
 .toast button { border: 0; background: none; color: var(--bg); font-weight: 700; text-decoration: underline; cursor: pointer; }
-.next { background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-.next b { color: var(--brand-ink); }
 .done-card { background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .done-card h2 { margin: 0; font-size: 18px; color: var(--ok); }
 .set label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); font-weight: 600; }
@@ -450,7 +446,6 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   :root { --head-h: 107px; } :root:has(.top.notitle) { --head-h: 53px; }
   body.incall .split-detail { top: calc(var(--head-h) + 88px); max-height: calc(100vh - var(--head-h) - 104px); }
   .tbar h1 { font-size: 22px; font-weight: 600; }
-  main.rec-wide { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 0 20px; align-items: start; }
   main.home-wide .hpair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
   main.split { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 0 20px; align-items: start; }
   .split-list { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -471,4 +466,18 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   .sheet { max-width: 640px; border-radius: 14px; max-height: calc(100% - 80px); } .sheet .grab { display: none; }
   .toast { bottom: 24px; }
   body.incall .app::before, body.incall .app::after { top: calc(env(safe-area-inset-top, 0px) + var(--head-h) + 70px) !important; }
+}
+/* the Contact record (Carverhill, Dec 11): header buttons, five tiles, the Add bar, record tabs on a computer, sections on a phone */
+.hbtns { display: flex; gap: 6px; align-items: center; flex: none; } .hmeta { font-size: 12.5px; color: var(--muted); align-self: center; }
+.tiles.t5 { grid-template-columns: repeat(2, 1fr); } .tiles.t5 .v { font-size: 16px; }
+.addbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .addbar .lab { display: none; } .addbar .btn { width: auto; margin: 0; padding: 10px 6px; font-size: 14px; }
+.sech { margin: 6px 4px 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 400; }
+.secfold summary { list-style: none; cursor: pointer; padding: 12px 14px; } .secfold summary::-webkit-details-marker { display: none; } .secfold summary h2 { display: inline; font-size: 16px; margin: 0; } .secfold summary::after { content: " ▾"; color: var(--muted); }
+.apg-out { padding: 10px 14px 0; display: flex; flex-direction: column; gap: 4px; } .apg .cfilt { padding: 10px 14px 0; } .apg-out .btn { width: auto; flex: none; }
+.rtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line-strong); padding: 0 4px; }
+.rtabs button { font: inherit; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 2px; color: var(--muted); cursor: pointer; }
+.rtabs button.on { color: var(--fg); border-bottom-color: var(--brand); font-weight: 700; }
+@media (min-width: 768px) {
+  main.rec { max-width: 1100px; } .tiles.t5 { grid-template-columns: repeat(5, 1fr); }
+  .addbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; } .addbar .lab { display: inline; color: var(--muted); font-size: 13px; margin-right: 4px; } .addbar .btn { padding: 6px 12px; font-size: 13px; }
 }

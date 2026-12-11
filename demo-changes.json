@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 6:56 PM",
+      "change": "Preview: the Contact record goes back to the earlier design with additions. On a computer it has tabs Activities, Opportunities, Details and Files under the header; on a phone it is one scrolling page (Opportunities, Activities, Details folded, Files). The header keeps the Email (Write in Gmail or Copy), Call, Edit and Actions buttons, and adds the read-only stage tracker. Five tiles: Lifetime giving, This year (calendar year to date), Last gift, Open pledge balance, Last interaction. The quick-add bar (Call, Meeting, Task, Note, Email, Interaction report) sits at the top of Activities on a computer and as a 2x3 grid on a phone. The Asks, pledges and gifts panel sits on the Opportunities tab. The 'Next: create an opportunity' line and the Ready for opportunity banner are gone; Create opportunity appears only once the contact has a capacity rating.",
+      "area": "Contacts",
+      "requestedBy": "Carverhill",
+      "why": "His developer compared the guide's Contact record with the latest one; he chose the earlier design, adding the stage tracker and a This year tile, and an opportunity needs a capacity rating first."
+    },
+    {
       "date": "Dec 11, 6:20 PM",
       "change": "Preview: the New contact form keeps its latest layout with three changes. The Fill this in by voice button is gone (voice still opens this form from the mic, filled in). A Gift officer field follows Mobile: the officer adding the contact, greyed out, since a Chief Gift Officer chooses the owner. Save contact saves and opens the new record, and the X at top right closes without saving. Preferences stay always visible, and the capacity rating stays on the form. Ara's process answers now describe this form.",
       "area": "Contacts",

@@ -464,18 +464,33 @@ function historyPanel(filter) {
   const h = S.history.filter(filter); if (!h.length) return "";
   return `<section class="panel"><div class="ph"><h2>History</h2></div>${h.slice(0, 8).map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}</section>`;
 }
-function givingPanel(c) {
-  const v = givingOf(c);
-  return `<section class="panel"><div class="ph"><h2>Giving</h2><span class="meta">${v.count} gift${v.count === 1 ? "" : "s"}</span></div>
-    <div class="tiles"><div class="tile"><div class="k">Lifetime</div><div class="v">${money(v.lifetime)}</div></div><div class="tile"><div class="k">This year</div><div class="v">${money(v.ytd)}</div></div>
-    <div class="tile"><div class="k">Last gift</div><div class="v">${v.last ? money(v.last.amount) : "None"}</div>${v.last ? `<div class="k" style="margin-top:2px">${fmtDate(v.last.date)}</div>` : ""}</div></div>
-    ${v.pledgeLeft ? `<div class="empty" style="font-size:13px;text-align:left;padding-top:0">Open pledge balance: ${money(v.pledgeLeft)}</div>` : ""}</section>`;
+// the giving tiles (Carverhill, Dec 11: the guide's tiles plus This year, calendar year to date)
+function givingTiles(c) {
+  const v = givingOf(c), li = lastInteraction(c);
+  const tile = (k, val, sub) => `<div class="tile"><div class="k">${k}</div><div class="v">${val}</div>${sub ? `<div class="k" style="margin-top:2px">${sub}</div>` : ""}</div>`;
+  return `<div class="tiles t5">${tile("Lifetime giving", money(v.lifetime), v.count ? `${v.count} gift${v.count === 1 ? "" : "s"}` : "No gifts yet")}${tile("This year", money(v.ytd), "since Jan 1")}
+    ${tile("Last gift", v.last ? money(v.last.amount) : "None", v.last ? fmtDate(v.last.date) : "")}${tile("Open pledge balance", money(v.pledgeLeft), v.pledgeLeft ? "" : "No open pledge")}
+    ${tile("Last interaction", li ? fmtDate(li.date) : "None", li ? esc(String(li.type).toLowerCase()) : "")}</div>`;
+}
+// Asks, pledges and gifts (guide v1.11): what is outstanding, then every ask, pledge and gift, with chips; the detail behind the tiles, on the Opportunities tab (Dec 11)
+const APG_F = { all: ["All", () => true], ask: ["Asks", r => r.kind === "ask"], pledge: ["Pledges", r => r.kind === "pledge"], gift: ["Gifts", r => r.kind === "gift"] };
+function apgPanel(c) {
+  const opps = S.opps.filter(o => o.contactId === c.id), rows = [];
+  opps.forEach(o => { (o.asks || []).filter(a => a.status !== "Planned").forEach(a => rows.push({ kind: "ask", date: a.askedOn || a.plannedDate || "", amount: a.amount, fund: a.fund, what: `Ask · ${esc(a.askType || "Outright")} · ${esc(a.status === "Made" ? "Awaiting response" : a.status)}`, opp: o }));
+    if (o.pledge && !o.pledge.implied && !o.pledge.outright) rows.push({ kind: "pledge", date: o.pledge.firstDue || "", amount: o.pledge.amount, fund: o.pledge.fund, what: `Pledge · ${esc(o.pledge.status || "Current")}`, opp: o }); });
+  (c.gifts || []).forEach(g => rows.push({ kind: "gift", date: g.date, amount: g.amount, fund: g.fund, what: `Gift${g.method ? " · " + esc(g.method) : ""}` }));
+  rows.sort((x, y) => String(y.date).localeCompare(String(x.date)));
+  const out = opps.filter(o => o.stage !== "Closed").map(o => ({ o, a: latestAsk(o) })).filter(x => x.a && x.a.status === "Made"), v = givingOf(c);
+  const fk = APG_F[S.apgFilter] ? S.apgFilter : "all", shown = rows.filter(APG_F[fk][1]);
+  return `<section class="panel apg"><div class="ph"><h2>Asks, pledges and gifts</h2><span class="meta">${rows.length}</span></div>
+    ${out.length || v.pledgeLeft ? `<div class="apg-out"><b>Outstanding</b>${out.map(({ o, a }) => `<div class="row"><div class="t">${money(a.amount)} ask · ${esc(a.fund || "")} ${alertPill({ tone: "warn", text: "Awaiting response" })}<div class="s">${esc(o.name)}${a.askedOn ? " · asked " + fmtDate(a.askedOn) : ""}</div></div><button class="btn out" data-form="response" data-cid="${c.id}">Record the response</button></div>`).join("")}
+      ${v.pledgeLeft ? `<div class="row"><div class="t">Open pledge · ${money(v.pledgeLeft)} to come<div class="s">from an earlier commitment</div></div></div>` : ""}</div>` : ""}
+    ${chipRow(APG_F, fk, "apgfilt", rows, "all")}
+    ${shown.length ? shown.map(r => `<div class="row"${r.opp ? ` data-opp="${r.opp.id}"` : ""}><div class="t">${money(r.amount)} · ${esc(r.fund || "")}<div class="s">${r.what}${r.date ? " · " + fmtDate(r.date) : ""}${r.opp ? " · " + esc(r.opp.name) : ""}</div></div></div>`).join("") : '<div class="empty">Nothing here yet.</div>'}</section>`;
 }
 /* ---------- phone calls: the phone app places the call; on return the app offers the call report ---------- */
 const PHONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>';
 const telOf = (c) => "tel:" + String(c.mobile || "").replace(/[^0-9+]/g, "");
-const CAL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
-const callBtn = (c) => c.dnc ? "" : `<div class="btns" style="margin-top:8px">${c.mobile && c.permCalls ? `<a class="btn out" href="${telOf(c)}" data-call="${c.id}">${PHONE_SVG} Call ${esc(c.first)}</a>` : ""}<button class="btn out" data-form="meeting" data-cid="${c.id}">${CAL_SVG} Schedule</button></div>`;
 function meetingsPanel(c) {
   const m = (S.meetings || []).filter(x => x.contactId === c.id && x.date >= todayISO()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   if (!m.length) return "";
@@ -536,41 +551,65 @@ function callPromptModal(c) {
     <a class="btn blue" href="${telOf(c)}" data-call="${c.id}">${PHONE_SVG} Call</a><button class="btn quiet" id="cpX">Cancel</button></div></div>`;
   document.getElementById("cpX").onclick = () => { h.innerHTML = ""; };
 }
-function interactionsPanel(list, always) {
+function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
-  return `<section class="panel"><div class="ph"><h2>Interactions</h2><span class="meta">${l.length}</span></div>
+  return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
   ${l.length ? l.map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${i.example ? "" : `<span class="via">${mic(11)} via voice</span>`}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}</section>`;
 }
+// the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
+// on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
+const CTABS = { activities: "Activities", opportunities: "Opportunities", details: "Details", files: "Files" };
+const MAIL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
 function contactScreen() {
   const c = contactById(S.sel.contact);
   if (!c) return contactsScreen();
   const flag = (on, label) => `<span class="flag ${on ? "yes" : "no"}">${on ? "✓" : "✕"} ${label}</span>`;
   const o = openOpp(c.id), ints = S.interactions.filter(i => i.contactId === c.id), who = nameOf(c);
-  const checks = oppChecks(c), ready = !o && checks.every(x => x.ok);
+  const checks = oppChecks(c), firstTodo = checks.findIndex(x => !x.ok);
   const cOpps = S.opps.filter(x => x.contactId === c.id).sort((x, y) => (x.stage === "Closed") - (y.stage === "Closed"));
-  const jn = journeyNext(c), nb = jn && jn.btn, firstTodo = checks.findIndex(x => !x.ok);
-  const others = [["Log a meeting", "interaction"], ["Add a task", "task"], ...(o ? [] : [["Create opportunity", "opportunity"]])].filter(([, f]) => !(nb && nb.form === f));
-  const left = `
-  <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button></div>
-    <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  const head = `<section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><div class="hbtns">
+      <button type="button" class="iconbtn" data-cmail="${c.id}" aria-label="Email ${esc(who)}" aria-haspopup="menu">${MAIL_SVG}</button><button type="button" class="iconbtn" data-cphone="${c.id}" aria-label="Call ${esc(who)}">${PHONE_SVG}</button>
+      <button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button><button type="button" class="actbtn" data-cactions="${c.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
+    <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="hmeta">Gift officer ${esc(OFFICER)}</span></div>
     <div class="flags">${c.dnc ? '<span class="flag no dnc">✕ Do Not Contact</span>' : flag(c.permEmail, "Email") + flag(c.permCalls, "Calls") + flag(c.permText, "Texts")}${c.ally ? '<span class="flag no">✕ Do not solicit</span>' : ""}</div>
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
-  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}
-  ${nextBlock(jn && jn.line, jn && jn.warn, nb ? nextBtnHTML(nb) : "")}
-  <dl class="kv" style="padding-top:0"><dt>Email</dt><dd>${esc(c.email || "Not given")}</dd><dt>Mobile</dt><dd>${esc(c.mobile || "Not given")}</dd><dt>How we met</dt><dd>${esc(c.howMet || "")}</dd><dt>Gift officer</dt><dd>${OFFICER}</dd></dl></section>
-  <section class="next"><b>Do something for ${esc(c.first)}</b><div class="btns">${others.map(([l, f]) => `<button class="btn out" data-form="${f}" data-cid="${c.id}">${l}</button>`).join("")}</div>${callBtn(c)}</section>
-  ${o ? "" : ready ? `<section class="panel oppready"><span class="gk" aria-hidden="true">✓</span><div><b>Ready for opportunity</b><div class="s">Rated ${c.capacity} · ${esc(CAPACITY[c.capacity])}. Everything needed is in place.</div></div></section>`
-    : `<section class="panel"><div class="ph"><h2>To create an opportunity</h2><span class="alert warn">${checks.filter(x => !x.ok).length} to do</span></div><ul class="gate inpanel">${checks.map((x, i) => `<li class="${x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"}"><span class="gk" aria-hidden="true">${x.ok ? "✓" : i === firstTodo && !c.dnc && !c.ally ? "→" : "!"}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`).join("")}</ul></section>`}
-  ${givingPanel(c)}
-  ${cOpps.length ? `<section class="panel"><div class="ph"><h2>Opportunities</h2></div>${cOpps.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : ""}
-`, right = `
-  ${interactionsPanel(ints, true)}
-  ${meetingsPanel(c)}
-  ${tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Tasks")}
-  ${historyPanel(x => x.contactId === c.id)}`;
-  return topbar("Contact", "contacts") + (wide() ? `<main class="rec-wide"><div class="hcol">${left}</div><div class="hcol">${right}</div></main>` : `<main>${left}${right}</main>`);
+  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock("", false, "")}${givingTiles(c)}</section>`;
+  const addBar = `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="meeting" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
+    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${l}</button>`).join("")}</section>`;
+  const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
+    : `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">None open</span></div>${firstTodo < 0 ? `<div class="row"><div class="t">No open opportunity<div class="s">Create one to begin Qualification. You give it a name and an owning officer; the entity, campaign and amount are filled in later.</div></div><button class="btn blue" data-form="opportunity" data-cid="${c.id}">Create opportunity</button></div>`
+      : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
+  const closed = cOpps.filter(x => x.stage === "Closed");
+  const oppsTab = oppCard + apgPanel(c) + (closed.length ? `<section class="panel"><div class="ph"><h2>Closed opportunities</h2><span class="meta">${closed.length}</span></div>${closed.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : "");
+  const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints, true, "Past activities") + historyPanel(x => x.contactId === c.id);
+  const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || ""))}${kv("Gift officer", esc(OFFICER))}
+    ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}</dl>
+    <div style="padding:0 14px 12px"><button class="btn out" data-form="editContact" data-cid="${c.id}">Edit details</button></div>`;
+  const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
+  if (wide()) {
+    const tk = CTABS[S.cTab] ? S.cTab : "activities";
+    const body = tk === "activities" ? addBar + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
+    return topbar("Contact", "contacts") + `<main class="rec">${head}<div class="rtabs" role="tablist">${Object.entries(CTABS).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="ctab" data-v="${k}">${l}</button>`).join("")}</div>${body}</main>`;
+  }
+  return topbar("Contact", "contacts") + `<main>${head}${addBar}${oppsTab}<h3 class="sech">Activities</h3>${actTab}
+    <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
+}
+// the record header's menus: email (Write in Gmail or Copy, guide), phone (call), Actions (every record action)
+function contactMail(btn) {
+  const c = contactById(btn.dataset.cmail); if (!c) return;
+  if (!c.email) return popMenu(btn, "Email", [["Add email", () => openForm("editContact", c.id)]]);
+  const gm = "https://mail.google.com/mail/?view=cm&to=" + encodeURIComponent(c.email);
+  popMenu(btn, c.email, [...(c.permEmail && !c.dnc ? [["Write in Gmail", () => window.open(gm, "_blank", "noopener")]] : []), ["Copy " + c.email, () => { navigator.clipboard && navigator.clipboard.writeText(c.email); toast("Email address copied"); }]]);
+}
+const contactPhone = (btn) => { const c = contactById(btn.dataset.cphone); if (!c) return; if (!c.mobile) return toast(`No phone number for ${c.first} yet. Add one with Edit details.`); if (c.dnc || !c.permCalls) return toast(`${c.first} is not to be called.`); callPromptModal(c); };
+function contactActions(btn) {
+  const c = contactById(btn.dataset.cactions); if (!c) return;
+  const canOpp = oppReady(c);
+  popMenu(btn, `Actions for ${nameOf(c)}`, [["Edit", () => openForm("editContact", c.id)], ...(canOpp ? [["Create opportunity", () => openForm("opportunity", c.id)]] : []), null,
+    ["Add interaction report", () => openForm("interaction", c.id)], ["Schedule a meeting", () => openForm("meeting", c.id)], ["Add task", () => openForm("task", c.id)]]);
 }
 const STAGE_BTN = { Qualification: "Log interaction", Cultivation: "+ Add planned ask", "Ask Planning": "Record the ask", "Ask Made": "Record pledge", Commitment: "Record gift" };
 const STAGE_SAY = { Qualification: "Log a meeting", Cultivation: "Plan an ask", "Ask Planning": "Record the ask", "Ask Made": "Record a pledge", Commitment: "Record a gift" };
@@ -601,8 +640,6 @@ function journeyNext(c) {
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
-// a next-step button: opens a form, the rating choices, or Move to Cultivation
-const nextBtnHTML = (b, cls = "btn blue", extra = "") => !b ? "" : `<button type="button" class="${cls}" ${extra} ${b.rate ? `data-rate="${b.rate}"` : b.act2 ? `data-act2="${b.act2}" data-oppid="${b.oppId}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${esc(b.label)}</button>`;
 function trackHTML(idx, closed) {
   return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : ""}">${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
 }
