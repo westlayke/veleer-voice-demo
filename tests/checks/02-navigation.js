@@ -61,19 +61,32 @@ test("Review badge (guide v1.17): in the top row on a phone and a computer, it c
   const r = await p.evaluate(() => [".top .srow .micbtn", ".top .srow .gbadge", ".top .srow .chip"].map(s => document.querySelector(s).getBoundingClientRect().left));
   ok(r[0] < r[1] && r[1] < r[2], "on a computer the review badge isn't between the mic and the initials");
 });
-test("A computer screen (768 px and up) gets the module tabs and the mic in the top row, tables for Contacts and Tasks, a two-column Home and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
+test("A computer screen (768 px and up) gets Home and a tab per open record and the mic in the top row, tables for Contacts and Tasks, the stacked Home (pipeline and goals side by side) and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
   await signIn(p);
   ok(!(await p.$("main.home-wide")), "the phone got the computer layout");
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
-  ok(await p.$("main.home-wide .hcol"), "Home didn't switch to two columns on a wide screen");
+  const tops = await p.evaluate(() => [...document.querySelectorAll("main.home-wide > .panel h2, main.home-wide .hpair h2")].map(h => [h.textContent.trim(), Math.round(h.getBoundingClientRect().top), Math.round(h.getBoundingClientRect().left)]));
+  const at = (t) => tops.find(x => x[0].startsWith(t)) || [t, -1, -1];
+  ok(at("Needs attention")[1] < at("Upcoming meetings")[1] && at("Upcoming meetings")[1] < at("My pipeline")[1], "Home isn't stacked as Needs attention, then Upcoming meetings, then pipeline and goals (Dec 11)");
+  ok(at("My pipeline")[1] === at("My goals")[1] && at("My pipeline")[2] < at("My goals")[2], "My pipeline and My goals aren't side by side on a computer");
+  ok(!(await p.$("text=Say things like")), "Home still has the Say things like panel (removed Dec 11)");
+  ok(await p.isVisible("text=accepted") && await p.isVisible(".mtg-prep"), "Upcoming meetings has no acceptances or no Prepare");
+  ok(await p.isVisible(".nascope >> text=Team"), "Needs attention has no Mine | Team switch");
   ok(await p.evaluate(() => getComputedStyle(document.querySelector(".tabbar")).display === "none"), "the bottom tab bar stayed on a computer");
   ok(await p.evaluate(() => fetch((ON_PREVIEW ? "preview/" : "app/") + "fonts/titillium-web-400.woff2").then(r => r.ok)), "the Titillium Web font file isn't beside the styles (Dec 8: the app fell back to Helvetica)");
-  ok(await p.isVisible(".top .gtab.on >> text=Home") && await p.isVisible(".top .srow .micbtn"), "the top row has no module tabs or mic");
-  await p.click(".top .gtab >> text=Contacts"); await p.waitForTimeout(300);
+  ok(await p.isVisible(".top .gtab.on >> text=Home") && await p.isVisible(".top .srow .micbtn"), "the top row has no Home tab or mic");
+  ok(!(await p.$(".top .gtab >> text=Contacts")) && !(await p.$(".top .gtab >> text=Tasks")), "the top row still has fixed module tabs (removed Dec 11)");
+  await p.evaluate(() => { S.sel.contact = S.contacts.find(c => c.first === "Ruth").id; go("contact"); }); await p.waitForTimeout(300);
+  ok(await p.isVisible(".top .rtab.on >> text=Abernathy, Ruth"), "opening a Contact didn't add its tab");
+  await p.click(".top .gtab >> text=Home"); await p.waitForTimeout(300);
+  ok(await p.isVisible(".top .rtab >> text=Abernathy, Ruth"), "the record's tab went when Home was opened");
+  await p.click(".top .rtab .rtx"); await p.waitForTimeout(300);
+  ok(!(await p.$(".top .rtab")), "closing the record's tab didn't remove it");
+  await p.evaluate(() => go("contacts")); await p.waitForTimeout(300);
   ok(await p.isVisible("table.ltable >> text=Last interaction") && await p.isVisible("tr[data-contact] >> text=Overdue"), "Contacts isn't a table with the Next column");
   await p.selectOption("#cView", "investors"); await p.waitForTimeout(300);
   ok((await p.$$("tr[data-contact]")).length === 3, "the saved view didn't filter the table");
-  await p.click(".top .gtab >> text=Tasks"); await p.waitForTimeout(300);
+  await p.evaluate(() => go("tasks")); await p.waitForTimeout(300);
   ok(await p.isVisible("table.ttable [data-tk-stat]"), "Tasks isn't a table");
   await p.setViewportSize({ width: 800, height: 900 }); await p.waitForTimeout(400);
   ok(await p.isVisible("table.ttable"), "768 to 999 px didn't get the computer layout");

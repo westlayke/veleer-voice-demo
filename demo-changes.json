@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 12:23 PM",
+      "change": "Preview: Home goes back to the earlier design. Panels stack full width: Needs attention, then Upcoming meetings, then My pipeline and My goals side by side on a computer. On a computer the top row has a Home tab plus a tab for each Contact or opportunity opened, closed with its ×; Contacts, Opportunities and Tasks are in the menu. Needs attention keeps its filter chips, groups and red, amber and green alerts and gains a Mine | Team switch (the Chief Gift Officer's view). Upcoming meetings shows this week's meetings with how many invitees accepted and the opportunity's stage, plus Prepare. My pipeline shows the count per stage with bars and the potential total; My goals shows the quarter and year to date on a committed basis, with pace (example goals). The Say things like panel is gone. The phone keeps its bottom tab bar.",
+      "area": "Screens",
+      "requestedBy": "Carverhill",
+      "why": "His developer found the Home screen had changed from the earlier design; Carverhill reviewed it row by row: \"let's go with the previous design, stacked sections seems more mobile friendly\", \"have the top bar behave as we have always had it behave - a Home button, but with tabs that appear/disappear as you open/close objects\", a hybrid Needs attention with \"a team or 'view all' view that the chief gift officer role can leverage\", and \"let's go with the previous, simpler design\" for the assistant, meetings, pipeline and goals (Dec 11)."
+    },
+    {
       "date": "Dec 11, 8:28 AM",
       "change": "Preview: the top-row counter is now the review badge, on a computer and a phone. It counts opportunities someone else assigned to the officer that are not yet accepted, and tapping it opens the new Awaiting my review view of Opportunities (Ara can open it too). It replaces the Needs attention count. The example data has no assigned opportunities, so the badge shows no number for now.",
       "area": "Screens",

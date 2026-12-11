@@ -1,7 +1,16 @@
 "use strict";
 // Citizens VCRM demo: screens, phone calls and task statuses. Loaded in order by the page; all files share one scope.
 /* ---------- screens ---------- */
-const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; S.screen = s; save(); render(); window.scrollTo(0, 0); };
+const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
+// the computer top row's tabs (Carverhill, Dec 11): Home, then a tab for each record opened, which goes when its × is clicked, as SpiceCRM's own tabbed navigation works
+const REC_TABS_MAX = 6;
+const dropRecTab = (s, id) => (S.recTabs = (S.recTabs || []).filter(x => !(x.s === s && x.id === id)));
+function addRecTab(s, id) { const t = dropRecTab(s, id); t.push({ s, id }); if (t.length > REC_TABS_MAX) t.shift(); }
+const recTabName = (t) => { if (t.s === "contact") { const c = contactById(t.id); return c && `${c.last}, ${c.first}`; } const o = S.opps.find(x => x.id === t.id); return o && o.name; };
+function recTabs() {
+  return (S.recTabs || []).map(t => { const name = recTabName(t); if (!name) return ""; const on = S.screen === t.s && S.sel[t.s] === t.id;
+    return `<span class="gtab rtab${on ? " on" : ""}"><button type="button" data-act2="rtab" data-s="${t.s}" data-id="${t.id}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button><button type="button" class="rtx" data-act2="rtabx" data-s="${t.s}" data-id="${t.id}" aria-label="Close ${esc(name)}">×</button></span>`; }).join("");
+}
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
 const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings" }; // iPhone-style back button shows where it goes
 // Christmas mode: a wreath in the top row on Home, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
@@ -32,7 +41,7 @@ function topbar(title, back, home) {
   const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
-    ${w ? `<nav class="gtabs" aria-label="Modules">${TABS.map(t => { const on = tabOn(t); return `<button type="button" class="gtab${on ? " on" : ""}" data-go="${t[0]}"${on ? ' aria-current="page"' : ""}>${t[1]}</button>`; }).join("")}</nav>` : ""}
+    ${w ? `<nav class="gtabs" aria-label="Home and open records"><button type="button" class="gtab${S.screen === "home" ? " on" : ""}" data-go="home"${S.screen === "home" ? ' aria-current="page"' : ""}>Home</button>${recTabs()}</nav>` : ""}
     <button type="button" class="gsearch" data-act2="gsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<span>${w ? "Search everything" : "Search"}</span></button>
     ${w ? micBtn() : ""}<button type="button" class="gbadge" data-act2="ofilt" data-v="review" aria-label="Awaiting my review: ${n}">${ICON('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 16)}${n ? `<i>${n}</i>` : ""}</button>
     ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
@@ -70,22 +79,6 @@ function searchModal() {
   inp.oninput = show; show(); inp.focus();
   out.onclick = (e) => { const c = e.target.closest("[data-gc]"), o = e.target.closest("[data-go2]"); if (!c && !o) return; h.innerHTML = "";
     if (c) { S.sel.contact = c.dataset.gc; go("contact"); tellPicked("contact"); } else { S.sel.opp = o.dataset.go2; go("opp"); tellPicked("opp"); } };
-}
-const SAY_GROUPS = [
-  { tone: "look", lines: ["What are my open tasks?"] },
-  { tone: "people", lines: ["Add a contact", "Log a meeting"] },
-  { tone: "pipe", lines: ["Plan an ask", "Record an ask"] },
-  { tone: "money", lines: ["Record a pledge", "Record a gift"] },
-  { tone: "giving", lines: ["What has Ruth given?", "Elena's last gift?"] },
-  { tone: "look", lines: ["Explain the process", "Review FAQ", "My opportunities"] }
-];
-// Home shows the first few options; "More ideas" opens the rest
-const SAY_FIRST = ["What are my open tasks?", "Add a contact", "Log a meeting", "Plan an ask", "Record a pledge", "What has Ruth given?"];
-function sayList() {
-  const pill = (g, line) => `<button type="button" class="sp t-${g.tone}" data-say="${esc(line)}"><span class="spm">${mic(12)}</span>${esc(line)}</button>`;
-  const all = SAY_GROUPS.flatMap(g => g.lines.map(line => ({ g, line })));
-  const first = SAY_FIRST.map(l => all.find(x => x.line === l)).filter(Boolean), rest = all.filter(x => !SAY_FIRST.includes(x.line));
-  return `<div class="saypills">${first.map(x => pill(x.g, x.line)).join("")}${S.sayMore ? rest.map(x => pill(x.g, x.line)).join("") : ""}<button type="button" class="sp more" data-act2="saymore" aria-expanded="${S.sayMore ? "true" : "false"}">${S.sayMore ? "Fewer ideas" : `More ideas (${rest.length})`}</button></div>`;
 }
 const APP_BTN = (px) => `<img src="apple-touch-icon-v5.png" alt="" class="appbtn" style="width:${px}px;height:${px}px">`;
 const SAVE_TITLE = `Add Citizens VCRM to your Home Screen`;
@@ -185,7 +178,7 @@ function showQR(copyFailed) {
   const sc = document.createElement("script"); sc.src = "qrcode.js"; sc.onload = draw;
   sc.onerror = () => toast("Couldn't load the QR code. Check the connection."); document.head.appendChild(sc);
 }
-// the ? next to "Say things like…": a short how-to with a clear way out (× at the top, Close at the bottom, tap outside, or Esc)
+// How to talk to the assistant (menu): a short how-to with a clear way out (× at the top, Close at the bottom, tap outside, or Esc)
 function helpModal() {
   const h = document.getElementById("modal");
   h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal" role="dialog" aria-modal="true" aria-labelledby="hmTitle">
@@ -195,7 +188,6 @@ function helpModal() {
       <li>Say what you want, like <b>“Log a meeting with Ruth”</b> or <b>“What are my open tasks?”</b> You can interrupt at any time.</li>
       <li>${esc(botName())} fills in the form on screen. Check it, then tap <b>Save</b>.</li>
       <li>Tap the mic again to hang up. After ${(IDLE_MS - IDLE_ASK_BEFORE_MS) / 1000} seconds of quiet ${esc(botName())} asks whether to hang up; say no to carry on. With no answer the call ends at ${IDLE_MS / 1000} seconds (${IDLE_FORM_MS / 1000} with a form open).</li></ol>
-    <p class="wl-hint">Tap any option under “Say things like…” to get started with that request.</p>
     <button type="button" class="btn blue" data-helpx="1">Close</button></div></div>`;
 }
 document.addEventListener("click", (e) => { const x = e.target.closest("[data-helpx]"); if (!x) return; if (x.classList.contains("scrim") && e.target !== x) return; document.getElementById("modal").innerHTML = ""; });
@@ -364,20 +356,36 @@ function needsAttention() {
 // "Sun, Oct 25 · in 5 days"
 function dayLabel(iso) { const d = new Date(iso + "T12:00:00"), n = Math.round((new Date(iso) - new Date(todayISO())) / 864e5);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${fmtDate(iso)} · ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }
+// Upcoming meetings (guide, Fig 4): this week's meetings from Google Calendar, with how many invitees have accepted and the opportunity's stage, and Prepare (the meeting briefing)
 function upcomingPanel() {
-  const m = (S.meetings || []).filter(x => x.date >= todayISO()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3);
-  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">${m.length ? "next " + m.length : ""}</span></div>${m.length ? m.map(x => { const who = nameOf(contactById(x.contactId));
-    return `<div class="row tap" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div></div>${who ? `<button type="button" class="mtg-prep" data-act2="mtgprep" data-who="${esc(who)}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; }).join("") : `<div class="empty">No meetings booked. Say “Schedule a meeting with Ruth”.</div>`}</section>`;
+  const today = todayISO(), end = addDays(today, 7), m = (S.meetings || []).filter(x => x.date >= today && x.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const row = (x) => { const c = contactById(x.contactId), o = c && openOpp(c.id), acc = x.invited ? `<span class="${x.accepted >= x.invited ? "st-ok" : "st-warn"}">${x.accepted} of ${x.invited} accepted</span>` : "Invitation sent";
+    return `<div class="row tap mtg" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div><div class="s">${acc}${o ? " · " + esc(o.stage) : ""}</div></div>${c ? `<button type="button" class="mtg-prep" data-act2="mtgprep" data-who="${esc(nameOf(c))}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; };
+  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">this week · from Google Calendar</span></div>${m.length ? m.map(row).join("") : `<div class="empty">No meetings this week. Say “Schedule a meeting with Ruth”.</div>`}</section>`;
 }
-// example goals until the customer gives real ones
-const GOALS = { raised: 300000, asks: 12 };
+// My pipeline (guide, Fig 4): the officer's open opportunities by stage, with the potential total
+const PIPE_STAGES = STAGES.filter(st => st !== "Closed");
+function pipelinePanel() {
+  const open = myOpen(), n = PIPE_STAGES.map(st => open.filter(o => o.stage === st).length), top = Math.max(1, ...n), pot = open.reduce((t, o) => t + (o.potential || 0), 0);
+  return `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">${open.length} open · ${money(pot)} potential</span></div>
+    <div class="pipe">${PIPE_STAGES.map((st, k) => `<div class="prow tap" data-act2="ofilt" data-v="open"><span>${st}</span>${goalBar(n[k], top)}<b>${n[k]}</b></div>`).join("")}</div>
+    <button type="button" class="linkbtn pmore" data-act2="ofilt" data-v="open">Open the pipeline list</button></section>`;
+}
+const goalBar = (v, g) => `<div class="gbar"><span style="width:${Math.min(100, Math.round(v / g * 100))}%"></span></div>`;
+// My goals (guide, Fig 4): the quarter and the year to date, counted on what has been committed (pledges and commitments made in the period, and gifts that
+// came without one), and the pace: on track when the total is at least the goal's share of the time gone. Example goals until the customer gives real ones.
+const GOALS = { quarter: 150000, year: 600000 };
 function goalsPanel() {
-  const y = todayISO().slice(0, 4), raised = S.contacts.reduce((n, c) => n + givingOf(c).ytd, 0);
-  const asks = S.opps.reduce((n, o) => n + o.asks.filter(a => a.status !== "Planned" && String(a.askedOn || "").slice(0, 4) === y).length, 0);
-  const bar = (v, g) => `<div class="gbar"><span style="width:${Math.min(100, Math.round(v / g * 100))}%"></span></div>`;
-  return `<section class="panel"><div class="ph"><h2>My goals</h2><span class="meta">example goals · this year</span></div>
-    <div class="goals"><div class="tap" data-go="board"><div class="k">Raised</div><div class="v">${money(raised)} <small>of ${money(GOALS.raised)}</small></div>${bar(raised, GOALS.raised)}</div>
-    <div class="tap" data-go="board"><div class="k">Asks made</div><div class="v">${asks} <small>of ${GOALS.asks}</small></div>${bar(asks, GOALS.asks)}</div></div></section>`;
+  const today = todayISO(), y = today.slice(0, 4), q = quarterOf(today), got = { q: 0, y: 0 };
+  const add = (d, amt) => { if (!d || d > today || !d.startsWith(y)) return; got.y += amt; if (quarterOf(d) === q) got.q += amt; };
+  S.opps.forEach(o => o.pledge && add(o.pledge.confirmedDate, o.pledge.amount));
+  S.contacts.forEach(c => (c.gifts || []).forEach(g => !g.pledge && add(g.date, g.amount)));
+  const t = new Date(today + "T12:00:00"), qn = Number(q.slice(-1)), qEnd = new Date(t.getFullYear(), qn * 3 + 3, 1), yStart = new Date(t.getFullYear(), 0, 1);
+  const share = (t - yStart) / (new Date(t.getFullYear() + 1, 0, 1) - yStart), weeks = Math.max(0, Math.round((qEnd - t) / 6048e5)), onTrack = got.y >= GOALS.year * share;
+  const line = (k, v, g) => `<div class="gl"><div class="gk"><span>${k}</span><span>${money(v)} of ${money(g)}</span></div>${goalBar(v, g)}</div>`;
+  return `<section class="panel"><div class="ph"><h2>My goals · Q${qn + 1} ${y}</h2><span class="meta">committed basis · example goals</span></div>
+    <div class="goals">${line("Quarter", got.q, GOALS.quarter)}${line("Year to date", got.y, GOALS.year)}
+    <div class="gk"><span>Pace</span><span class="${onTrack ? "st-ok" : "st-warn"}">${onTrack ? "on track" : "behind"} · ${weeks} week${weeks === 1 ? "" : "s"} left in the quarter</span></div></div></section>`;
 }
 // Home (last on the page): a slim card pointing to the add-to-home-screen steps in Settings; gone once the app is opened from the home screen, or when closed with ×
 function addBtnCard() {
@@ -385,31 +393,22 @@ function addBtnCard() {
   if (standalone || S.settings.hideAddBtn) return "";
   return `<div class="addbtn-card" role="button" tabindex="0" data-act2="addbtn">${APP_BTN(40)}<div class="t"><b>Add Citizens VCRM to your Home Screen</b><span>Open Citizens VCRM like an app. Show me how</span></div><span class="chev">${CHEV}</span><button type="button" class="x" data-act2="addbtnx" aria-label="Hide this">×</button></div>`;
 }
+// Home (Carverhill, Dec 11: the earlier design back): stacked full-width panels, Needs attention, then Upcoming meetings, then My pipeline and My goals
+// side by side on a computer (one column on a phone)
 function homeScreen() {
-  const open = myOpen(), asked = open.reduce((n, o) => n + (o.stage === "Commitment" ? 0 : askedOf(o)), 0), pledged = open.reduce((n, o) => n + (o.pledge ? o.pledge.amount : 0), 0);
-  // the overview row sits at the bottom of Home
   const ov = `<section class="panel"><div class="ovrow"><div class="t"><b>From first contact to Closed Won</b><button type="button" class="linkbtn" data-act2="flowhome">See the stages</button></div>
     <button class="btn blue" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
-  const say = `<section class="panel"><div class="ph"><h2>Say things like…</h2><button class="ph-help" data-act2="help" aria-label="How voice works">?</button></div>${sayList()}</section>`,
-    na = `<section class="panel"><div class="ph"><h2>Needs attention</h2></div>${needsAttention()}</section>`;
-  // a computer screen: Needs attention gets the wide left column, everything else sits on the right
-  if (wide()) return topbar("Home", null, true) + `<main class="home-wide">${xmasMode() ? NATIVITY : ""}<div class="hcol">${na}${ov}</div><div class="hcol">${say}${upcomingPanel()}${pipelinePanel(open, asked, pledged)}${goalsPanel()}</div></main>`;
-  return topbar("Home", null, true) + `<main>${xmasMode() ? NATIVITY : ""}
-  ${say}
+  const team = S.naScope === "team", btn = (k, l, on) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act2="nascope" data-v="${k}">${l}</button>`;
+  const na = `<section class="panel"><div class="ph"><h2>Needs attention</h2><div class="nascope" role="group" aria-label="Whose items">${btn("mine", "Mine", !team)}${btn("team", "Team", team)}</div></div>${team ? `<div class="na-team">The Chief Gift Officer's view: every gift officer's items. ${esc(OFFICER)} is the only officer in this proof of concept, so the list is the same.</div>` : ""}${needsAttention()}</section>`;
+  return topbar("Home", null, true) + `<main class="home${wide() ? " home-wide" : ""}">${xmasMode() ? NATIVITY : ""}
   ${na}
   ${upcomingPanel()}
-  ${pipelinePanel(open, asked, pledged)}
-  ${goalsPanel()}
+  <div class="hpair">${pipelinePanel()}${goalsPanel()}</div>
   ${canTalk() ? "" : `<section class="note" style="border-radius:12px">Voice needs an xAI API key on this phone. <button class="btn quiet" data-go="settings" style="margin-top:8px;width:100%">Open Settings</button></section>`}
   ${ov}
   ${addBtnCard()}
   </main>`;
 }
-const pipelinePanel = (open, asked, pledged) => `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">open opportunities</span></div>
-    <div class="tiles"><div class="tile tap" data-go="board"><div class="k">Open opportunities</div><div class="v">${open.length}</div></div>
-    <div class="tile tap" data-go="board"><div class="k">Asked <span class="go">›</span></div><div class="v">${money(asked)}</div></div>
-    <div class="tile tap ${pledged ? "hl" : ""}" data-go="board"><div class="k">Pledged <span class="go">›</span></div><div class="v">${money(pledged)}</div></div></div>
-  </section>`;
 // the Contacts list's saved views (doc 2: My prospects, My investors, My lapsed investors, My allies; allies only in My allies), with All first because
 // the proof of concept has a handful of contacts, and the guided path's two filters after them
 const CVIEWS = { all: ["All", () => true, "My contacts"], prospects: ["My prospects", c => c.status === "Prospect" && !c.ally], investors: ["My investors", c => c.status === "Investor" && !c.ally],

@@ -205,6 +205,8 @@ function givingOf(c) {
 /* ---------- state ---------- */
 const KEY = "veleer-voice-demo-v1";
 const SEED_EMAILS = { "Ruth Abernathy": "ruth.abernathy@example.org", "Ken Ito": "ken.ito@example.org", "James Okafor": "james.okafor@example.org", "Priya Sandaruwan": "priya.s@example.org", "Elena Vasquez": "elena.vasquez@example.org" };
+// how many invitees the example meetings have and how many accepted (Home, Upcoming meetings)
+const EX_MTG = { Ruth: { invited: 2, accepted: 2 }, Priya: { invited: 3, accepted: 1 } };
 // past interactions, open tasks and booked meetings for the example contacts, so every panel has something in it
 function seedActivity(st) {
   const T = todayISO(), by = (n) => st.contacts.find(c => c.example && c.first + " " + c.last === n), opp = (c) => c && st.opps.find(o => o.contactId === c.id && o.stage !== "Closed");
@@ -220,8 +222,8 @@ function seedActivity(st) {
   K(el, "Ask reminder: Vasquez, Elena - 2026", addDays(T, 11), true);
   K(ru, "Send Ruth the Pennsylvania update", addDays(T, 6), false);
   st.meetings = st.meetings || [];
-  if (ru) st.meetings.push({ id: uid(), contactId: ru.id, title: "Coffee with Ruth Abernathy", date: addDays(T, 5), time: "10:00", duration: "1 hour", type: "In person", location: "Blue Door Cafe", notes: "", example: true });
-  if (pr) st.meetings.push({ id: uid(), contactId: pr.id, title: "Budget walk-through with Priya Sandaruwan", date: addDays(T, 10), time: "15:00", duration: "45 minutes", type: "Video call", location: "", notes: "", example: true });
+  if (ru) st.meetings.push({ id: uid(), contactId: ru.id, title: "Coffee with Ruth Abernathy", date: addDays(T, 5), time: "10:00", duration: "1 hour", type: "In person", location: "Blue Door Cafe", notes: "", ...EX_MTG.Ruth, example: true });
+  if (pr) st.meetings.push({ id: uid(), contactId: pr.id, title: "Budget walk-through with Priya Sandaruwan", date: addDays(T, 6), time: "15:00", duration: "45 minutes", type: "Video call", location: "", notes: "", ...EX_MTG.Priya, example: true });
 }
 const SEED_MOBILES = { "Ruth Abernathy": "(555) 010-0141", "Ken Ito": "(555) 010-0142", "James Okafor": "(555) 010-0143", "Priya Sandaruwan": "(555) 010-0144", "Elena Vasquez": "(555) 010-0145" };
 function seed() {
@@ -294,6 +296,8 @@ const MIGRATIONS = [
     (S.opps || []).forEach(o => { fx(o); (o.asks || []).forEach(fx); fx(o.pledge); fx(o.gift); });
     (S.contacts || []).forEach(c => (c.gifts || []).forEach(fx));
     [[S.history, "text"], [S.interactions, "summary"], [S.tasks, "text"]].forEach(([rows, k]) => (rows || []).forEach(r => { if (r[k]) r[k] = legalToName(r[k]); })); },
+  // 10 (Dec 11, Carverhill): Home's Upcoming meetings shows this week's meetings with how many invitees have accepted; the example meetings get those counts
+  (S) => { (S.meetings || []).filter(m => m.example && m.invited == null).forEach(m => { const k = /Ruth/.test(m.title) ? "Ruth" : "Priya"; Object.assign(m, EX_MTG[k]); if (k === "Priya" && m.date > addDays(todayISO(), 7)) m.date = addDays(todayISO(), 6); }); },
 ];
 const DATA_VERSION = MIGRATIONS.length;
 // phones saved before versioning have no number and run every step once (each step is safe to repeat)

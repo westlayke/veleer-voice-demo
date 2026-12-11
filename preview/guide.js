@@ -80,7 +80,7 @@ function settingsScreen() {
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:-4px">You can also just tell ${esc(botName())} to talk faster or slower.</div>
     <label for="botName">Assistant's name<input id="botName" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(botName())}" value="${esc(S.settings.botName || "")}"></label>
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:-4px">The assistant introduces itself by this name. Leave it blank to use the voice's name.</div>
-    <label class="hint-tgl" for="hintsTgl"><input type="checkbox" id="hintsTgl" ${S.settings.noHints ? "" : "checked"}> Show a hint when I tap an option under “Say things like…”</label>
+    <label class="hint-tgl" for="hintsTgl"><input type="checkbox" id="hintsTgl" ${S.settings.noHints ? "" : "checked"}> Show a hint when I tap a “Try it” option in How the process works</label>
     ${spookySeason() ? `<label class="hint-tgl" for="spookyTgl"><input type="checkbox" id="spookyTgl" ${S.settings.noSpooky ? "" : "checked"}> Halloween: a spider, pumpkin or ghost crosses the screen now and then, with a spooky sound</label>` : ""}
     <label class="hint-tgl" for="spookyMode"><input type="checkbox" id="spookyMode" ${spookyMode() ? "checked" : ""}> Spooky mode: a night look, ${esc(botName())} as a haunted-house host, spooky sounds on big moments and more visitors. You can also say “spooky mode” or “normal mode”.</label>
     ${xmasSeason() ? `<label class="hint-tgl" for="xmasTgl"><input type="checkbox" id="xmasTgl" ${S.settings.noXmas ? "" : "checked"}> Christmas: snow, a gift, an elf or a reindeer comes by now and then, with a Christmas sound</label>` : ""}
@@ -141,6 +141,9 @@ document.addEventListener("click", (e) => {
   else if (act === "ofilt") { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } } /* a chip, or the review badge from any screen */
   else if (act === "tfilt") { S.tFilter = a.dataset.v; save(); render(); }
   else if (act === "nafilt") { S.naFilter = a.dataset.v; save(); render(); }
+  else if (act === "nascope") { S.naScope = a.dataset.v; save(); render(); }
+  else if (act === "rtab") { S.sel[a.dataset.s] = a.dataset.id; go(a.dataset.s); }
+  else if (act === "rtabx") { const { s: k, id } = a.dataset; dropRecTab(k, id); if (S.screen === k && S.sel[k] === id) go("home"); else { save(); render(); } }
   else if (act === "hfcheck") hfCheckModal();
   else if (act === "namore") { G.naOpen = G.naOpen || {}; G.naOpen[a.dataset.v] = true; render(); }
   else if (act === "flowhome") { S.flowBack = "home"; go("flow"); }
@@ -152,7 +155,6 @@ document.addEventListener("click", (e) => {
     (navigator.clipboard ? navigator.clipboard.writeText(txt).then(done) : Promise.reject()).catch(() => { const el = document.getElementById("callUrl"); el.select(); try { document.execCommand("copy"); done(); } catch (x) { toast("Select the address and copy it."); } }); }
   else if (act === "clearlog") { VLOG = []; try { localStorage.removeItem(LOGKEY); } catch (e) {} render(); toast("Log cleared"); }
   else if (act === "help") helpModal();
-  else if (act === "saymore") { S.sayMore = !S.sayMore; save(); render(); }
   else if (act === "restartask") restartConfirm();
   else if (act === "share") shareDemo();
   else if (act === "qr") showQR();
