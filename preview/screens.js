@@ -408,41 +408,58 @@ function homeScreen() {
   ${addBtnCard()}
   </main>`;
 }
-// the Contacts list's saved views (doc 2: My prospects, My investors, My lapsed investors, My allies; allies only in My allies), with All first because
-// the proof of concept has a handful of contacts, and the guided path's two filters after them
+// the Contacts list's saved views: the guide's five, opening on All (Carverhill, Dec 11: All, not the old My prospects); allies only in My allies
 const CVIEWS = { all: ["All", () => true, "My contacts"], prospects: ["My prospects", c => c.status === "Prospect" && !c.ally], investors: ["My investors", c => c.status === "Investor" && !c.ally],
-  lapsed: ["My lapsed investors", c => c.status === "Lapsed" && !c.ally], allies: ["My allies", c => !!c.ally, "My allies (Do Not Solicit)"],
-  ready: ["Ready for opportunity", oppReady], rating: ["Needs rating", needsRating, "Need a capacity rating"] };
+  lapsed: ["My lapsed investors", c => c.status === "Lapsed" && !c.ally], allies: ["My allies", c => !!c.ally, "My allies (Do Not Solicit)"] };
+// the computer list's Filters menu (one at a time) and its More menu's sort orders (guide Fig 7)
+const CFILTERS = { ...Object.fromEntries(Object.keys(CAPACITY).map(k => ["cap" + k, ["Capacity " + k, c => c.capacity === k]])), unrated: ["Not rated", c => !c.capacity],
+  opp: ["Has an open opportunity", c => !!openOpp(c.id)], noopp: ["No open opportunity", c => !openOpp(c.id)] };
+const nextTask = (c) => S.tasks.filter(k => k.contactId === c.id && !k.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"))[0];
+const CSORTS = { name: ["name", null], last: ["last interaction, newest first", (a, b) => String((lastInteraction(b) || {}).date || "").localeCompare(String((lastInteraction(a) || {}).date || ""))],
+  next: ["next step, soonest first", (a, b) => ((nextTask(a) || {}).due || "9999").localeCompare((nextTask(b) || {}).due || "9999")] };
 const overdueTask = (c) => S.tasks.find(t => t.contactId === c.id && taskAlert(t));
 const contactSearchText = (c) => [nameOf(c), c.email, c.mobile].filter(Boolean).join(" ").toLowerCase();
 // the name cell both layouts share: name, then New and the guided-path pill
 const contactName = (c) => `<span class="lnk">${esc(c.last)}, ${esc(c.first)}</span>${c.added === todayISO() ? ' <span class="alert info">New</span>' : ""}${oppPill(c)}`;
 const lastInteraction = (c) => S.interactions.filter(i => i.contactId === c.id).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
-// the Next column: the next open task, red when overdue; an open opportunity with no next step is red too, a contact with none is neutral (doc 2, Part 1)
+// the Next column (guide Fig 7): the next open task's date, plus a red Overdue pill once it has passed; an open opportunity with no next step is a red None, a contact with none is neutral
 function nextCell(c) {
-  const t = S.tasks.filter(k => k.contactId === c.id && !k.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"))[0];
-  if (t) { const al = taskAlert(t); return al ? alertPill({ tone: al.tone, text: `${al.text} · ${fmtDate(t.due)}` }) : t.due ? fmtDate(t.due) : esc(t.text); }
+  const t = nextTask(c);
+  if (t) return t.due ? `${fmtDate(t.due)}${taskAlert(t) ? " " + alertPill(taskAlert(t)) : ""}` : esc(t.text);
   return openOpp(c.id) ? alertPill({ tone: "bad", text: "None" }) : "—";
 }
+// the Open opportunity column: entity short name and stage, with Awaiting review while an assigned opportunity waits for the officer (guide Fig 7)
+const oppCell = (o) => o ? `${o.fund ? esc(o.fund) + " · " : ""}${esc(o.stage)}${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}` : "None";
+const contactDetails = (c) => [c.email, c.mobile, c.city].filter(Boolean).join(" · ");
 function contactsScreen() {
   const all = S.contacts.slice().sort((a, b) => `${a.last} ${a.first}`.localeCompare(`${b.last} ${b.first}`));
   const fk = CVIEWS[S.cFilter] ? S.cFilter : "all", V = CVIEWS[fk], rows = all.filter(V[1]), title = V[2] || V[0];
-  const n = Object.fromEntries(Object.entries(CVIEWS).map(([k, f]) => [k, k === fk ? rows.length : all.filter(f[1]).length]));
-  const empty = rows.length ? "" : `<div class="empty">${fk === "ready" ? "Nobody is ready yet. Contacts need a capacity rating and no open opportunity." : fk === "rating" ? "Everyone is rated." : "Nobody in this view."}</div>`;
-  if (wide()) { // a computer: the list as a table (doc 2, mockup 0D)
+  if (wide()) { // a computer: the list as a table (guide Fig 7)
+    const xf = CFILTERS[S.cXf], sk = CSORTS[S.cSort] ? S.cSort : "name", shown = rows.filter(xf ? xf[1] : () => true);
+    if (CSORTS[sk][1]) shown.sort(CSORTS[sk][1]);
+    const n = Object.fromEntries(Object.entries(CVIEWS).map(([k, f]) => [k, k === fk ? rows.length : all.filter(f[1]).length]));
     const lst = (c) => { const i = lastInteraction(c); return i ? `${fmtDate(i.date)} · ${esc(String(i.type).toLowerCase())}` : "None"; };
     return topbar("Contacts") + `<main><div class="lhead"><select id="cView" class="vsel" aria-label="Saved view">${Object.entries(CVIEWS).map(([k, f]) => `<option value="${k}"${k === fk ? " selected" : ""}>${f[0]} · ${n[k]}</option>`).join("")}</select>
-      <input id="cSearch" class="search" type="search" placeholder="Search in this view" autocomplete="off"><span class="grow"></span><button class="btn blue" data-form="contact">New contact</button></div>
+      <input id="cSearch" class="search" type="search" placeholder="Search in this view" autocomplete="off"><button type="button" class="btn out${xf ? " on" : ""}" data-act2="cfilters" aria-haspopup="menu">${xf ? "Filter: " + esc(xf[0]) : "Filters"}</button>
+      <button type="button" class="btn out" data-act2="cmore" aria-haspopup="menu" aria-label="More">⋮</button><span class="grow"></span><button class="btn blue" data-form="contact">New contact</button></div>
       <section class="panel"><table class="ltable"><thead><tr><th>Name</th><th>Status</th><th>Capacity</th><th>Last interaction</th><th>Open opportunity</th><th>Next</th><th></th></tr></thead><tbody>
-      ${rows.map(c => { const o = openOpp(c.id); return `<tr class="tap" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><td>${contactName(c)}</td>
-        <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${o ? esc(o.stage) : "None"}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`; }).join("")}
-      </tbody></table>${empty}</section><div class="lfoot">${rows.length} contact${rows.length === 1 ? "" : "s"} · email, mobile and city are on the record</div></main>`;
+      ${shown.map(c => `<tr class="tap" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}" title="${esc(contactDetails(c))}"><td>${contactName(c)}</td>
+        <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${oppCell(openOpp(c.id))}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`).join("")}
+      </tbody></table>${shown.length ? "" : '<div class="empty">Nobody in this view.</div>'}</section><div class="lfoot">${shown.length} contact${shown.length === 1 ? "" : "s"} · sorted by ${CSORTS[sk][0]} · point at a row for email and mobile</div></main>`;
   }
-  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span></div>${empty}
+  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span></div>${rows.length ? "" : '<div class="empty">Nobody in this view.</div>'}
   ${rows.map(c => { const o = openOpp(c.id);
     return `<div class="row tap lrow" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><div class="t">${contactName(c)}${overdueTask(c) ? " " + alertPill(taskAlert(overdueTask(c))) : ""}<div class="s">${c.ally ? "Ally" : esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}${o ? " · " + esc(o.stage) : ""}</div></div><span class="chev">${CHEV}</span></div>`; }).join("")}
   </section><button class="btn out" data-form="contact">New contact</button></main>`;
 }
+// the Contacts list's Filters and More (⋮) menus on a computer
+const contactFilters = (btn) => popMenu(btn, "Filters", [...Object.entries(CFILTERS).map(([k, f]) => [f[0], () => { S.cXf = k; save(); render(); }]), null, ["Clear filter", () => { S.cXf = null; save(); render(); }]]);
+function contactsCsv() {
+  const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, ids = [...document.querySelectorAll("main tr[data-contact]")].filter(r => r.style.display !== "none").map(r => r.dataset.contact);
+  const lines = [["Last", "First", "Status", "Capacity", "Email", "Mobile", "Open opportunity"], ...ids.map(contactById).map(c => { const o = openOpp(c.id); return [c.last, c.first, c.ally ? "Ally" : c.status, c.capacity || "", c.email || "", c.mobile || "", o ? [o.fund, o.stage].filter(Boolean).join(" · ") : ""]; })];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.map(l => l.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "contacts.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const contactMore = (btn) => popMenu(btn, "More", [...Object.entries(CSORTS).map(([k, f]) => ["Sort by " + f[0], () => { S.cSort = k; save(); render(); }]), null, ["Export to CSV", contactsCsv]]);
 function historyPanel(filter) {
   const h = S.history.filter(filter); if (!h.length) return "";
   return `<section class="panel"><div class="ph"><h2>History</h2></div>${h.slice(0, 8).map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}</section>`;

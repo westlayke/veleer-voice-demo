@@ -91,6 +91,13 @@ test("A computer screen (768 px and up) gets Home and a tab per open record and 
   ok(await p.isVisible("table.ltable >> text=Last interaction") && await p.isVisible("tr[data-contact] >> text=Overdue"), "Contacts isn't a table with the Next column");
   await p.selectOption("#cView", "investors"); await p.waitForTimeout(300);
   ok((await p.$$("tr[data-contact]")).length === 3, "the saved view didn't filter the table");
+  ok((await p.$$eval("#cView option", os => os.map(o => o.value))).join() === "all,prospects,investors,lapsed,allies", "the saved views aren't the guide's five");
+  ok(/sorted by name/.test(await p.textContent(".lfoot")) && await p.getAttribute("tr[data-contact]", "title") !== null, "no sort order in the footer or details on hover");
+  await p.click("[data-act2=cfilters]"); await p.click(".cmpop >> text=Has an open opportunity"); await p.waitForTimeout(300);
+  ok(/Filter: Has an open opportunity/.test(await p.textContent("[data-act2=cfilters]")) && (await p.$$eval("tr[data-contact] td:nth-child(5)", ts => ts.every(t => t.textContent !== "None"))), "the Filters menu didn't filter");
+  await p.click("[data-act2=cmore]"); await p.click(".cmpop >> text=Sort by next step, soonest first"); await p.waitForTimeout(300);
+  ok(/sorted by next step/.test(await p.textContent(".lfoot")), "the More menu didn't sort");
+  await p.evaluate(() => { window.__demo.state.cXf = null; window.__demo.state.cSort = null; });
   await p.evaluate(() => go("tasks")); await p.waitForTimeout(300);
   ok(await p.isVisible("table.ttable [data-tk-stat]"), "Tasks isn't a table");
   await p.setViewportSize({ width: 800, height: 900 }); await p.waitForTimeout(400);

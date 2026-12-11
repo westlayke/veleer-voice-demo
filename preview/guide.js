@@ -138,6 +138,8 @@ document.addEventListener("click", (e) => {
   else if (act === "cultivate") { const o = oppById(S.sel.opp); if (o) { const t = { contact: contactById(o.contactId), opp: o }; V = { action: "cultivate", target: t, data: prefill("cultivate", {}, t), fromVoice: new Set() }; formEvent("FORM_OPEN"); renderOverlay(); } }
   else if (act === "oppview") { S.oppView = a.dataset.v; save(); render(); }
   else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
+  else if (act === "cfilters") contactFilters(a);
+  else if (act === "cmore") contactMore(a);
   else if (act === "ofilt") { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } } /* a chip, or the review badge from any screen */
   else if (act === "tfilt") { S.tFilter = a.dataset.v; save(); render(); }
   else if (act === "nafilt") { S.naFilter = a.dataset.v; save(); render(); }

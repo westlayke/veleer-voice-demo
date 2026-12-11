@@ -114,8 +114,7 @@ test("Opportunity: an unrated contact gets the checklist, not the form (voice an
   ok(await p.isVisible(".oppready"), "the record does not say Ready for opportunity");
   await tab(p, "Contacts");
   ok(await p.isVisible(".row:has-text('Haddad, Noor') .alert.ok"), "the list does not show Ready for opportunity");
-  await p.tap("[data-act2=cfilt][data-v=ready]"); await p.waitForTimeout(300);
-  ok(await p.isVisible("text=Haddad, Noor") && !(await p.isVisible("text=Abernathy, Ruth")), "the Ready for opportunity filter is wrong");
+  ok(!(await p.$("[data-act2=cfilt][data-v=ready]")), "the Contacts list still has the Ready view (guide views only, Dec 11)");
   await tab(p, "Home");
   ok(await p.isVisible("text=Noor meets every requirement"), "Needs attention does not list Noor as ready");
 });
