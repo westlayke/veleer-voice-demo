@@ -420,7 +420,7 @@ async function flushAct() {
   });
 }
 // taps for the activity log: what was tapped and on which screen (never what was typed into a field)
-const SCREEN_NAMES = { home: "Home", contacts: "Contacts", contact: "Contact", board: "Opportunities", opp: "Opportunity", tasks: "Tasks", settings: "Settings", flow: "Stages" };
+const SCREEN_NAMES = { home: "Home", contacts: "Contacts", contact: "Contact", board: "Opportunities", opp: "Opportunity", tasks: "Tasks", settings: "Settings", flow: "Stages", search: "Search results" };
 function tapLabel(el) {
   const t = (x) => String(x || "").replace(/\s+/g, " ").trim();
   let w = t(el.getAttribute("aria-label")) || t(el.innerText || el.textContent) || t(el.getAttribute("title")) || t(el.getAttribute("placeholder"));

@@ -42,7 +42,12 @@ test("Top row (doc 2): the menu button at the top left, search, the initials and
   for (const m of ["Home", "Contacts", "Opportunities", "Tasks", "Settings"]) ok(await p.isVisible(`.mdrawer >> text=${m}`), "the menu has no " + m);
   await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(300);
   ok(await titleOf(p) === "Settings" && !(await p.isVisible(".mdrawer")), "the menu didn't open Settings and close");
-  await p.tap(".top .gsearch"); await p.waitForTimeout(250); await p.fill("#gsIn", "ito"); await p.waitForTimeout(150);
+  await p.fill("#gsIn", "ito"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(300); /* SpiceCRM's way (Dec 11): type in the field, the screen below lists the results */
+  ok(await titleOf(p) === "Search results" && await p.inputValue("#gsIn") === "ito" && !(await p.$(".gsmodal")), "Enter in the search field didn't show the results screen");
+  await p.fill("#gsIn", "zzqx"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(250);
+  ok(await p.isVisible("main .empty >> text=Nothing matches"), "a search with no matches didn't say so");
+  ok((await p.textContent(".back")).trim() === "Settings", "Back on the results doesn't return to the screen the search started from");
+  await p.fill("#gsIn", "ito"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(250);
   await p.tap(".gsrow >> text=Ito, Ken"); await p.waitForTimeout(300);
   const st = await state(p);
   ok(await titleOf(p) === "Contact" && st.sel.contact === st.contacts.find(c => c.last === "Ito").id, "search didn't open Ken's record");

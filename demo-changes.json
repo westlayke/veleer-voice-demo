@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 4:13 PM",
+      "change": "Preview: Search everything in the top row is now a real field, as in SpiceCRM. Type in it and press Enter (or the phone keyboard's Search key), and the screen below becomes the search results: Contacts, then Opportunities, each with a count. Tapping a result opens the record; Back returns to the screen the search started from. The search dialog is gone. Same on a phone and a computer.",
+      "area": "Top row",
+      "requestedBy": "Carverhill",
+      "why": "In standard SpiceCRM you type in the search field and the screen below updates with a list; the proof of concept opened a dialog instead."
+    },
+    {
       "date": "Dec 11, 12:23 PM",
       "change": "Preview: Home goes back to the earlier design. Panels stack full width: Needs attention, then Upcoming meetings, then My pipeline and My goals side by side on a computer. On a computer the top row has a Home tab plus a tab for each Contact or opportunity opened, closed with its ×; Contacts, Opportunities and Tasks are in the menu. Needs attention keeps its filter chips, groups and red, amber and green alerts and gains a Mine | Team switch (the Chief Gift Officer's view). Upcoming meetings shows this week's meetings with how many invitees accepted and the opportunity's stage, plus Prepare. My pipeline shows the count per stage with bars and the potential total; My goals shows the quarter and year to date on a committed basis, with pace (example goals). The Say things like panel is gone. The phone keeps its bottom tab bar.",
       "area": "Screens",

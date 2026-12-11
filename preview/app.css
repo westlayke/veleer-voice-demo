@@ -243,7 +243,8 @@ details.othbr > summary { cursor: pointer; color: var(--brand); font-weight: 700
 .mhead { display: flex; gap: 12px; align-items: center; padding: 20px 18px 16px; border-bottom: 1px solid var(--line); } .mhead b { display: block; font-size: 17px; } .mhead div span { color: var(--muted); font-size: 14px; }
 .mitem { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; border: 0; background: none; padding: 12px 18px; font: inherit; font-size: 17px; color: var(--fg); text-align: left; cursor: pointer; } .mitem svg { color: var(--muted); flex: none; }
 .mitem.on { color: var(--brand); font-weight: 600; background: var(--brand-soft); } .mitem.on svg { color: var(--brand); } .mdrawer hr, .cmpop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
-.gsmodal { max-width: 440px; } .gsmodal .search { margin: 0; width: calc(100% - 34px); }
+.gsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; padding: 0; font: inherit; font-size: 16px; color: var(--fg); -webkit-appearance: none; appearance: none; } .gsearch:focus-within { border-color: var(--brand); }
+.gsres { padding: 8px 16px 24px; } .gsfor { color: var(--muted); margin: 6px 4px 4px; } .gsfor b { color: var(--fg); }
 .gsrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 10px 4px; font: inherit; text-align: left; cursor: pointer; } .gsrow b { color: var(--brand); font-weight: 400; font-size: 16px; } .gsrow span { color: var(--muted); font-size: 13.5px; }
 /* sheet */
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
@@ -441,7 +442,7 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   .gtab:hover { background: var(--surface2); } .gtab.on { background: var(--surface); border-bottom-color: var(--brand); }
   .rtab { display: inline-flex; align-items: center; padding: 3px 4px 0 14px; max-width: 220px; } .rtab button { border: 0; background: none; font: inherit; font-size: 14px; color: inherit; cursor: pointer; padding: 0; }
   .rtab > button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rtab .rtx { width: 24px; height: 24px; margin-left: 4px; border-radius: 4px; font-size: 16px; color: var(--muted); } .rtab .rtx:hover { background: var(--line); color: var(--fg); }
-  .gsearch { flex: 0 1 320px; margin-left: auto; height: 32px; font-size: 13px; } .srow .addbtn { width: 34px; height: 34px; margin-left: 4px; }
+  .gsearch { flex: 0 1 320px; margin-left: auto; height: 32px; font-size: 13px; } .gsearch input { font-size: inherit; } .srow .addbtn { width: 34px; height: 34px; margin-left: 4px; }
   .srow .micbtn { width: 36px; height: 36px; margin: 0 4px; box-shadow: none; animation: none; } .srow .micbtn svg { width: 18px; height: 18px; }
   .srow .chip { width: 32px; height: 32px; font-size: 12px; background: var(--chip-wide); color: var(--chip-wide-ink); }
   .tbar { max-width: 1240px; margin: 0 auto; height: 54px; border-top: 0; padding: 0 24px; }

@@ -42,7 +42,7 @@ function topbar(title, back, home) {
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
     ${w ? `<nav class="gtabs" aria-label="Home and open records"><button type="button" class="gtab${S.screen === "home" ? " on" : ""}" data-go="home"${S.screen === "home" ? ' aria-current="page"' : ""}>Home</button>${recTabs()}</nav>` : ""}
-    <button type="button" class="gsearch" data-act2="gsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<span>${w ? "Search everything" : "Search"}</span></button>
+    <form class="gsearch" role="search">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<input id="gsIn" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="${w ? "Search everything" : "Search"}" value="${S.screen === "search" ? esc(S.q || "") : ""}"></form>
     ${w ? micBtn() : ""}<button type="button" class="gbadge" data-act2="ofilt" data-v="review" aria-label="Awaiting my review: ${n}">${ICON('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 16)}${n ? `<i>${n}</i>` : ""}</button>
     ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
     <button type="button" class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>${add}</div>`;
@@ -65,20 +65,19 @@ function menuModal() {
   const fns = { help: helpModal, flow: () => { S.flowBack = BACK_NAMES[S.screen] ? S.screen : "home"; go("flow"); }, share: shareDemo };
   h.querySelectorAll("[data-mfn]").forEach(b => b.onclick = () => { close(); fns[b.dataset.mfn](); });
 }
-// the top row's search: contacts and opportunities by name, every word typed must match
-function searchModal() {
-  const h = document.getElementById("modal");
-  h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal gsmodal" role="dialog" aria-modal="true" aria-label="Search">${HELP_X}
-    <input id="gsIn" class="search" type="search" placeholder="Search contacts and opportunities" autocomplete="off"><div id="gsOut"></div></div></div>`;
-  const inp = document.getElementById("gsIn"), out = document.getElementById("gsOut");
-  const show = () => { const ws = inp.value.trim().toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.toLowerCase().includes(x));
-    const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
-    const grp = (head, list, row) => list.length ? `<div class="qa-h">${head}</div>${list.map(row).join("")}` : "";
-    out.innerHTML = !ws.length ? `<div class="empty">Type a name.</div>` : (grp("Contacts", cs, c => `<button type="button" class="gsrow" data-gc="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
-      + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-go2="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`)) || `<div class="empty">Nothing matches.</div>`; };
-  inp.oninput = show; show(); inp.focus();
-  out.onclick = (e) => { const c = e.target.closest("[data-gc]"), o = e.target.closest("[data-go2]"); if (!c && !o) return; h.innerHTML = "";
-    if (c) { S.sel.contact = c.dataset.gc; go("contact"); tellPicked("contact"); } else { S.sel.opp = o.dataset.go2; go("opp"); tellPicked("opp"); } };
+// the top row's search, as in SpiceCRM (Carverhill, Dec 11): type in the field, press Enter or the keyboard's Search key, and the screen below
+// becomes the results list. Contacts and opportunities by name; every word typed must match.
+document.addEventListener("submit", (e) => { if (!e.target.matches(".gsearch")) return; e.preventDefault();
+  const q = e.target.querySelector("input").value.trim(); if (!q) return;
+  if (S.screen !== "search") S.searchBack = BACK_NAMES[S.screen] ? S.screen : "home";
+  S.q = q; document.activeElement.blur(); go("search"); });
+function searchScreen() {
+  const ws = (S.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.includes(x));
+  const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
+  const grp = (head, list, row) => list.length ? `<div class="qa-h">${head} (${list.length})</div>${list.map(row).join("")}` : "";
+  const body = grp("Contacts", cs, c => `<button type="button" class="gsrow" data-contact="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
+    + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-opp="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`);
+  return `${topbar("Search results", S.searchBack || "home")}<main class="gsres"><p class="gsfor">Results for <b>${esc(S.q || "")}</b></p>${body || `<div class="empty">Nothing matches. Search finds contacts and opportunities by name.</div>`}</main>`;
 }
 const APP_BTN = (px) => `<img src="apple-touch-icon-v5.png" alt="" class="appbtn" style="width:${px}px;height:${px}px">`;
 const SAVE_TITLE = `Add Citizens VCRM to your Home Screen`;

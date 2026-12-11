@@ -106,7 +106,7 @@ function render() {
   applyName();
   const app = document.getElementById("app");
   const s = S.screen;
-  app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? (wide() ? boardScreen(true) : oppScreen()) : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : homeScreen();
+  app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? (wide() ? boardScreen(true) : oppScreen()) : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : s === "search" ? searchScreen() : homeScreen();
   const tab = (t) => `<button class="tab ${tabOn(t) ? "on" : ""}" data-go="${t[0]}">${ICON(t[2])}<span>${t[1]}</span></button>`;
   document.getElementById("tabs").innerHTML = TABS.slice(0, 2).map(tab).join("") + micBtn() + TABS.slice(2).map(tab).join("");
 }
@@ -161,7 +161,6 @@ document.addEventListener("click", (e) => {
   else if (act === "addbtnx") { S.settings.hideAddBtn = true; save(); render(); toast("Hidden. The steps are in Settings."); }
   else if (act === "quickadd") quickAdd();
   else if (act === "menu") menuModal();
-  else if (act === "gsearch") searchModal();
   else if (act === "editname") { go("settings"); setTimeout(() => { const el = document.getElementById("userName"); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); el.select(); } }, 60); }
   else if (act === "addbtn") { go("settings"); setTimeout(() => { const el = document.getElementById("setSave"); if (el) { el.scrollIntoView({ block: "start" }); el.classList.add("flash"); } }, 50); }
   else if (act === "hintson") { delete S.settings.noHints; save(); render(); toast("Hints are back on"); }
