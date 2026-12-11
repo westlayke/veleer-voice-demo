@@ -165,6 +165,8 @@ function prefill(action, d, t) {
   return out;
 }
 const OPP_MARK = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7M6.5 3 9.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// the New contact form's Gift officer: the officer themself, greyed; a Chief Gift Officer would choose from a list (the proof of concept has no roles)
+const ownerField = () => `<div class="fld"><div class="lbl">Gift officer<span class="opptag off">a Chief Gift Officer chooses</span></div><input type="text" id="f_owner" value="${esc(OFFICER)}" readonly disabled></div>`;
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k];
   const voiced = fromVoice.has(f.k) && !f.fixed;
@@ -198,16 +200,17 @@ function draftHTML() {
     let unit = [f];
     if (paired.has(f.k)) { const pair = A.pairs.find(p => p[0] === f.k); if (!pair) continue; unit = pair.map(k => A.fields.find(x => x.k === k)); }
     body += unit.length > 1 ? `<div class="two">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
+    if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
   }
-  const typed = V.typed && !fv.size;
+  const typed = V.typed && !fv.size, noVoiceBtn = typed && V.action === "contact"; /* New contact has no voice button: voice opens this form from the mic (Carverhill, Dec 11) */
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
   let dupe = "";
   if (V.action === "contact") { const m = findContacts(`${d.first || ""} ${d.last || ""}`); dupe = m.length ? `<div class="note">Possible match: ${esc(m.map(nameOf).join(", "))} is already a contact. Save only if this is someone new.</div>` : `<div class="left">Checked for duplicates: no existing contact matches ${esc((d.first || "") + " " + (d.last || ""))}.</div>`; }
   return `<div class="grab"></div>
   <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.title)}</h3><div class="s">${sub}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
-    ${G.live ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} ${typed ? "Fill this in by voice" : "Continue by voice"}</button>`}
-    <div class="left">${typed ? `Type the details, or let ${esc(botName())} fill them in by voice. Fields marked * are required.` : "Drafted from your conversation. Say a correction out loud, or edit here."}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
+    ${G.live || noVoiceBtn ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} ${typed ? "Fill this in by voice" : "Continue by voice"}</button>`}
+    <div class="left">${typed ? (noVoiceBtn ? "Fields marked * are required." : `Type the details, or let ${esc(botName())} fill them in by voice. Fields marked * are required.`) : "Drafted from your conversation. Say a correction out loud, or edit here."}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
     ${dupe}
     <form id="draftForm" novalidate>${body}</form>
     ${A.left ? `<div class="left">${esc(A.left)}</div>` : ""}

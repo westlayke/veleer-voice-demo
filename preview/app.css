@@ -131,6 +131,7 @@ details.trouble > summary { list-style: none; cursor: pointer; } details.trouble
 .btn.out { background: var(--surface); color: var(--brand); border: 1.5px solid var(--brand); }
 .btn.quiet { background: var(--surface2); color: var(--fg); border: 1px solid var(--line); font-weight: 600; }
 .btn:disabled { opacity: .5; cursor: default; }
+.fld input:disabled { background: var(--surface2); color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; } /* the New contact form's Gift officer (Dec 11) */
 .btns { display: flex; gap: 8px; } .btns > * { flex: 1; } a.btn, a.chev { text-decoration: none; }
 .track { display: flex; padding: 6px 6px 10px; }
 .track div { flex: 1; position: relative; text-align: center; font-size: 10.5px; color: var(--muted); padding-top: 24px; }

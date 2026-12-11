@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 6:20 PM",
+      "change": "Preview: the New contact form keeps its latest layout with three changes. The Fill this in by voice button is gone (voice still opens this form from the mic, filled in). A Gift officer field follows Mobile: the officer adding the contact, greyed out, since a Chief Gift Officer chooses the owner. Save contact saves and opens the new record, and the X at top right closes without saving. Preferences stay always visible, and the capacity rating stays on the form. Ara's process answers now describe this form.",
+      "area": "Contacts",
+      "requestedBy": "Carverhill",
+      "why": "His developer compared the guide's New contact form with the latest one; he chose the latest form without the voice button and with the owner field for a Chief Gift Officer."
+    },
+    {
       "date": "Dec 11, 4:44 PM",
       "change": "Preview: the Contacts list goes back to the guide's design. It opens on All and keeps only the guide's views (All, My prospects, My investors, My lapsed investors, My allies); Ready for opportunity and Needs rating are gone. On a computer the toolbar adds Filters (capacity, open opportunity or not) and a More menu (sort order, export to CSV). The Open opportunity column shows the entity short name and the stage, with an amber Awaiting review tag on an assigned opportunity not yet accepted. The Next column shows the next step's date, with a red Overdue pill beside it once the date has passed, or a red None when an open opportunity has no next step. The footer gives the count and the sort order, and pointing at a row shows email and mobile.",
       "area": "Contacts",

@@ -53,6 +53,7 @@ test("The + button on every screen opens one menu to log, add or record anything
   ok(!(await p.locator(".qa-for").count()), "Someone else did not clear the contact");
   await p.tap("[data-qa=contact]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => /New contact/.test(document.getElementById("overlay").textContent)), "Add a contact did not open the New contact form");
+  ok(!(await p.locator("#overlay .vfill").count()) && await p.isDisabled("#f_owner") && await p.isVisible("#overlay [data-act=close]"), "New contact still has the voice button, or lacks the Gift officer field or the X (Dec 11)");
 });
 test("Ending a conversation with a form open brings back the voice button, keeping what was filled in", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("text=Ito, Ken"); await p.waitForTimeout(300);
