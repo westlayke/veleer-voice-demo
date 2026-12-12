@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 11:06 AM",
+      "change": "When Ara asks for a next step she now lists the kinds: \"What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?\" (and the same list in \"What should the task be...?\" after a no to a suggested follow-up). It is guidance on what kind of answer, never a suggestion: she never picks one and the officer's words go on the form; Event is left out (the others cover it) but still accepted. An answer after any step question (for example after Ara's own \"What's the step itself?\"), or a kind said on its own (\"Email.\"), now counts as the officer's next step, and so does \"ask how/about...\". A yes to \"Is the next step X?\" is kept when Ara answers with a save instead of updating the form (it was dropped and the step asked for again).",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "\"When she asks for the next step, could we have her list out the choices like 'in person meeting, phone call, video call, email or something else'... I watched a user not know what the options were\" (Brad's call, Dec 11). Plan approved: \"Yes build on preview\"; Event left out: \"leave event out because it is covered by the other choices\"."
+    },
+    {
       "date": "Dec 12, 11:05 AM",
       "change": "Keyboard up on a phone: the form's heading scrolls away with it, the Save bar slims down and its small note hides, and the field being typed in is scrolled into the space above Save.",
       "area": "Forms",

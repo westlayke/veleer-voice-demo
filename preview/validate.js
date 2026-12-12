@@ -28,9 +28,11 @@ function substantiveIn(lines, asked) { const ls = lines.slice(-3); if (ls.some(t
 // did the officer give a next step (an action word in their words, or an answer to a next-step question)? Oct 25: Grok invented "Follow up on James's interest".
 // The question counts while it is still open, though a later line of Ara's was cut short (Tiffany, Nov 29: "I want to ask her for 50,000 ... at the end of
 // next week" came after Ara's cut-off " it due?" and was dropped): `asked` carries Ara's last few lines once the app has asked it
+// Any step question counts (Brad, Dec 11: "Ask how Christmas went with her kids." after Ara's own "What's the step itself?" was dropped), as does
+// "ask how/about"; the kinds Ara lists (NEXT_KINDS_SAID) are answers to that question
 function nextStepIn(lines, asked) { const ls = lines.slice(-4), last = ls[ls.length - 1] || "";
-  if (/\b(next step|follow[- ]?up|follow up|what's next)\b/.test(asked || "") && last.split(/\s+/).length >= 2 && !/\b(no|none|nothing|not sure|don't know)\b/.test(last)) return true;
-  return ls.some(t => /\b(next step|follow[- ]?up|ask (him|her|them) for|ask for|make (the|an) ask|plan the ask|call (him|her|them|back)|give (him|her|them) a call|phone (him|her|them)|meet(ing)?|lunch|coffee|dinner|breakfast|send (him|her|them)?|email (him|her|them)?|text (him|her|them)|visit|drop by|stop by|check (in|back)|reach out|invite|schedule|set up|get back|circle back|touch base|task|remind|tour|introduce|proposal|deck|materials)\b/.test(t)); }
+  if (/\b(step|follow[- ]?up|what's next|the task (say|be))\b/.test(asked || "") && (last.split(/\s+/).length >= 2 || Object.values(LIST_WORDS.meetingType).some(re => re.test(last))) && !/\b(no|none|nothing|not sure|don't know)\b/.test(last)) return true; /* "Email." alone names one of the kinds Ara lists */
+  return ls.some(t => /\b(next step|follow[- ]?up|ask (him|her|them) (for|how|about|if|whether)|ask (how|about)|ask for|make (the|an) ask|plan the ask|call (him|her|them|back)|give (him|her|them) a call|phone (him|her|them)|meet(ing)?|lunch|coffee|dinner|breakfast|send (him|her|them)?|email (him|her|them)?|text (him|her|them)|visit|drop by|stop by|check (in|back)|reach out|invite|schedule|set up|get back|circle back|touch base|task|remind|tour|introduce|proposal|deck|materials)\b/.test(t)); }
 // the question Ara (or the app) just asked listed this option, and the officer's short reply names it: that is the answer, whatever
 // the phrase table knows (Carverhill, 4:18 PM Oct 29: a phrase list always misses the next phrasing; the question asked is the stronger evidence)
 function optionAnswered(label, lines, asked) {

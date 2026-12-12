@@ -100,7 +100,7 @@ const STAND_IN = () => {
     // the officer's yes or no to a yes-or-no question, followed as Grok would (Oct 31, Carverhill: Ara, not the app, follows it); it misses at RATES.guideMiss, 30% on a nudge
     sendTool(ws, tl) { this.lastTool = tl[0]; this.lastSent = tl; this.pendingTool = null; const ms = window.__latency(); setTimeout(() => { if (ws.readyState !== 1) return; ws.deliver({ type: "response.created" }, 0); ws.deliver({ type: "response.output_audio.delta", delta: window.__silence }, 20); ws.deliver({ type: "response.function_call_arguments.done", call_id: "t" + Math.random().toString(36).slice(2), name: tl[0], arguments: JSON.stringify(tl[1]) }, 40); ws.deliver({ type: "response.done", response: { status: "completed" } }, 60); }, ms); },
     yn(ws, q, ans, nudge, step) { let act = null;
-      if (/set it now|next step.*yes or no/i.test(q)) { if (ans === "yes") act = ["say", "What's the next step, and when is it due?"]; else if (typeof V !== "undefined" && V) { const tl = TOOLS.find(x => x.action === V.action), c = V.target && V.target.contact; if (tl) act = ["tool", [tl.name, c ? { contact_name: c.first + " " + c.last } : {}]]; } }
+      if (/set it now|next step.*yes or no/i.test(q)) { if (ans === "yes") act = ["say", "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"]; else if (typeof V !== "undefined" && V) { const tl = TOOLS.find(x => x.action === V.action), c = V.target && V.target.contact; if (tl) act = ["tool", [tl.name, c ? { contact_name: c.first + " " + c.last } : {}]]; } }
       else if (/do that now/i.test(q) && ans === "yes") { const t = window.__stepTool(step || this.stepLine || (G.lastSaved && G.lastSaved.nextLine) || ""); if (t) act = ["tool", t]; }
       if (!act) return false;
       const R = window.__cfg.rate || 0; if (R && window.__rnd() < (nudge ? 0.3 : window.__cfg.rates.guideMiss) * R) { window.__events.push({ at: Date.now(), fault: "guidance miss (yes or no)" }); (window.__ynMiss = window.__ynMiss || []).push({ at: Date.now(), nudge, q }); ws.say("Okay.", window.__latency()); return true; }
@@ -176,10 +176,10 @@ const BOOK = [
   { q: /What was the (response|answer)/i, say: "He accepted.", tool: (line, ctx) => forForm(ctx, { response: "Accepted" }) },
   { q: /What happened\?|How did it go\?|A sentence or two/i, say: "We talked about his interest in the North Dakota work, and he's keen.", tool: (line, ctx) => forForm(ctx, { summary: "Talked about his interest in the North Dakota work; he's keen." }) },
   { q: /substantive interaction, one that moved/i, say: "Yes, it was.", tool: (line, ctx) => forForm(ctx, { substantive: true }) },
-  { q: /What's the next step, and when is it due/i, say: "Call him on Friday about the donation.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the donation", nextDue: F }) },
+  { q: /What's the next step(, and|:)/i, say: "Call him on Friday about the donation.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the donation", nextDue: F }) },
   { q: /set it now, yes or no\?/i, say: "Yes." }, /* the next-step question for a substantive interaction (the app then asks what and when) */
   { q: /next step/i, say: "Yes. Call him on Friday about the donation.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the donation", nextDue: F }) },
-  { q: /What should the task say/i, say: "Call Jordan about the ask, due Friday.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the ask", nextDue: F }) },
+  { q: /What should the task (say|be)/i, say: "Call Jordan about the ask, due Friday.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the ask", nextDue: F }) },
   { q: /Should I hang up now/i, say: "No.", tool: null },
   { q: /Do you want to end the call now/i, say: "No.", tool: null },
   { q: /Shall I use that/i, say: "Use that.", tool: (line, ctx) => forForm(ctx, { nextStep: "Follow up with Jordan to get an answer on the ask", nextDue: F }) },

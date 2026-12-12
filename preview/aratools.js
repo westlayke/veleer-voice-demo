@@ -1,4 +1,8 @@
 "use strict";
+// the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
+// draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
+function takeNextConfirm(action) { const nc = V && V.action === action && V.nextConfirm; if (!nc || (G.heardN || 0) <= nc.heardN) return null;
+  V.nextConfirm = null; return followAnswer(officerLines(1)[0] || "") === "yes" ? nc : null; }
 // the officer's yes or no to the next-step question, whoever asked it (Oct 31: Ara asked it from still_needed and the yes was lost); a no skips the step for this report
 function nextByAra() { if (typeof nextAnswerByAra === "function") nextAnswerByAra(); if (!V || V.askedNext !== true || !NEXT_ASKED_RE.test(askedBefore(2))) return null; /* only an answer given right after the question */
   const a = followAnswer(((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9));
@@ -408,9 +412,8 @@ function draftTool(callId, name, data) {
   // every value must trace to the officer's words, a $0 amount, an invented rating and the interaction report's substantive flag, next step and outcome included (validate.js)
   if (data.fund) { const f = fundFromSpoken(data.fund); if (f !== data.fund) { vlog(`${name}: entity "${data.fund}" -> ${f}`); data.fund = f; } } /* before the evidence rule, so a spoken name already on the form as the record name counts as already there (12:09 AM call, Nov 1) */
   // a next step the officer confirmed after the app was unsure of it (nextConfirm below) counts as said
-  const nc = V && V.action === tool.action && V.nextConfirm, last1 = officerLines(1)[0] || "";
-  if (nc && (G.heardN || 0) > nc.heardN && followAnswer(last1) !== "yes") V.nextConfirm = null; /* only the reply to the confirm question counts; a no or their own step ends it */
-  let confirmKeep = null; if (nc && V.nextConfirm && (G.heardN || 0) > nc.heardN && followAnswer(last1) === "yes" && (!String(data.nextStep || "").trim() || data.nextStep === nc.nextStep)) { confirmKeep = { nextStep: nc.nextStep, nextDue: data.nextDue || nc.nextDue }; delete data.nextStep; delete data.nextDue; V.nextConfirm = null; vlog(`${name}: next step "${nc.nextStep}": the officer said yes to it`); }
+  const nc = takeNextConfirm(tool.action); /* only the reply to the confirm question counts; on a yes the step they confirmed wins over a different one in this call */
+  let confirmKeep = null; if (nc) { confirmKeep = { nextStep: nc.nextStep, nextDue: data.nextDue || nc.nextDue }; delete data.nextStep; delete data.nextDue; vlog(`${name}: next step "${nc.nextStep}": the officer said yes to it`); }
   const heldKeep = heldValues(tool.action, target.contact, data);
   const araNext = String(data.nextStep || "").trim() ? { nextStep: data.nextStep, nextDue: data.nextDue || "" } : null;
   applyEvidence(tool.action, data, name).forEach(x => (data._dropped = data._dropped || []).push(x));
@@ -479,7 +482,7 @@ function draftTool(callId, name, data) {
   if (awaitingAsk(tool.action, d) && (empty(d.nextStep) || empty(d.nextDue))) { const s = followUpSuggestion(target, d.nextDue);
     V.askedFollow = true;
     missing.push(`Next step and its due date (an ask still waiting for its answer needs a follow-up task, which becomes a Task for the officer: say so in one sentence, then suggest exactly these words: "${s.text}", ${dueSaid(s)}, and ask "Shall I use that, yes or no?". If they say yes, call this tool with nextStep "${s.text}" and nextDue ${s.due}; if they say no, ask what the task should say and when it's due, and use their words)`); }
-  else if (wantsNextStep(tool.action, d, target) && (empty(d.nextStep) || empty(d.nextDue)) && !V.nextSkipped && nextByAra() !== "no") missing.push(V.askedNext === "own" ? `Next step and its due date (the officer said yes to setting it now: ask exactly "${NEXT_OWN_Q}")` : "Next step and its due date (a substantive interaction needs one, and it becomes a Task for the officer: explain that in one sentence, then ask 'Do you want to set it now, yes or no?'; on yes ask 'What's the next step, and when is it due?'; on no go on without one; never suggest a step, a date or a way of contacting anyone, the officer decides)");
+  else if (wantsNextStep(tool.action, d, target) && (empty(d.nextStep) || empty(d.nextDue)) && !V.nextSkipped && nextByAra() !== "no") missing.push(V.askedNext === "own" ? `Next step and its due date (the officer said yes to setting it now: ask exactly "${NEXT_OWN_Q}")` : `Next step and its due date (a substantive interaction needs one, and it becomes a Task for the officer: explain that in one sentence, then ask 'Do you want to set it now, yes or no?'; on yes ask exactly "${NEXT_OWN_Q}"; on no go on without one; listing those kinds is not suggesting: never pick one, a step or a date for them, the officer decides)`);
   // the officer just said a phone number, but this update didn't carry it (Oct 27 spoken run: Grok's call for the mobile turn had no mobile, so the app asked again)
   const saidDigits = A.fields.some(f => f.k === "mobile") && empty(d.mobile) && data.mobile === undefined ? officerSaidDigits() : "";
   if (saidDigits) { vlog(`${name}: mobile not used: the officer said ${saidDigits}`); toolReply(callId, { ok: true, button: A.saveLabel, status: `The officer just said a phone number (the digits ${saidDigits}), but this update didn't include it. Call this tool again now with it in the mobile field, as they said it. Don't ask them to repeat it.` }); return; }

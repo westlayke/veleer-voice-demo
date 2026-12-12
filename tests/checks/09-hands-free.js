@@ -1,5 +1,6 @@
 // Checks: hands-free mode. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
+const NEXT_OWN = "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
 
 test("Hands-free: Ara saves only after a read-back and the officer's yes, money gets a second yes, and undo takes it back", async (p) => {
   await signIn(p);
@@ -330,7 +331,7 @@ test("Hands-free: an interaction report is never read back without the substanti
   ok(r.saved === false && /Do you want to set it now, yes or no\?$/.test(r.ask_exactly || "") && (await p.isChecked("#f_substantive")), "the yes wasn't taken, or the next step wasn't asked as a yes-or-no decision (Oct 30): " + JSON.stringify(r));
   await said(p, "Sure."); // a short answer that isn't a no is a yes
   r = await ara(p, "save_form", { confirmed: false });
-  ok(r.saved === false && r.ask_exactly === "What's the next step, and when is it due?" && await p.evaluate(() => V.askedNext === "own" && formPosition().ask === "What's the next step, and when is it due?"), "a yes to the next-step question didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedNext, formPosition().ask])]));
+  ok(r.saved === false && r.ask_exactly === NEXT_OWN && await p.evaluate(() => V.askedNext === "own" && formPosition().ask === NEXT_OWN_Q), "a yes to the next-step question didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedNext, formPosition().ask])]));
   const today = await p.evaluate(() => todayISO());
   await said(p, "Make the ask, today."); // the officer answers the next-step question (Oct 25: a next step the officer never said is dropped)
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", nextStep: "Make the ask", nextDue: today });
@@ -433,6 +434,23 @@ test("Hands-free greeting (Oct 27): the first calls say hands-free is on and how
   ok(await p.evaluate(() => { G.hands = false; return /^Hi \w+, I'm \w+, what would you like to do\?$/.test(helloLine(S.settings.userName)); }), "the tap-mode greeting mentions hands-free");
 });
 // Oct 28: the phone discarded the page while the conversation was paused at a lock; the next page offers Carry on and says why
+test("Brad's call (Dec 11): the next-step question lists the kinds, and a yes to \"Is the next step ...?\" is kept when Ara answers with save_form", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  await said(p, "I'm driving"); await p.waitForTimeout(900);
+  const today = await p.evaluate(() => todayISO());
+  await said(p, "Log a phone call with Ken Ito today, we talked about Christmas.");
+  let r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about Christmas." });
+  await p.says("Was it a substantive interaction, one that moved the relationship forward, yes or no?"); await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: false });
+  await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: false });
+  ok(r.ask_exactly === NEXT_OWN, "the next-step question doesn't list the kinds: " + JSON.stringify(r.ask_exactly));
+  /* the app was unsure of the step Ara filled in and asked to confirm it; Brad said yes, Ara called save_form, and the step was asked for again */
+  await p.evaluate(() => { V.nextConfirm = { heardN: G.heardN || 0, nextStep: "Ask how Christmas went with his kids.", nextDue: "2027-01-08" }; });
+  await p.says('Is the next step "Ask how Christmas went with his kids.", due January 8, 2027, yes or no?'); await said(p, "Yes.");
+  r = await ara(p, "save_form", { confirmed: true });
+  const d = await p.evaluate(() => readDraft());
+  ok(r.ask_exactly !== NEXT_OWN && d.nextStep === "Ask how Christmas went with his kids." && d.nextDue === "2027-01-08" && /Ask how Christmas went with his kids/.test(r.read_back || ""), "the confirmed next step was dropped on save_form: " + JSON.stringify([r, d.nextStep, d.nextDue]));
+});
+
 test("A page the phone closed while a conversation was paused offers Carry on on the next open, with the reason", async (p) => {
   await signIn(p); await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => endCall()); await p.waitForTimeout(300); /* no live call: since Nov 1 the lock copy is kept the moment the page hides, and a reload hides it */
   await p.evaluate(() => localStorage.setItem("resumeKeep", JSON.stringify({ at: Date.now() - 20000, lines: ["Ara: What's the last name?", "Officer: Smith"], draft: "x", where: "", what: "New contact", hands: true, plain: "Your phone closed the app while it was locked." })));
@@ -867,12 +885,12 @@ test("Next step and step offers (Oct 31): a yes or no to Ara's own next-step que
   let n0 = (await creates()).length;
   await araSays("Okay."); await p.waitForTimeout(200);
   let c = await creates();
-  ok(c.length === n0 + 1 && /answering your question "Do you want to set it now, yes or no\?"/.test(c[c.length - 1]) && /Ask exactly "What's the next step, and when is it due\?"/.test(c[c.length - 1]) && /Your last reply \("Okay\."\) didn't ask what the next step is/.test(c[c.length - 1]), "no nudge naming the question and the yes branch: " + JSON.stringify(c.slice(n0)));
+  ok(c.length === n0 + 1 && /answering your question "Do you want to set it now, yes or no\?"/.test(c[c.length - 1]) && /Ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(c[c.length - 1]) && /Your last reply \("Okay\."\) didn't ask what the next step is/.test(c[c.length - 1]), "no nudge naming the question and the yes branch: " + JSON.stringify(c.slice(n0)));
   await araSays("Got it."); await p.waitForTimeout(200);
   ok((await creates()).length === n0 + 1 && /still didn't ask what the next step is after one nudge/.test(await p.log()), "a second nudge was sent, or the miss wasn't logged");
   // her draft call after that yes: the form asks for the step itself, not the yes-or-no again
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy" });
-  ok(await p.evaluate(() => V.askedNext === "own") && (r.still_needed || []).some(x => /ask exactly "What's the next step, and when is it due\?"/.test(x)) || r.ask_exactly === "What's the next step, and when is it due?", "the yes to Ara's own question wasn't taken: " + JSON.stringify(r));
+  ok(await p.evaluate(() => V.askedNext === "own") && (r.still_needed || []).some(x => /ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(x)) || r.ask_exactly === NEXT_OWN, "the yes to Ara's own question wasn't taken: " + JSON.stringify(r));
   // 2. a no to her question: the report goes on without a next step
   await p.evaluate(() => { V = null; G.recent = []; checkEnd("", "ynWatch"); renderOverlay(); });
   await said(p, "Log a phone call with Ken Ito today, we talked about the gala.");

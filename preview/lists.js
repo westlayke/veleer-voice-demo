@@ -94,6 +94,9 @@ const PART_ROLES = ["Household member", "Decision maker", "Advisor", "Influencer
 const ANSWERS = RESPONSES.filter(r => r !== "Awaiting"); /* the ask's later answer: accepted, countered or declined */
 const MEETING_FORM_TYPES = MEET_TYPES.slice(0, 3); /* a meeting to schedule: in person, phone or video */
 const MEET_STATUS = ["Held", "Not held", "Planned"]; /* the Meeting or call form: the interaction report shows when Held; Planned hands over to Schedule a meeting (Carverhill, Dec 11) */
+/* the kinds of next step Ara lists when she asks for one: guidance on what kind of answer, never a suggestion (Carverhill, Dec 12, from Brad's Dec 11 call: he didn't know
+   what to say; Event left out, the others cover it, though an officer's "event" is still taken) */
+const NEXT_KINDS_SAID = MEET_TYPES.filter(t => t !== "Event").map(t => t === "In person" ? "an in-person meeting" : `a${/^[aeiou]/i.test(t) ? "n" : ""} ${t.toLowerCase()}`).join(", ") + ", or something else";
 const NEXT_STEP_IDEAS = ["Schedule a visit", "Send a proposal", "Follow-up call", "Invite to event", "Introduce to leadership", "Thank-you note"]; /* the guide's suggestions; any text is accepted */
 const TASK_STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting", done: "Done" };
 

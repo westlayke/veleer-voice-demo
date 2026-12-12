@@ -6,13 +6,13 @@
 const followUpSuggestion = (t, own) => { const first = t && t.contact ? t.contact.first : "them", d = (V && V.data && V.data.date) || todayISO(), said = normDate(own || (V && V.data && V.data.nextDue) || ""); return { text: `Follow up with ${first} to get an answer on the ask`, due: said || addDays(d, ASK_CHECK_DAYS), own: !!said }; };
 const dueSaid = (s) => s.own ? `due on ${fmtDate(s.due)} as you said` : `due in ${ASK_CHECK_DAYS} days, on ${fmtDate(s.due)}`;
 const FOLLOW_Q = (t) => { const s = followUpSuggestion(t); return `An ask that's still waiting for an answer needs a follow-up task, which becomes a Task for you. I suggest "${s.text}", ${dueSaid(s)}. Shall I use that, yes or no?`; }; /* a yes-or-no decision like every other app question (Carverhill, Oct 30: "Use that" wasn't taken as a yes) */
-const FOLLOW_OWN_Q = "What should the task say, and when is it due?"; /* after a no to the suggestion: the officer's own words and date */
+const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is it due?`; /* after a no to the suggestion: the officer's own words and date */
 // the officer's answer to the suggested follow-up task: "yes" when a short answer that isn't a no (the rule every yes-or-no question uses), "no" on a no, else null (not answered yet)
 const followAnswer = (last) => { if (!last) return null; const t = String(last).toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); if (/^(no|nope|nah)\b/.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return "no"; return appYes(last) ? "yes" : null; };
 const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
 const SUBST_Q = "Was it a substantive interaction, one that moved the relationship forward, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
-const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = "What's the next step, and when is it due?"; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
+const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = `What's the next step: ${NEXT_KINDS_SAID}? And when is it due?`; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
 // the officer's yes or no to the substantive question, from their last line (Grok sometimes doesn't pass it on): only a line said after the question
 // was heard, the line before theirs in the transcript (Carverhill's 12:53 PM call, Nov 1: "We had a good meeting", said to "What happened?", was taken as
 // a no to a question a slow line never played)
@@ -499,6 +499,10 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
     if (v === null) { toolReply(callId, { ok: false, saved: false, field: "substantive", error: "Not read back yet: whether it was substantive is still unanswered.", status: `Not read back yet. ${askSubstantive(lead)}`, next: "After the answer, call show_interaction_draft with substantive true or false." }); return; }
     const cur = readDraft(); cur.substantive = v; V.fromVoice.add("substantive"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `substantive ${v}, from the officer's words`);
   }
+  // a yes to "Is the next step X?" counts when Ara answers it with save_form instead of the draft tool (Brad, Dec 11: the step was dropped and asked for again)
+  const nc = takeNextConfirm(V.action);
+  if (nc) { const cur = readDraft(); cur.nextStep = nc.nextStep; if (normDate(nc.nextDue)) cur.nextDue = normDate(nc.nextDue);
+    ["nextStep", "nextDue"].forEach(k => V.fromVoice.add(k)); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `next step "${nc.nextStep}": the officer said yes to it`); }
   { const d = readDraft(); if (wantsNextStep(V.action, d, V.target) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)) && !V.nextSkipped) {
     if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
       const fa = V.askedFollow ? followAnswer(last) : null;

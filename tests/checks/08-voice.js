@@ -1,5 +1,6 @@
 // Checks: Ara (voice), simulated: contacts, ratings, details, spelling, voice commands and her instructions. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
+const FOLLOW_OWN = "What should the task be: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
 
 test("Ara: a new contact is asked for the email (required since Dec 12), then the capacity rating, then the mobile and the other optional details", async (p) => {
   await signIn(p);
@@ -203,7 +204,7 @@ test("Oct 25 call notes: a new form opens only on the officer's word, a repeated
   await said(p, "Yes, it was substantive.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
   const need = (r.still_needed || []).find(x => /^Next step/.test(x)) || "";
-  ok(/becomes a Task for the officer/.test(need) && /ask 'Do you want to set it now, yes or no\?'/.test(need) && /on yes ask 'What's the next step, and when is it due\?'/.test(need) && /never suggest/.test(need) && !/follow-up call next week/.test(need), "the next-step prompt still suggests a step or doesn't explain it: " + need);
+  ok(/becomes a Task for the officer/.test(need) && /ask 'Do you want to set it now, yes or no\?'/.test(need) && /on yes ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(need) && /listing those kinds is not suggesting: never pick one, a step or a date/.test(need) && !/follow-up call next week/.test(need), "the next-step prompt still suggests a step or doesn't explain it: " + need);
   // 1. the optional campaign question: a repeat of the entity answer after a drop is not a campaign answer
   await p.evaluate(() => { V = null; renderOverlay(); const c = S.contacts.find(x => x.first === "Ken"); c.capacity = "B"; S.opps = S.opps.filter(o => o.contactId !== c.id); save(); });
   await said(p, "Yes, create an opportunity for Ken.");
@@ -1303,11 +1304,11 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   ok(/Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "the suggestion wasn't asked again on a new form: " + JSON.stringify(r));
   await said(p, "No.");
   r = await ara(p, "save_form", { confirmed: false });
-  ok(r.ask_exactly === "What should the task say, and when is it due?" && await p.evaluate(() => V.askedFollow === "own" && formPosition().ask === "What should the task say, and when is it due?"), "a no to the suggestion didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedFollow, formPosition().ask])]));
+  ok(r.ask_exactly === FOLLOW_OWN && await p.evaluate(() => V.askedFollow === "own" && formPosition().ask === FOLLOW_OWN_Q), "a no to the suggestion didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedFollow, formPosition().ask])]));
   await said(p, "Call him Tuesday about the ask, due November third.");
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "Awaiting.", nextStep: "Call him Tuesday about the ask", nextDue: "2026-11-03" });
   d = await p.evaluate(() => V.data);
-  ok(d.nextStep === "Call him Tuesday about the ask" && d.nextDue === "2026-11-03" && !/task say/.test(r.ask_exactly || ""), "the officer's own task words after a no weren't kept: " + JSON.stringify({ nextStep: d.nextStep, nextDue: d.nextDue, r }));
+  ok(d.nextStep === "Call him Tuesday about the ask" && d.nextDue === "2026-11-03" && !/task be/.test(r.ask_exactly || ""), "the officer's own task words after a no weren't kept: " + JSON.stringify({ nextStep: d.nextStep, nextDue: d.nextDue, r }));
 });
 // Carverhill's Oct 28 11:51 AM call: "B. B." refused as a rating, his yes to Ara's own opportunity offer refused, a saved rating re-asked after a reconnect, the A to E ranges read twice
 test("Oct 28 11:51 AM call: a repeated letter rates, a yes to Ara's offer opens the form, a saved rating isn't re-asked, the ranges are read once", async (p) => {
