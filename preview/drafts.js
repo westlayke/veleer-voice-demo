@@ -202,15 +202,15 @@ function draftHTML() {
     body += unit.length > 1 ? `<div class="two">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
     if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
   }
-  const typed = V.typed && !fv.size, noVoiceBtn = typed && V.action === "contact"; /* New contact has no voice button: voice opens this form from the mic (Carverhill, Dec 11) */
+  const typed = V.typed && !fv.size; /* a typed form has no voice button: voice opens forms from the mic (Carverhill, Dec 11); a voice draft keeps Continue by voice */
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
   let dupe = "";
   if (V.action === "contact") { const m = findContacts(`${d.first || ""} ${d.last || ""}`); dupe = m.length ? `<div class="note">Possible match: ${esc(m.map(nameOf).join(", "))} is already a contact. Save only if this is someone new.</div>` : `<div class="left">Checked for duplicates: no existing contact matches ${esc((d.first || "") + " " + (d.last || ""))}.</div>`; }
   return `<div class="grab"></div>
   <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.title)}</h3><div class="s">${sub}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
-    ${G.live || noVoiceBtn ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} ${typed ? "Fill this in by voice" : "Continue by voice"}</button>`}
-    <div class="left">${typed ? (noVoiceBtn ? "Fields marked * are required." : `Type the details, or let ${esc(botName())} fill them in by voice. Fields marked * are required.`) : "Drafted from your conversation. Say a correction out loud, or edit here."}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
+    ${G.live || typed ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} Continue by voice</button>`}
+    <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
     ${dupe}
     <form id="draftForm" novalidate>${body}</form>
     ${A.left ? `<div class="left">${esc(A.left)}</div>` : ""}
@@ -249,7 +249,7 @@ const plainErr = (m) => m.split(/(?<=\.)\s+/).filter(x => !/^(Offer|Ask|Explain)
 function voiceFill() {
   V.data = readDraft();
   const A = ACTIONS[V.action], c = V.target.contact;
-  startCall(`The officer opened the ${A.title} form${c ? " for " + nameOf(c) : ""} on screen and tapped Fill this in by voice. ${draftSummary()} Help them finish it: ask only for what is still needed, one short question at a time, and call ${toolFor(V.action)}${c ? ` with contact_name "${nameOf(c)}"` : ""} as you go. Don't ask about anything already filled in.`);
+  startCall(`The officer opened the ${A.title} form${c ? " for " + nameOf(c) : ""} on screen and tapped Continue by voice. ${draftSummary()} Help them finish it: ask only for what is still needed, one short question at a time, and call ${toolFor(V.action)}${c ? ` with contact_name "${nameOf(c)}"` : ""} as you go. Don't ask about anything already filled in.`);
 }
 // Home options typed instead of spoken: pick who it's for, then the form opens
 const FORM_FOR = { "Add a contact": "contact", "Let's add a contact": "contact", "Log a meeting": "interaction", "Plan an ask": "plan", "Record an ask": "ask", "Record the ask": "ask", "Record the response": "response", "Record a pledge": "pledge", "Record a gift": "gift", "Record a payment": "gift", "Add a task": "task", "Schedule a meeting": "meeting" };

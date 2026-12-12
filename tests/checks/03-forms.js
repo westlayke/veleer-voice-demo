@@ -53,16 +53,13 @@ test("The + button on every screen opens one menu to log, add or record anything
   ok(!(await p.locator(".qa-for").count()), "Someone else did not clear the contact");
   await p.tap("[data-qa=contact]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => /New contact/.test(document.getElementById("overlay").textContent)), "Add a contact did not open the New contact form");
-  ok(!(await p.locator("#overlay .vfill").count()) && await p.isDisabled("#f_owner") && await p.isVisible("#overlay [data-act=close]"), "New contact still has the voice button, or lacks the Gift officer field or the X (Dec 11)");
+  ok(!(await p.locator("#overlay .vfill").count()) && await p.isDisabled("#f_owner") && await p.isVisible("#overlay [data-act=close]"), "New contact has a voice button, or lacks the Gift officer field or the X (Dec 11)");
 });
 test("Ending a conversation with a form open brings back the voice button, keeping what was filled in", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("text=Ito, Ken"); await p.waitForTimeout(300);
   await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); }); // this check starts in tap mode; hands-free is on by default since Oct 25
-  if (await p.evaluate(() => G.live)) { await p.tap(".cb-end"); await p.waitForTimeout(300); } // the welcome conversation may still be open
-  await p.tap("header.top .addbtn"); await p.waitForTimeout(250); await p.tap("[data-qa=meeting]"); await p.waitForTimeout(300);
-  await p.tap("[data-act=voicefill]"); await p.waitForTimeout(600);
-  ok(!(await p.locator(".vfill").count()), "the voice button stayed during the conversation");
   await ara(p, "show_meeting_draft", { contact_name: "Ken Ito", title: "Coffee with Ken" });
+  ok(!(await p.locator(".vfill").count()), "the voice button showed during the conversation");
   await p.tap(".cb-end"); await p.waitForTimeout(400);
   ok(await p.locator(".vfill").isVisible() && /Continue by voice/.test(await p.locator(".vfill").textContent()), "no Continue by voice button after End");
   ok(await p.inputValue("#f_title") === "Coffee with Ken", "the title filled in by voice was lost");

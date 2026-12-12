@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 7:08 PM",
+      "change": "Preview: the Fill this in by voice button is gone from every form opened by tapping (meeting, interaction report, task, opportunity, ask and money forms), as it already was from New contact. Voice opens these forms from the mic, filled in. A form Ara drafted keeps Continue by voice after the call ends.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "He chose to drop the voice button from the New contact form and asked for the same on the other forms."
+    },
+    {
       "date": "Dec 11, 6:56 PM",
       "change": "Preview: the Contact record goes back to the earlier design with additions. On a computer it has tabs Activities, Opportunities, Details and Files under the header; on a phone it is one scrolling page (Opportunities, Activities, Details folded, Files). The header keeps the Email (Write in Gmail or Copy), Call, Edit and Actions buttons, and adds the read-only stage tracker. Five tiles: Lifetime giving, This year (calendar year to date), Last gift, Open pledge balance, Last interaction. The quick-add bar (Call, Meeting, Task, Note, Email, Interaction report) sits at the top of Activities on a computer and as a 2x3 grid on a phone. The Asks, pledges and gifts panel sits on the Opportunities tab. The 'Next: create an opportunity' line and the Ready for opportunity banner are gone; Create opportunity appears only once the contact has a capacity rating.",
       "area": "Contacts",
