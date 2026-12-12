@@ -554,3 +554,7 @@ body.voiceoff .vsec > [inert] { opacity: .45; filter: grayscale(1); } body.voice
 .fmsg { margin-top: 4px; } /* with .wl-err's colour and size */
 /* the phone keyboard: pop-ups fit the space above it, so Save stays in view (Carverhill's bug 3, Dec 12; visualViewport sets the two variables) */
 .scrim:not(.drawer) { top: var(--vvt, 0px); bottom: auto; height: var(--vvh, 100%); }
+/* keyboard up (body.kbd, set from visualViewport): every line of space goes to the field being typed in */
+body.kbd .sheet { max-height: 100%; border-radius: 0; } body.kbd .sheet .grab, body.kbd .savebar small { display: none; }
+body.kbd .sh { position: static; padding-top: 6px; padding-bottom: 6px; } body.kbd .sh .s, body.kbd .sh .vh { display: none; }
+body.kbd .savebar { padding: 6px 16px; } body.kbd .savebar .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }

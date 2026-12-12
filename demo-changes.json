@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 11:05 AM",
+      "change": "Keyboard up on a phone: the form's heading scrolls away with it, the Save bar slims down and its small note hides, and the field being typed in is scrolled into the space above Save.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "\"Save contact covers the form see pic\" (his iPhone, in-app browser, 10:56 AM)"
+    },
+    {
       "date": "Dec 12, 10:51 AM",
       "change": "Keyboard trial fixes from Carverhill's bug reports 2-5: + New contact sits in the My contacts heading; forms fit above the phone keyboard so Save stays in view; a missing field is scrolled to, focused and named under the field on every form; a new contact needs an email (mobile optional); New contact order is name, email, mobile, how we met, capacity, tick boxes, gift officer last; a bug icon in every form header reports a bug without losing the form; ⓘ notes on Ally - Do Not Solicit and Do Not Contact replace \"Must be off\". Voice asks for the email, then the rating; the mobile is an optional detail.",
       "area": "Forms",

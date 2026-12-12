@@ -259,6 +259,16 @@ document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key ==
    fit inside it, so a form's Save bar sits just above the keyboard instead of under it */
 if (window.visualViewport) { const vv = visualViewport; let last = "", queued = 0;
   const fit = () => { queued = 0; const h = vv.height + "px", t = vv.offsetTop + "px"; if (h + t === last) return; last = h + t; /* write only on a change: a write restyles the page */
-    const r = document.documentElement.style; r.setProperty("--vvh", h); r.setProperty("--vvt", t); };
+    const r = document.documentElement.style; r.setProperty("--vvh", h); r.setProperty("--vvt", t);
+    document.body.classList.toggle("kbd", innerHeight - vv.height * vv.scale > 120) /* a pinch-zoom shrinks height too, by its scale */; keepFocusedInView(); };
   const soon = () => { if (!queued) queued = requestAnimationFrame(fit); };
-  vv.addEventListener("resize", soon); vv.addEventListener("scroll", soon); fit(); }
+  vv.addEventListener("resize", soon); vv.addEventListener("scroll", soon); fit();
+  document.addEventListener("focusin", () => setTimeout(keepFocusedInView, 60)); }
+/* with the keyboard up (Carverhill, Dec 12, iPhone: Save covered the First name he was typing in): the form's heading scrolls away with it,
+   the Save bar slims down (app.css body.kbd), and the field being typed in sits in the open space between the top and Save */
+function keepFocusedInView() {
+  const el = document.activeElement, sh = el && el.closest && el.closest(".sheet"); if (!sh || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  const bar = sh.querySelector(".savebar"), box = sh.getBoundingClientRect(), top = box.top, bottom = bar ? bar.getBoundingClientRect().top : box.bottom, r = el.getBoundingClientRect();
+  if (r.top >= top + 8 && r.bottom <= bottom - 8) return;
+  sh.scrollTop += r.top - top - Math.max(8, (bottom - top - r.height) / 3);
+}

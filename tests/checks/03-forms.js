@@ -257,6 +257,15 @@ test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, em
   await p.waitForTimeout(100);
   const sb = await p.evaluate(() => { const s = document.querySelector("[data-act=save]"); return s && s.getBoundingClientRect().bottom; });
   ok(sb && sb <= 381, "Save is not above a 380 px visible area: " + sb);
+  // Carverhill's iPhone (Dec 12, 10:56 AM): with the keyboard up the heading, notes and Save bar filled the space and hid First name.
+  // The keyboard is faked by a shorter visualViewport; the field typed in must sit between the top and Save, at 380 and at 300 px
+  for (const H of [380, 300]) for (const id of ["f_first", "f_howMet"]) {
+    const r = await p.evaluate(([H, id]) => { Object.defineProperty(visualViewport, "height", { get: () => H, configurable: true }); Object.defineProperty(visualViewport, "offsetTop", { get: () => 0, configurable: true });
+      visualViewport.dispatchEvent(new Event("resize")); document.getElementById(id).focus(); return new Promise(res => setTimeout(() => {
+        const f = document.getElementById(id).getBoundingClientRect(), s = document.querySelector("[data-act=save]").getBoundingClientRect();
+        res({ kbd: document.body.classList.contains("kbd"), top: f.top, bottom: f.bottom, save: s.top, saveBottom: s.bottom }); }, 300)); }, [H, id]);
+    ok(r.kbd && r.top >= 0 && r.bottom <= r.save && r.saveBottom <= H + 1, `the ${id} field is not visible above Save with ${H} px above the keyboard: ` + JSON.stringify(r));
+  }
 });
 test("Contact form: Texting permission source shows only while Texting permitted is ticked", async (p) => {
   await signIn(p);
