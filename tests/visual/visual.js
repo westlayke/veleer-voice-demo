@@ -58,7 +58,7 @@ const keyboardProblems = async ([vvh]) => {
     if (s && s.bottom > vvh + 1) out.push({ kind: "Save under keyboard", what: name, note: `Save bottom ${Math.round(s.bottom)} of ${vvh}` });
     else if (s) { const h = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2); if (!h || !save.contains(h)) out.push({ kind: "Save covered", what: name, note: `covered by ${h ? (h.getAttribute("aria-label") || h.className || h.tagName) : "nothing"}` }); }
   }
-  if (fields[0]) { fields[0].focus(); await wait(150); }
+  if (fields[0]) { fields[0].focus(); await wait(500); }
   return { out, fields: fields.length };
 };
 const keyboardDown = () => { delete visualViewport.height; delete visualViewport.offsetTop; visualViewport.dispatchEvent(new Event("resize")); if (document.activeElement) document.activeElement.blur(); };
@@ -96,7 +96,7 @@ const keyboardDown = () => { delete visualViewport.height; delete visualViewport
         for (const c of S.contacts) { clear(); try { openForm(a, c.id); } catch (e) {} if (V && document.querySelector("#overlay [data-act=save]")) return nameOf(c); } clear(); return ""; }, a);
       let ok = await open(); if (!ok && (a === "opportunity" || a === "payment")) { await setup(a); ok = await open(); }
       if (!ok) { report.problems.push({ size, where: "form " + a, kind: "not checked", what: a, note: "no contact in the example data opens this form by tapping" }); continue; }
-      await p.waitForTimeout(250);
+      await p.waitForTimeout(700); /* a form that scrolls to its first field does so smoothly (Record the response) */
       note("form " + a, await p.evaluate(layoutProblems)); await shot("form-" + a);
       const k = await p.evaluate(keyboardProblems, [H - KBD]); note("form " + a + " (keyboard up)", k.out); await shot("form-" + a + "-keyboard", H - KBD);
       await p.evaluate(keyboardDown); await p.evaluate(() => { V = null; renderOverlay(); });
