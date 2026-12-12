@@ -126,7 +126,7 @@ test("Guided flow: a Next: line in the list; the opportunity has the stage butto
   await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
   ok(!(await p.$(".nextp")) && !/To reach|Next: /.test(await p.textContent("main")), "the opportunity still has the Next: line or the To reach checklist (Carverhill, Dec 11: previous design)");
   const btns = await p.evaluate(() => [...document.querySelectorAll("main .sbtns button")].map(b => b.textContent.trim()));
-  ok(btns.length === 1 && /Move to Cultivation/.test(btns[0]), "a ready opportunity should offer one stage button, Move to Cultivation: " + JSON.stringify(btns));
+  ok(btns.length === 1 && /Log interaction/.test(btns[0]) && await p.isVisible(".cultp:has-text('Move to Cultivation?')"), "a ready opportunity should keep Log interaction and show the Move to Cultivation? panel (Dec 11, guide Figure 26): " + JSON.stringify(btns));
   ok(await p.locator(".track div").count() === 7 && /Qualif/.test(await p.textContent(".track div.on")), "the stepper does not mark Qualification as the current stage");
   ok(JSON.stringify(await p.$$eval("main .tiles .k", ks => ks.map(k => k.textContent))) === '["Potential","Asked","Committed","Received"]', "the money tiles aren't Potential, Asked, Committed, Received");
   await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: "2026-12-01", amount: 50000 });
@@ -189,13 +189,29 @@ test("Ken's last gift gives its year once, and a defer reason ending in a full s
   const r = await ara(p, "get_giving", { contact_name: "Ken Ito" });
   ok(/^\$12,000 on October 2, 2025 to /.test(r.last_gift), "the last gift's date is wrong: " + r.last_gift);
   await tab(p, "Opportunities"); await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
-  await p.tap("main .sbtns button:has-text('Move to Cultivation')"); await p.waitForTimeout(400);
+  await p.tap(".cultp [data-act2=cultdefer]"); await p.waitForTimeout(400);
   await p.selectOption("#f_decision", "Defer"); await p.fill("#f_reason", "Wait for his board meeting."); await p.fill("#f_reconsiderOn", "2026-11-07");
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
   const h = (await state(p)).history.map(x => x.text).find(t => /deferred/.test(t));
   ok(h && /board meeting\. Reconsider on/.test(h) && !/\.\./.test(h), "the defer reason is wrong in History: " + h);
 });
 
+test("Move to Cultivation? (Dec 11, guide Figure 26): a panel under the stage bar with three ticks; Cultivation dashed; on a computer Defer asks for a reason in the panel, the dashed stage brings it back, and one click moves", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
+  await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(400);
+  ok(await p.locator(".cultp .ctick").count() === 3 && await p.isVisible(".track div.avail") && /First substantive interaction: /.test(await p.textContent(".cultp")), "the panel doesn't show the three ticks, or Cultivation isn't dashed");
+  await p.tap(".cultp [data-act2=cultdefer]"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#cultReason") && !(await p.$("#overlay .sheet")), "Defer didn't open the reason inside the panel");
+  await p.tap(".cultp [data-act2=cultdefersave]"); await p.waitForTimeout(200);
+  ok(await p.isVisible("#cultErr"), "Defer saved without a reason");
+  await p.fill("#cultReason", "After his board meeting"); await p.tap(".cultp [data-act2=cultdefersave]"); await p.waitForTimeout(400);
+  let st = await state(p), o = st.opps.find(x => x.id === st.sel.opp);
+  ok(o.defer && o.defer.reason === "After his board meeting" && !(await p.$(".cultp")) && await p.isVisible(".track div.avail[data-act2=cultopen]"), "the defer wasn't saved, or the panel stayed, or Cultivation isn't clickable");
+  await p.tap(".track div.avail[data-act2=cultopen]"); await p.waitForTimeout(300);
+  await p.tap(".cultp [data-act2=cultmove]"); await p.waitForTimeout(400);
+  st = await state(p); o = st.opps.find(x => x.id === st.sel.opp);
+  ok(o.stage === "Cultivation" && !(await p.$(".cultp")) && await p.isVisible("text=Moved to Cultivation"), "one click didn't move it to Cultivation: " + o.stage);
+});
 test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its text links to the response field, the answer or a gift marks it done", async (p) => {
   await signIn(p);
   // two open opportunities with a planned ask; the ask is recorded with the answer still to come

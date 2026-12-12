@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 9:35 PM",
+      "change": "Move to Cultivation back to the previous design (guide Figure 26): a Move to Cultivation? panel under the opportunity's stage bar with three ticks (accepted, rated, first substantive interaction), Move to Cultivation in one click and Defer..., with the line that the Chief Gift Officer sees the reason. Cultivation is drawn dashed once it is available; after a defer, clicking it brings the panel back. On a computer Defer asks for the reason and an optional Reconsider on date inside the panel; on a phone it opens its own form. The stage button stays Log interaction. Ara's voice draft is unchanged.",
+      "area": "Opportunities",
+      "requestedBy": "Carverhill",
+      "why": "Guide item 6.3 compared with the proof of concept: go with the previous design."
+    },
+    {
       "date": "Dec 11, 9:01 PM",
       "change": "Logging an interaction back to the previous design: one Meeting or call form (Subject, Status, Type, Date) whose Interaction report part shows only when Status is Held; on a computer it opens inside the record's Activities tab with Save and Cancel, on a phone and for voice drafts it stays a full-screen form. Fields: Substantive, Outcome (same six), Next step with suggestion chips, Due date, Notes (optional when typed). Capacity rating taken off this form. Status Planned hands over to Schedule a meeting (Google Calendar). A past meeting with no report shows Needs notes and a How did ... go? item in Needs attention, opening the form with Held.",
       "area": "Forms",

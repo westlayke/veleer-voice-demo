@@ -102,6 +102,20 @@ function settingsScreen() {
 }
 
 setTimeout(() => { if (S.pendingCall) callDoneModal(); }, 600);
+/* the Move to Cultivation? panel's buttons (screens.js cultPanel) */
+function cultAct(act) {
+  const o = oppById(S.sel.opp); if (!o) return;
+  const c = contactById(o.contactId), t = { contact: c, opp: o };
+  /* through the usual save: Undo, History, the form log and Ara told during a call */
+  const decide = (d) => { V = { action: "cultivate", target: t, data: prefill("cultivate", d, t), fromVoice: new Set(), typed: true }; saveDraft(); };
+  if (act === "cultmove") decide({ decision: "Move to Cultivation" });
+  else if (act === "cultopen") { G.cultUI = { opp: o.id }; render(); }
+  else if (act === "cultdefer") { if (wide()) { G.cultUI = { opp: o.id, defer: true }; render(); const r = document.getElementById("cultReason"); if (r) r.focus(); } else openForm("cultivate", c.id, null, { decision: "Defer" }); }
+  else if (act === "cultdefercancel") { G.cultUI = { opp: o.id }; render(); }
+  else if (act === "cultdefersave") { const reason = document.getElementById("cultReason").value.trim(), until = document.getElementById("cultUntil").value;
+    if (!reason) { const e = document.getElementById("cultErr"); e.hidden = false; e.textContent = DEFER_NEEDS_REASON; return; }
+    decide({ decision: "Defer", reason, reconsiderOn: until }); }
+}
 function render() {
   applyName();
   if (V && V.inline) { if (document.getElementById("draftForm")) V.data = readDraft(); if (!inlineForm()) { V.inline = false; setTimeout(renderOverlay); } } /* left the record (or the window narrowed): the form carries on as a pop-up */
@@ -141,7 +155,7 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act2]"); if (!a) return;
   const act = a.dataset.act2;
   if (act === "mic") { if (G.live) endCall("officer tapped the mic"); else ask(null); }
-  else if (act === "cultivate") { const o = oppById(S.sel.opp); if (o) { const t = { contact: contactById(o.contactId), opp: o }; V = { action: "cultivate", target: t, data: prefill("cultivate", {}, t), fromVoice: new Set() }; formEvent("FORM_OPEN"); renderOverlay(); } }
+  else if (/^cult/.test(act)) cultAct(act);
   else if (act === "oppview") { S.oppView = a.dataset.v; save(); render(); }
   else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
   else if (act === "cfilters") contactFilters(a);
@@ -187,6 +201,7 @@ function saveVoice() { const was = S.settings.voice + "|" + botName(); S.setting
   if (was === S.settings.voice + "|" + botName()) return;
   // a new voice or name only takes hold in a new conversation (Grok keeps the voice, and what it already said, for the whole call)
   if (G.live) { endCall(); render(); toast(`Saved. Tap the mic to talk to ${botName()}.`); } else { const hl = document.querySelector('[data-act2="help"].linkbtn'); if (hl) hl.textContent = `How to talk to ${botName()} ›`; document.getElementById("botName").placeholder = botName(); toast(`Saved. The assistant's name is ${botName()}.`); } }
+document.addEventListener("input", (e) => { const k = { cultReason: "reason", cultUntil: "until" }[e.target.id]; if (k && G.cultUI) G.cultUI[k] = e.target.value; }); /* a repaint keeps the typed defer */
 document.addEventListener("change", (e) => { const id = e.target.id;
   if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { V.data = readDraft(); const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
   if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { V.data = prefill(V.action, readDraft(), V.target); delete V.data.badCampaign; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }

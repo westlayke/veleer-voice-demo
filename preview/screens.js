@@ -631,7 +631,6 @@ function stageAction(o, a) {
 function oppPrimary(o) {
   if (!o || o.stage === "Closed") return null;
   const c = contactById(o.contactId), a = latestAsk(o);
-  if (readyForCultivation(o)) return { label: "Move to Cultivation", act2: "cultivate", oppId: o.id };
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
 }
@@ -646,18 +645,35 @@ function journeyNext(c) {
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
-function trackHTML(idx, closed) {
-  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : ""}">${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
+function trackHTML(idx, closed, avail) { /* avail: Cultivation drawn dashed once it is available; after a defer a click brings the prompt back */
+  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : avail && s === "Cultivation" ? "avail" : ""}"${avail === "open" && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
 }
 // after a save: what happened and the next form, one tap away (the screens' version of "take me to the next step")
 const WN_ACTIONS = ["contact", "interaction", "opportunity", "plan", "ask", "response", "pledge", "gift", "payment", "cultivate"];
 function setWhatNext(action, result, t) {
-  G.whatNext = WN_ACTIONS.includes(action) ? { saved: ACTIONS[action].saved, screen: S.screen } : null;
+  G.whatNext = WN_ACTIONS.includes(action) ? { saved: (result && result.saved) || ACTIONS[action].saved, screen: S.screen } : null;
 }
 // the record's just-saved line, once, under the stage bar (the Next: line went with the previous design, Carverhill Dec 11)
 function nextBlock() {
   const w = G.whatNext && G.whatNext.screen === S.screen ? G.whatNext : null;
   return w ? `<div class="nextblk flash"><div class="justsaved" role="status">✓ ${esc(w.saved)}</div></div>` : "";
+}
+/* Move to Cultivation? (Carverhill, Dec 11: the previous design, guide Figure 26): a panel under the stage bar, not a pop-up.
+   One click moves; Defer asks for a reason inside the panel on a computer, on its own form on a phone */
+const histDate = (re, k, id) => { const h = S.history.find(x => x[k] === id && re.test(x.text)); return h ? fmtDate(h.at.slice(0, 10)) : ""; };
+function cultPanel(o, c, met) {
+  const ui = G.cultUI && G.cultUI.opp === o.id ? G.cultUI : null;
+  if (!(readyForCultivation(o) || (ui && met))) return "";
+  const first = S.interactions.filter(i => i.contactId === c.id && i.substantive).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+  const acc = histDate(/^Opportunity created|accepted/i, "oppId", o.id), rated = histDate(/^Capacity rated/, "contactId", c.id);
+  const ticks = [`Accepted${acc ? " " + acc : ""}`, `Rated ${c.capacity}${rated ? " on " + rated : ""}`, `First substantive interaction: ${String(first.type || "meeting").toLowerCase()} on ${fmtDate(first.date)}`];
+  const defer = ui && ui.defer && wide();
+  return `<div class="cultp" role="region" aria-label="Move to Cultivation?"><h3><span class="cq" aria-hidden="true">?</span>Move to Cultivation?</h3>
+    <div class="cticks">${ticks.map(t => `<span class="ctick">✓ ${esc(t)}</span>`).join("")}</div>
+    ${defer ? `<div class="cdefer"><label class="lbl" for="cultReason">Reason<span class="req">*</span></label><textarea id="cultReason" rows="2">${esc(ui.reason || "")}</textarea>
+      <label class="lbl" for="cultUntil">Reconsider on</label><input type="date" id="cultUntil" value="${esc(ui.until || "")}"><div class="err" id="cultErr" hidden></div>
+      <div class="cbtns"><button type="button" class="btn blue" data-act2="cultdefersave">Save</button><button type="button" class="btn out" data-act2="cultdefercancel">Cancel</button></div></div>`
+    : `<div class="cbtns"><button type="button" class="btn blue" data-act2="cultmove">Move to Cultivation</button><button type="button" class="btn out" data-act2="cultdefer">Defer…</button><span class="cnote">Deferring asks for a reason, which the Chief Gift Officer can see</span></div>`}</div>`;
 }
 function oppScreen() {
   const o = oppById(S.sel.opp);
@@ -665,8 +681,7 @@ function oppScreen() {
   const c = contactById(o.contactId), idx = STAGES.indexOf(o.stage), a = latestAsk(o), asked = askedOf(o);
   let alert = "";
   const met = o.stage === "Qualification" && !cultMissing(c).length;
-  if (readyForCultivation(o)) alert = `<span class="alert ok">Ready for Cultivation</span>`;
-  else if (met && o.defer) alert = `<span class="alert info">Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${esc(o.defer.reason)}</span>`;
+  if (met && o.defer && !readyForCultivation(o)) alert = `<span class="alert info">Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${esc(o.defer.reason)}</span>`;
   if (o.stage === "Ask Planning" && a) alert = `<span class="alert info">Ask planned for ${fmtDate(a.plannedDate)}</span>`;
   if (o.stage === "Ask Made" && agreed(a)) alert = `<span class="alert ok">Agreed, pledge to follow · ${money(a.amount)} verbal</span>`;
   if (o.stage === "Ask Made" && a && a.status === "Made") { const days = daysAwaiting(a); alert = `<span class="alert ${days >= 14 ? "warn" : "info"}">Awaiting response · ${days} day${days === 1 ? "" : "s"}</span>`; }
@@ -674,14 +689,14 @@ function oppScreen() {
   if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
   const { outright } = stageAction(o, a);
-  const pb = oppPrimary(o), btn = (!pb ? "" : pb.act2 ? `<button class="btn blue" data-act2="${pb.act2}">${pb.label}?</button>` : `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>`)
+  const pb = oppPrimary(o), btn = (pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : "")
     + (o.stage === "Ask Made" && !outright ? `<button class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button>` : ""); /* money can arrive before a pledge: an implied commitment */
   const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
   const tile = (k, v) => `<div class="tile ${v ? "hl" : ""}"><div class="k">${k}</div><div class="v">${money(v)}</div></div>`;
   const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
       <button type="button" class="editbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
     <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
-    ${trackHTML(idx + 1, o.closed)}${nextBlock()}
+    ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${cultPanel(o, c, met)}
     <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked)}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0)}${tile("Received", received)}</div></section>`;
   const paid = (pl) => pl.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>");
   const commit = (p && p.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd></dl></section>`

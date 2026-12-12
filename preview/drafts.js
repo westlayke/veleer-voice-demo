@@ -336,6 +336,7 @@ function needsNextStep(action, d, t) {
   return action === "interaction" || (action === "editInteraction" && !(t && t.item && t.item.substantive));
 }
 function hfNotice(text) { if (G.hfTry) G.hfTry.msg = text; else guide(text); }
+const DEFER_NEEDS_REASON = "Add a reason before saving. Deferring needs a reason, which the Chief Gift Officer can see.";
 function saveDraft() {
   const d = readDraft(), A = ACTIONS[V.action];
   if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; }); /* the hidden report is not saved; switching back to Held before saving keeps it */
@@ -353,7 +354,7 @@ function saveDraft() {
   }
   const ruleMsg = miss.length ? "" : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
-    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", "Add a reason before saving. Deferring needs a reason, which the Chief Gift Officer can see.", "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
+    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
   if (ruleMsg) {
     const el = document.getElementById("draftErr"); el.hidden = false; el.textContent = ruleMsg[1];
     const first = document.getElementById("f_" + ruleMsg[0]); focusField(first);
@@ -383,7 +384,7 @@ function saveDraft() {
   G.lastSave = { undo, at: Date.now(), action, hf: !!G.hfTry }; // a hands-free save can be taken back by saying "undo"
   save(); V = null; formEvent("FORM_SAVED"); renderOverlay(); render(); window.scrollTo(0, 0);
   setWhatNext(action, result, t); if (G.whatNext) render();
-  toast(A.saved + (result && result.note ? ". " + result.note : ""), () => { S = JSON.parse(undo); G.whatNext = null; save(); render(); });
+  toast(((result && result.saved) || A.saved) + (result && result.note ? ". " + result.note : ""), () => { S = JSON.parse(undo); G.whatNext = null; save(); render(); });
   if (action === "payment" || action === "gift") celebrate(); // the money came in: a pledge payment or an outright gift
   else spookyCue("thunder");
   grokSaved(action, result, d);
@@ -563,7 +564,8 @@ const APPLY = {
       o.defer = { reason: d.reason, until: d.reconsiderOn || "", subs: subCount(c), on: todayISO() };
       log(`Move to Cultivation deferred: ${String(d.reason || "").trim().replace(/[.\s]+$/, "")}${d.reconsiderOn ? ". Reconsider on " + fmtDate(d.reconsiderOn) : ""}`, ids);
     } else { o.stage = "Cultivation"; delete o.defer; log("Moved to Cultivation (criteria met: capacity rating and a substantive interaction)", ids); }
-    S.sel.opp = o.id; S.screen = "opp"; return t;
+    G.cultUI = null; /* the panel closes however the decision was made: panel, phone form or voice */
+    S.sel.opp = o.id; S.screen = "opp"; return Object.assign(t, { saved: d.decision === "Defer" ? "Move to Cultivation deferred" : "Moved to Cultivation" });
   }
 };
 
