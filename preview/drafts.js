@@ -142,7 +142,7 @@ function prefill(action, d, t) {
   if (action === "payment") { if (out.amount == null && o.pledge) out.amount = o.pledge.firstAmount || o.pledge.amount; if (!out.date) out.date = todayISO(); } /* prefilled (VOICE_RULES): the agreed amount, never asked (Oct 28 4:41 PM call: it was dropped and asked again) */
   if (action === "interaction" || action === "ask" || action === "response") { if (!out.date) out.date = todayISO(); }
   if (action === "response") out.forName = o ? o.name : "";
-  if (action === "opportunity") { out.name = `${c.last}, ${c.first} - ${YEAR}`; out.officer = OFFICER; }
+  if (action === "opportunity") { if (!out.name) out.name = `${c.last}, ${c.first} - ${YEAR}`; out.officer = OFFICER; }
   if (action === "plan") { out.officer = OFFICER; if (!out.fund && o.fund) out.fund = o.fund; if (!out.campaign && o.campaign && out.fund === o.fund) out.campaign = o.campaign; }
   if (action === "ask") { if (out.amount == null && a) out.amount = a.amount; if (!out.fund) out.fund = (a && a.fund) || o.fund || ""; }
   if (action === "pledge") {
@@ -167,6 +167,8 @@ function prefill(action, d, t) {
 const OPP_MARK = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7M6.5 3 9.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // the New contact form's Gift officer: the officer themself, greyed; a Chief Gift Officer would choose from a list (the proof of concept has no roles)
 const ownerField = () => `<div class="fld"><div class="lbl">Gift officer<span class="opptag off">a Chief Gift Officer chooses</span></div><input type="text" id="f_owner" value="${esc(OFFICER)}" readonly disabled></div>`;
+// Create opportunity: the contact, who becomes its Investor automatically
+const investorField = (c) => `<div class="fld"><div class="lbl">Contact<span class="opptag">Investor</span></div><input type="text" id="f_investor" value="${esc(nameOf(c))}" readonly disabled></div>`;
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k];
   const voiced = fromVoice.has(f.k) && !f.fixed;
@@ -201,8 +203,10 @@ function draftHTML() {
     if (f.when && !d[f.when]) continue; // shown only while its switch is on (texting permission source)
     let unit = [f];
     if (paired.has(f.k)) { const pair = A.pairs.find(p => p[0] === f.k); if (!pair) continue; unit = pair.map(k => A.fields.find(x => x.k === k)); }
+    if (V.action === "opportunity" && f.k === "officer") { body += ownerField(); continue; } /* greyed: a Chief Gift Officer chooses (Carverhill, Dec 11) */
     body += unit.length > 1 ? `<div class="two">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
     if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
+    if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
   }
   const typed = V.typed && !fv.size; /* a typed form has no voice button: voice opens forms from the mic (Carverhill, Dec 11); a voice draft keeps Continue by voice */
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
@@ -212,7 +216,7 @@ function draftHTML() {
   <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.title)}</h3><div class="s">${sub}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
     ${G.live || typed ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} Continue by voice</button>`}
-    <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
+    <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
     ${dupe}
     <form id="draftForm" novalidate>${body}</form>
     ${A.left ? `<div class="left">${esc(A.left)}</div>` : ""}
@@ -461,7 +465,7 @@ const APPLY = {
   },
   opportunity(d, t) {
     const c = t.contact;
-    const op = { id: uid(), contactId: c.id, name: `${c.last}, ${c.first} - ${YEAR}`, stage: "Qualification", fund: d.fund || null, campaign: d.campaign || null, potential: d.potential, notes: d.notes, asks: [], pledge: null, created: todayISO() };
+    const op = { id: uid(), contactId: c.id, name: (d.name || "").trim() || `${c.last}, ${c.first} - ${YEAR}`, stage: "Qualification", fund: d.fund || null, campaign: d.campaign || null, potential: d.potential, notes: d.notes, asks: [], pledge: null, created: todayISO() };
     S.opps.push(op); log("Opportunity created in Qualification", { contactId: c.id, oppId: op.id });
     S.sel.opp = op.id; S.screen = "opp"; return { contact: c, opp: op };
   },

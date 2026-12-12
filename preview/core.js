@@ -92,9 +92,10 @@ const ACTIONS = {
     left: "Every task belongs to the contact. Tick Add to the opportunity to file it on their open opportunity too." },
   opportunity: { title: "New opportunity", saved: "Opportunity created", saveLabel: "Save",
     fields: [
-      { k: "name", label: "Opportunity name", req: true, fixed: true }, { k: "officer", label: "Gift officer", fixed: true },
+      { k: "name", label: "Opportunity name", req: true }, { k: "officer", label: "Gift officer", fixed: true }, /* the suggested name can be changed (Carverhill, Dec 11) */
       { k: "fund", label: "Entity of interest", type: "select", opts: ["", ...FUNDS] }, { k: "campaign", label: "Campaign of interest", type: "select", opts: (d) => ["", ...campaignsFor(d.fund)] }, { k: "potential", label: "Potential amount", type: "money" },
-      { k: "notes", label: "Notes", type: "area" } ] }, // moving to Cultivation is always its own step (Move to Cultivation?, or defer with a reason)
+      { k: "notes", label: "Notes", type: "area" } ],
+    top: "Saving starts it in Qualification, with the contact as its Investor. The entity, campaign, potential amount and notes are optional: fill them in now if you know them, or during Cultivation." }, // moving to Cultivation is always its own step (Move to Cultivation?, or defer with a reason)
   plan: { title: "Add planned ask", saved: "Planned ask saved", saveLabel: "Save planned ask",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },

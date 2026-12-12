@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 7:43 PM",
+      "change": "Preview: the New opportunity form keeps its latest layout with the earlier rules. The contact is shown at the top, marked Investor (they become the opportunity's Investor automatically). The suggested name (Last, First - Year) can now be changed. The Gift officer is greyed out: a Chief Gift Officer chooses. A note at the top says saving starts it in Qualification and that the entity, campaign, potential amount and notes are optional. Save at the bottom, X at the top right to close without saving. Ara's process answers updated.",
+      "area": "Opportunities",
+      "requestedBy": "Carverhill",
+      "why": "His developer compared the earlier Create opportunity popup with the latest form; he chose the latest form's optional fields with the earlier design's officer, Qualification and Investor rules, and Save plus X."
+    },
+    {
       "date": "Dec 11, 7:21 PM",
       "change": "Preview: Check this now marks only what voice filled in. A typed email no longer shows the 'Spoken addresses are easy to mishear' note; an email Ara filled in still does. New: a date Ara worked out from words such as 'next Tuesday', 'in two weeks' or 'Friday' is marked 'Check this. Worked out from what you said. Check it's <date>.' A date said outright (December 30th, 12/30) or 'today' is not marked.",
       "area": "Forms",

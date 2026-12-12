@@ -110,6 +110,7 @@ test("Opportunity: an unrated contact gets the checklist, not the form (voice an
   ok((await state(p)).contacts.find(c => c.first === "Noor").capacity === "B", "rating not saved");
   await p.tap("main [data-form=opportunity]"); await p.waitForTimeout(300);
   ok(await p.isVisible("[data-act=save]"), "Create opportunity did not open the form after rating");
+  ok(await p.isVisible("#f_investor") && await p.isDisabled("#f_owner") && /Qualification/.test(await p.textContent("#overlay")) && await p.isVisible("#overlay [data-act=close]"), "the form lacks the Investor contact, the greyed Gift officer, the Qualification note or the X (Dec 11)");
   await p.tap("[data-act=close]"); await p.waitForTimeout(300);
   ok(await p.isVisible("main [data-form=opportunity]"), "the record does not offer Create opportunity once rated");
   await tab(p, "Contacts");
@@ -294,5 +295,12 @@ test("Opportunity Actions menu (guide v1.13, Dec 8): lists only the forms that f
   await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(200);
   t = await items("Okafor");
   ok(t.join("|") === "Move to Cultivation?|Add interaction report|Add task", "Qualification, ready: " + t.join("|"));
+});
+test("Create opportunity: a changed name is kept and the opportunity starts in Qualification (Carverhill, Dec 11)", async (p) => {
+  await signIn(p);
+  await p.evaluate(() => { const c = S.contacts.find(x => x.last === "Okafor"); S.opps = S.opps.filter(o => o.contactId !== c.id || o.stage === "Closed"); save(); go("contact"); S.sel.contact = c.id; render(); openForm("opportunity", c.id); });
+  await p.waitForTimeout(300);
+  await p.fill("#f_name", "Okafor family - 2026"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => S.opps.some(o => o.name === "Okafor family - 2026" && o.stage === "Qualification")), "a changed opportunity name was not saved, or it did not start in Qualification");
 });
 };
