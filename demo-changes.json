@@ -2,7 +2,7 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
-      "date": "Dec 11, 9:35 PM",
+      "date": "Dec 11, 9:30 PM",
       "change": "Move to Cultivation back to the previous design (guide Figure 26): a Move to Cultivation? panel under the opportunity's stage bar with three ticks (accepted, rated, first substantive interaction), Move to Cultivation in one click and Defer..., with the line that the Chief Gift Officer sees the reason. Cultivation is drawn dashed once it is available; after a defer, clicking it brings the panel back. On a computer Defer asks for the reason and an optional Reconsider on date inside the panel; on a phone it opens its own form. The stage button stays Log interaction. Ara's voice draft is unchanged.",
       "area": "Opportunities",
       "requestedBy": "Carverhill",
