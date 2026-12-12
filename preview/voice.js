@@ -710,7 +710,8 @@ async function restartAudio(why, o = {}) {
     return false;
   }
 }
-async function startCall(opening) {
+async function startCall(opening, allowVoiceOff) {
+  if (voiceOff() && !allowVoiceOff) return; /* keyboard trial: no conversation starts (taps on voice controls get the note; Prepare passes allowVoiceOff) */
   try { if (spkCtx && spkCtx.state === "running") spkCtx.suspend(); } catch (e) {} // the Halloween sound engine rests during a conversation
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
@@ -811,7 +812,7 @@ function resumeModal() {
     <span class="wl-mic">${mic(22)}</span>
     <h2 id="rsmTitle">Your conversation was interrupted</h2>
     <p>${r.plain ? esc(r.plain) : "A call, an alarm or the phone locking cut it off."}${r.what ? ` Your “${esc(r.what)}” form is still here, not saved.` : r.lost ? ` Your “${esc(r.lost)}” form went with it and will need filling in again.` : ""} ${esc(botName())} can pick up where you left off.</p>
-    <button class="btn blue" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
+    <button class="btn blue vc" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
   document.getElementById("rsmX").onclick = () => { G.resume = null; dropResume(); h.innerHTML = ""; };
   document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; startCall(resumeLine(r2)); };
 }
@@ -952,6 +953,7 @@ function exampleFor(line) {
 
 function hintCard(el) {
   const line = el.dataset.say;
+  if (voiceOff()) { if (FORM_FOR[line]) pickFor(FORM_FOR[line]); else toast(VOICE_OFF_NOTE); return; } /* keyboard trial: a "Try it" opens the form to type */
   if (S.settings.noHints || el.dataset.nohint) { ask(`"${line}"`); return; }
   const title = (el.textContent || line).trim().replace(/^Try it:\s*/, "").replace(/[“”]/g, "");
   const h = document.getElementById("modal");
@@ -961,14 +963,14 @@ function hintCard(el) {
     <p>You can do this by voice. Tap the mic and say something like:</p>
     <div class="hc-ex">“${esc(exampleFor(line))}”</div>
     <label class="hc-off" for="hcOff"><input type="checkbox" id="hcOff"> Don't show these hints again</label>
-    <button class="btn blue" id="hcGo">${mic(16)} Start talking</button>${FORM_FOR[line] ? `<button class="btn out" id="hcType">Type it instead</button>` : ""}<button class="btn quiet" id="hcX">Not now</button></div></div>`;
+    <button class="btn blue vc" id="hcGo">${mic(16)} Start talking</button>${FORM_FOR[line] ? `<button class="btn out" id="hcType">Type it instead</button>` : ""}<button class="btn quiet" id="hcX">Not now</button></div></div>`;
   const off = () => { if (document.getElementById("hcOff").checked) { S.settings.noHints = true; save(); toast("Hints are off. Turn them back on in Settings."); } };
   document.getElementById("hcGo").onclick = () => { off(); h.innerHTML = ""; ask(`"${line}"`); };
   document.getElementById("hcX").onclick = () => { off(); h.innerHTML = ""; };
   const ty = document.getElementById("hcType"); if (ty) ty.onclick = () => { off(); h.innerHTML = ""; pickFor(FORM_FOR[line]); };
 }
-function ask(request) {
-  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null); return; }
+function ask(request, allowVoiceOff) {
+  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null, allowVoiceOff); return; }
   if (request) notice(`The officer tapped: ${request}`);
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply

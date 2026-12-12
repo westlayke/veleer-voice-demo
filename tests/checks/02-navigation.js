@@ -52,19 +52,48 @@ test("Top row (doc 2): the menu button at the top left, search, the initials and
   const st = await state(p);
   ok(await titleOf(p) === "Contact" && st.sel.contact === st.contacts.find(c => c.last === "Ito").id, "search didn't open Ken's record");
 });
-test("Review badge (guide v1.17): in the top row on a phone and a computer, it counts opportunities assigned and not yet accepted and opens Awaiting my review", async (p) => {
+test("Review badge (guide v1.17): in the top row on a phone and a computer, it counts opportunities assigned and not yet accepted and opens Awaiting my review; the example Daniel Reyes (Dec 12) is accepted or declined from his record", async (p) => {
   await signIn(p);
   const badge = () => p.evaluate(() => { const b = document.querySelector(".top .srow .gbadge"); return b && { n: (b.querySelector("i") || {}).textContent || "", label: b.getAttribute("aria-label") }; });
-  let b = await badge(); ok(b && b.n === "" && /Awaiting my review: 0/.test(b.label), "the phone's top row has no empty review badge");
+  let b = await badge(); ok(b && b.n === "1" && /Awaiting my review: 1/.test(b.label), "the example assignment (Daniel Reyes) isn't counted on the phone's badge");
   await p.evaluate(() => { S.opps[0].assignedBy = "Luis Ortega"; save(); render(); }); await p.waitForTimeout(200);
-  b = await badge(); ok(b.n === "1", "the review badge doesn't count an assigned, unaccepted opportunity");
+  b = await badge(); ok(b.n === "2", "the review badge doesn't count a second assigned, unaccepted opportunity");
   await p.tap(".top .srow .gbadge"); await p.waitForTimeout(350);
-  ok(await titleOf(p) === "Opportunities" && await p.isVisible(".cfilt .on >> text=Awaiting my review") && (await p.$$("[data-opp]")).length === 1, "the badge didn't open Awaiting my review with the one assignment");
+  ok(await titleOf(p) === "Opportunities" && await p.isVisible(".cfilt .on >> text=Awaiting my review") && (await p.$$("[data-opp]")).length === 2, "the badge didn't open Awaiting my review with the two assignments");
   await p.evaluate(() => { S.opps[0].acceptedOn = todayISO(); save(); render(); }); await p.waitForTimeout(200);
-  ok((await badge()).n === "", "an accepted opportunity still counts");
+  ok((await badge()).n === "1", "an accepted opportunity still counts");
+  await p.tap("main >> text=Daniel Reyes"); await p.waitForTimeout(350);
+  ok(await p.isVisible("text=Assigned to you by Luis Ortega") && !(await p.$("[data-form=interaction].btn.blue")), "Daniel's record doesn't offer Accept or Decline in place of the stage button");
+  await p.tap("[data-act2=asgdecline]"); await p.tap("[data-act2=asgsave]"); await p.waitForTimeout(200);
+  ok(await p.isVisible("#asgErr"), "a decline with no reason was taken");
+  await p.fill("#asgReason", "Outside my region"); await p.tap("[data-act2=asgsave]"); await p.waitForTimeout(350);
+  ok(await titleOf(p) === "Opportunities" && !(await state(p)).opps.some(o => /Reyes/.test(o.name)) && (await badge()).n === "", "a declined assignment stayed with the officer");
+  await p.tap("#undoBtn"); await p.waitForTimeout(350);
+  ok(await titleOf(p) === "Opportunity" && (await badge()).n === "1" && !(await state(p)).history.some(h => /^Declined/.test(h.text)), "Undo didn't bring the assignment back");
+  await p.tap(".hero [data-act2=asgaccept]"); await p.waitForTimeout(350);
+  ok((await badge()).n === "" && (await state(p)).history[0].text === "Accepted Reyes, Daniel - " + new Date().getFullYear() + ", assigned by Luis Ortega" && await p.isVisible(".hero [data-form=interaction]"), "Accept didn't take the opportunity on with its stage button back");
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
   const r = await p.evaluate(() => [".top .srow .micbtn", ".top .srow .gbadge", ".top .srow .chip"].map(s => document.querySelector(s).getBoundingClientRect().left));
   ok(r[0] < r[1] && r[1] < r[2], "on a computer the review badge isn't between the mic and the initials");
+});
+test("Keyboard-only trial (Carverhill, Dec 12): #keyboard turns voice off; the mic, the welcome's mic and the voice settings stay on screen greyed, a tap says so and starts nothing; a Try it opens the form; Prepare still works; the setting survives a restart", async (p) => {
+  await p.goto(p.url().split("#")[0] + "#keyboard"); await p.reload(); await p.waitForTimeout(700);
+  ok(await p.isVisible("#wlName") && await p.evaluate(() => voiceOff() && document.body.classList.contains("voiceoff")), "the trial link didn't turn voice off and open on the typed name");
+  await p.fill("#wlName", "Sam"); await p.tap("text=Start"); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => !G.live), "entering the name started a conversation");
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".micbtn")).opacity < 0.6), "the mic isn't greyed");
+  await p.tap(".micbtn"); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => !G.live) && /Voice is turned off for this trial/.test(await p.textContent("#toastHost")), "a tap on the greyed mic didn't say voice is off, or started a call");
+  await p.evaluate(() => go("settings")); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.querySelectorAll(".vsec [inert]").length === 2 && !document.querySelector("#xmasMode").closest("[inert]") && !document.querySelector("#voiceOffTgl").closest("[inert]")), "the voice settings aren't greyed, or the other settings are");
+  await p.evaluate(() => { document.getElementById("modal").innerHTML = ""; const b = document.createElement("button"); b.dataset.say = "Log a meeting"; hintCard(b); }); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !G.live && !!document.querySelector("#modal [data-pick]")), "a Try it didn't offer the form to type (pick who it's for)");
+  await p.evaluate(() => { document.getElementById("modal").innerHTML = ""; ask('"Prepare me for my meeting with Ruth"', true); }); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => G.live), "Prepare on a meeting didn't start its briefing");
+  await p.tap(".micbtn"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !G.live), "the Prepare call couldn't be ended from the mic");
+  await p.evaluate(() => doRestart()); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => voiceOff()), "a restart turned voice back on");
 });
 test("A computer screen (768 px and up) gets Home and a tab per open record and the mic in the top row, tables for Contacts and Tasks, the stacked Home (pipeline and goals side by side) and an opportunity opened as its own record with tabs (Dec 11); a phone keeps the phone layout", async (p) => {
   await signIn(p);

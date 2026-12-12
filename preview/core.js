@@ -279,7 +279,7 @@ function givingOf(c) {
 
 /* ---------- state ---------- */
 const KEY = "veleer-voice-demo-v1";
-const SEED_EMAILS = { "Ruth Abernathy": "ruth.abernathy@example.org", "Ken Ito": "ken.ito@example.org", "James Okafor": "james.okafor@example.org", "Priya Sandaruwan": "priya.s@example.org", "Elena Vasquez": "elena.vasquez@example.org" };
+const SEED_EMAILS = { "Ruth Abernathy": "ruth.abernathy@example.org", "Ken Ito": "ken.ito@example.org", "James Okafor": "james.okafor@example.org", "Priya Sandaruwan": "priya.s@example.org", "Elena Vasquez": "elena.vasquez@example.org", "Daniel Reyes": "daniel.reyes@example.org" };
 // how many invitees the example meetings have and how many accepted (Home, Upcoming meetings)
 const EX_MTG = { Ruth: { invited: 2, accepted: 2 }, Priya: { invited: 3, accepted: 1 } };
 // past interactions, open tasks and booked meetings for the example contacts, so every panel has something in it
@@ -301,18 +301,19 @@ function seedActivity(st) {
   if (el) st.meetings.push({ id: uid(), contactId: el.id, title: "Lunch with Elena Vasquez", date: addDays(T, -2), time: "12:30", duration: "1 hour", type: "In person", location: "Harbor Grill", notes: "", example: true }); /* held, no report yet: Needs notes */
   if (pr) st.meetings.push({ id: uid(), contactId: pr.id, title: "Budget walk-through with Priya Sandaruwan", date: addDays(T, 6), time: "15:00", duration: "45 minutes", type: "Video call", location: "", notes: "", ...EX_MTG.Priya, example: true });
 }
-const SEED_MOBILES = { "Ruth Abernathy": "(555) 010-0141", "Ken Ito": "(555) 010-0142", "James Okafor": "(555) 010-0143", "Priya Sandaruwan": "(555) 010-0144", "Elena Vasquez": "(555) 010-0145" };
+const SEED_MOBILES = { "Ruth Abernathy": "(555) 010-0141", "Ken Ito": "(555) 010-0142", "James Okafor": "(555) 010-0143", "Priya Sandaruwan": "(555) 010-0144", "Elena Vasquez": "(555) 010-0145", "Daniel Reyes": "(555) 010-0146" };
 function seed() {
   const c = (first, last, status, capacity, howMet) => ({ id: uid(), first, last, status, capacity, howMet, permEmail: true, permCalls: true, permText: false, added: "2025-03-14", example: true });
   const contacts = [c("Ruth", "Abernathy", "Investor", "A", "Long-time supporter of the national program."), c("Ken", "Ito", "Investor", "B", "Board member's referral."),
-    c("James", "Okafor", "Prospect", "C", "Met at the alumni luncheon."), c("Priya", "Sandaruwan", "Prospect", "B", "Met at the Pennsylvania campaign kickoff."), c("Elena", "Vasquez", "Investor", "B", "Assigned by Luis Ortega.")];
-  const [ab, it, ok, sa, va] = contacts;
+    c("James", "Okafor", "Prospect", "C", "Met at the alumni luncheon."), c("Priya", "Sandaruwan", "Prospect", "B", "Met at the Pennsylvania campaign kickoff."), c("Elena", "Vasquez", "Investor", "B", "Assigned by Luis Ortega."), c("Daniel", "Reyes", "Prospect", "B", "Assigned by Luis Ortega.")];
+  const [ab, it, ok, sa, va, re] = contacts;
   contacts.forEach(ct => { ct.mobile = SEED_MOBILES[ct.first + " " + ct.last] || ""; ct.email = SEED_EMAILS[ct.first + " " + ct.last] || ""; });
   contacts.forEach(ct => { ct.gifts = (SEED_GIFTS[ct.first + " " + ct.last] || []).map(g => Object.assign({}, g)); });
   const o = (ct, stage, fund, potential, ask) => ({ id: uid(), contactId: ct.id, name: `${ct.last}, ${ct.first} - ${YEAR}`, stage, fund, potential, asks: ask ? [ask] : [], pledge: null, created: "2026-02-01", example: true });
   const opps = [o(ab, "Cultivation", "National C3", 75000), o(it, "Ask Made", "Pennsylvania C4", 30000, { fund: "Pennsylvania C4", campaign: "Pennsylvania", amount: 30000, askType: "Pledge", status: "Made", askedOn: "2026-09-30", plannedDate: "2026-09-30" }),
     o(ok, "Qualification", "National Federal PAC", 20000), o(sa, "Cultivation", "National C3", 25000),
-    o(va, "Ask Planning", "New Hampshire C4", 40000, { fund: "New Hampshire C4", campaign: "New Hampshire", amount: 40000, askType: "Outright", status: "Planned", plannedDate: addDays(todayISO(), 18) })];
+    o(va, "Ask Planning", "New Hampshire C4", 40000, { fund: "New Hampshire C4", campaign: "New Hampshire", amount: 40000, askType: "Outright", status: "Planned", plannedDate: addDays(todayISO(), 18) }),
+    Object.assign(o(re, "Qualification", "Idaho C4", 50000), { assignedBy: "Luis Ortega", assignedOn: addDays(todayISO(), -2) })]; /* Path B example (keyboard trial, Dec 12): assigned, not yet accepted, so the review badge has something to count */
   return { contacts, opps };
 }
 const fresh = () => Object.assign({ v: 2, screen: "home", sel: { contact: null, opp: null }, interactions: [], tasks: [], history: [], seenWelcome: false,
@@ -336,7 +337,8 @@ try {
 } catch (e) {}
 (() => { const h = location.hash || ""; const c = /[#&]code=([^&]+)/.exec(h);
   delete S.settings.xaiKey; // the key lives only in Cloudflare; forget any key an older version saved on this phone
-  try { if (c) S.settings.demoCode = decodeURIComponent(c[1]).trim(); } catch (e) {} })();
+  try { if (c) S.settings.demoCode = decodeURIComponent(c[1]).trim(); } catch (e) {}
+  if (/[#&]keyboard\b/.test(h)) { S.settings.voiceOff = true; history.replaceState(null, "", location.pathname + location.search); } })(); /* the keyboard trial link: the app's address ending in #keyboard */
 // Data on each phone carries a version number. Each step below upgrades saved data by one version, in order;
 // on load only the steps above the phone's version run. Add new steps at the end, never change old ones.
 const MIGRATIONS = [
@@ -374,6 +376,8 @@ const MIGRATIONS = [
     [[S.history, "text"], [S.interactions, "summary"], [S.tasks, "text"]].forEach(([rows, k]) => (rows || []).forEach(r => { if (r[k]) r[k] = legalToName(r[k]); })); },
   // 10 (Dec 11, Carverhill): Home's Upcoming meetings shows this week's meetings with how many invitees have accepted; the example meetings get those counts
   (S) => { (S.meetings || []).filter(m => m.example && m.invited == null).forEach(m => { const k = /Ruth/.test(m.title) ? "Ruth" : "Priya"; Object.assign(m, EX_MTG[k]); if (k === "Priya" && m.date > addDays(todayISO(), 7)) m.date = addDays(todayISO(), 6); }); },
+  // 11 (Dec 12, Carverhill): the keyboard trial's Path B example, Daniel Reyes with an opportunity Luis Ortega assigned and not yet accepted
+  (S) => { if (S.contacts.some(c => c.example && c.first === "Daniel" && c.last === "Reyes")) return; const f = fresh(), c = f.contacts.find(x => x.first === "Daniel" && x.last === "Reyes"); S.contacts.push(c); S.opps.push(f.opps.find(o => o.contactId === c.id)); },
 ];
 const DATA_VERSION = MIGRATIONS.length;
 // phones saved before versioning have no number and run every step once (each step is safe to repeat)
@@ -381,6 +385,10 @@ const DATA_VERSION = MIGRATIONS.length;
   for (let i = from; i < DATA_VERSION; i++) { try { MIGRATIONS[i](S); } catch (e) { console.warn("Data upgrade " + (i + 1) + " failed", e); } }
   S.dataVersion = DATA_VERSION; })();
 if (!S.settings.voicePicked) S.settings.voice = "ara"; // Ara is the default until someone picks a voice in Settings
+// keyboard-only trial (Carverhill, Dec 12): voice controls stay on screen, greyed, and say so when tapped
+const voiceOff = () => !!S.settings.voiceOff;
+const VOICE_OFF_NOTE = "Voice is turned off for this trial";
+const vmic = (n) => voiceOff() ? "" : mic(n); /* a mic icon on a button that would start a conversation */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 const contactById = (id) => S.contacts.find(c => c.id === id);

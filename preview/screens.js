@@ -35,7 +35,10 @@ const ICON = (p, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"
 const TABS = [["home", "Home", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'], ["contacts", "Contacts", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', "contact"],
   ["board", "Opportunities", '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>', "opp"], ["tasks", "Tasks", '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>']];
 const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
-const micBtn = () => `<button class="micbtn ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
+/* keyboard-only trial (Carverhill, Dec 12): a tap on a greyed voice control says so instead of starting a conversation; Prepare on meetings stays active, and its call can be ended from the mic */
+const VOICE_CTRLS = ".vc, .vsec"; /* .vc marks every voice control (app.css greys them) */
+window.addEventListener("click", (e) => { if (voiceOff() && !G.live && e.target.closest(VOICE_CTRLS)) { e.preventDefault(); e.stopImmediatePropagation(); toast(VOICE_OFF_NOTE); } }, true);
+const micBtn = () => `<button class="micbtn vc ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
 function topbar(title, back, home) {
   if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
   const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
@@ -196,12 +199,12 @@ function welcomeModal() {
   const h = document.getElementById("modal");
   if (S.seenWelcome && S.settings.seenPrivacy && S.settings.userName) { h.innerHTML = ""; return; } // phones that saw the welcome before activity logging see it once more, for the notice
   // first visit: one big mic, so the first tap starts the assistant, which asks for the first name (phones need a tap before sound or the mic)
-  if (!S.settings.userName && !WELCOME_FULL) {
+  if (!S.settings.userName && !WELCOME_FULL && !voiceOff()) { /* the keyboard trial starts on the typed name */
     h.innerHTML = `<div class="scrim center"><div class="wmodal wl-start" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
       <img src="logo-v6.png" alt="Citizens Alliance" class="wl-logo">
       <h2 id="wmTitle">Meet your new voice assistant!</h2>
       <p>You're a gift officer at Citizens Alliance. Tap the mic and ${esc(botName())} will introduce itself and ask your first name.</p>
-      <button type="button" class="wl-mic big" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
+      <button type="button" class="wl-mic big vc" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
       <div class="wl-tap">Tap to start</div>
       <p class="wl-priv">Conversations and taps are saved to improve the proof of concept. Details in Settings.</p>
       <button type="button" class="btn quiet" data-act5="typename">I'd rather type my name</button></div></div>`;
@@ -215,7 +218,7 @@ function welcomeModal() {
     <div class="wl-err" id="wlErr" hidden>Please enter your first name.</div>
     <button class="btn blue" data-act4="welcome-ok">Start</button>
     <p class="wl-priv">This proof of concept saves when you open the app, what you say to the assistant and its replies, what you tap, and what is in each form when you tap Save, how well your connection to the voice service holds up during a conversation, with your first name, a random ID for this phone and your rough location (city), to improve the proof of concept. Your exact location is added to the notes about the voice line only if you turn that on in Settings. No audio is kept. Kept for 90 days.</p>
-    <div class="wl-links"><button type="button" class="linkbtn" data-act4="voice">${mic(14)} Say it instead</button><button type="button" class="linkbtn" data-act2="share">Share this proof of concept</button></div></div></div>`;
+    <div class="wl-links"><button type="button" class="linkbtn vc" data-act4="voice">${mic(14)} Say it instead</button><button type="button" class="linkbtn" data-act2="share">Share this proof of concept</button></div></div></div>`;
   setTimeout(() => { const el = document.getElementById("wlName"); if (el && el.value !== (S.settings.userName || "")) el.value = S.settings.userName || ""; }, 300); // browsers may autofill an old name
 }
 /* "Hey Ara" start-up address (Carverhill, Oct 25): the app's address ending in #call, for an iPhone Shortcut run by a Vocal Shortcut ("Hey Ara").
@@ -224,13 +227,13 @@ const CALL_URL = () => location.origin + location.pathname + "#call";
 function callLink() {
   if (!/[#&]call\b/.test(location.hash || "")) return false;
   history.replaceState(null, "", location.pathname + location.search); // a reload or Back doesn't ask again
-  if (G.live || !S.settings.userName) return false; // already talking, or the first visit (its welcome has the big mic already)
+  if (G.live || !S.settings.userName || voiceOff()) return false; // already talking, or the first visit (its welcome has the big mic already)
   act("open", "Opened with the Hey Ara start-up address (#call)");
   document.getElementById("modal").innerHTML = `<div class="scrim center"><div class="wmodal wl-start" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
       <img src="logo-v6.png" alt="Citizens Alliance" class="wl-logo">
       <h2 id="wmTitle">Talk to ${esc(botName())}</h2>
       <p>Tap the mic and ${esc(botName())} is listening.</p>
-      <button type="button" class="wl-mic big" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
+      <button type="button" class="wl-mic big vc" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
       <div class="wl-tap">Tap to start</div>
       <button type="button" class="btn quiet" data-act5="notnow">Not now</button></div></div>`;
   return true;
@@ -263,11 +266,13 @@ const ALERT_LINES = {
   pledge: { todo: (x) => `${x.first} agreed to give. Record the pledge.`, say: (x) => `${x.who} agreed to give${x.amt ? " " + x.amt.trim() : ""}: record the pledge.` },
   awaiting: { todo: (x) => `No reply to your ${x.amt}ask for ${x.days} days. Follow up with ${x.first}?`, say: (x) => `No reply from ${x.who} to your ${x.amt}ask for ${x.days} days: follow up.` },
   passed: { todo: (x) => `The planned date for your ${x.amt}ask has passed. Make the ask or set a new date.`, say: (x) => `${x.who}'s ${x.amt}planned ask was due ${x.date}: make the ask or set a new date.` },
+  review: { todo: (x) => `${x.by} assigned ${x.first}'s opportunity to you. Accept or decline?`, say: (x) => `${x.by} assigned ${x.who}'s opportunity to you: accept or decline it.` },
   planned: { todo: (x) => `Your ${x.amt}ask to ${x.first} is coming up. Get ready.`, say: (x) => `Your ${x.amt}ask to ${x.who} is planned for ${x.date}.` }
 };
 function oppAlert(o) {
   const a = latestAsk(o), c = contactById(o.contactId);
   if (o.stage === "Closed") return o.closed === "Lost" ? { tone: "warn", text: "Closed Lost" } : { tone: "ok", text: "Closed Won" };
+  if (awaitingReview(o)) return { tone: "warn", text: "Awaiting review", act: true, kind: "review" };
   if (readyForCultivation(o)) return { tone: "ok", text: "Ready for Cultivation", act: true, kind: "ready" };
   if (o.stage === "Ask Made" && agreed(a)) return { tone: "warn", text: "Pledge to record", act: true, kind: "pledge" };
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) return { tone: "ok", text: "Gift to follow" };
@@ -278,7 +283,7 @@ function oppAlert(o) {
 // the alert's to-do line (Home) or spoken line (the next-step offer, Needs attention read out), from the table
 function alertLine(o, al, which) {
   if (!al) return ""; const a = latestAsk(o), c = contactById(o.contactId), row = ALERT_LINES[al.kind]; if (!row) return which === "say" ? `${o.name}: ${al.text.replace(/\.$/, "")}.` : "";
-  return row[which]({ first: c ? c.first : "them", who: c ? nameOf(c) : o.name, amt: a ? money(a.amount) + " " : "", days: al.days, date: a ? fmtDate(a.plannedDate) : "" });
+  return row[which]({ first: c ? c.first : "them", who: c ? nameOf(c) : o.name, amt: a ? money(a.amount) + " " : "", days: al.days, date: a ? fmtDate(a.plannedDate) : "", by: o.assignedBy });
 }
 const alertTodo = (o, al) => alertLine(o, al, "todo"), alertSay = (o, al) => alertLine(o, al, "say");
 // what moves an opportunity to its next stage: a checklist on the record, one "Next:" line in the list, and the assistant's summary
@@ -286,6 +291,7 @@ function nextStep(o) {
   if (!o || o.stage === "Closed") return null;
   const c = contactById(o.contactId), a = latestAsk(o), first = c ? c.first : "them", today = todayISO();
   const days = (iso) => Math.round((new Date(iso) - new Date(today)) / 864e5);
+  if (awaitingReview(o)) return { to: "Cultivation", items: [{ st: "next", need: "Accept or decline the assignment", sub: `${o.assignedBy} assigned it to you. Nothing else happens on it until you accept.` }], line: "accept or decline it" };
   if (o.stage === "Qualification") {
     const rated = !!(c && c.capacity), talked = !!(c && subCount(c)), d = o.defer && deferActive(o);
     const items = [
@@ -392,7 +398,7 @@ function addBtnCard() {
 // side by side on a computer (one column on a phone)
 function homeScreen() {
   const ov = `<section class="panel"><div class="ovrow"><div class="t"><b>From first contact to Closed Won</b><button type="button" class="linkbtn" data-act2="flowhome">See the stages</button></div>
-    <button class="btn blue" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
+    <button class="btn blue vc" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
   const team = S.naScope === "team", btn = (k, l, on) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act2="nascope" data-v="${k}">${l}</button>`;
   const na = `<section class="panel"><div class="ph"><h2>Needs attention</h2><div class="nascope" role="group" aria-label="Whose items">${btn("mine", "Mine", !team)}${btn("team", "Team", team)}</div></div>${team ? `<div class="na-team">The Chief Gift Officer's view: every gift officer's items. ${esc(OFFICER)} is the only officer in this proof of concept, so the list is the same.</div>` : ""}${needsAttention()}</section>`;
   return topbar("Home", null, true) + `<main class="home${wide() ? " home-wide" : ""}">${xmasMode() ? NATIVITY : ""}
@@ -519,7 +525,7 @@ function noCallModal(c) {
     <span class="wl-mic">${PHONE_SVG}</span>
     <h2 id="ncTitle">This ${onPhone() ? "device" : "computer"} didn't start the call</h2>
     <p>Calls start from a phone${onPhone() ? "" : ", or from a Mac set up to make iPhone calls through FaceTime"}. Dial ${esc(nameOf(c))} on your phone at <b>${esc(c.mobile)}</b>, then log it here.</p>
-    <button class="btn blue" id="ncLog">${mic(16)} Log the call</button><button class="btn quiet" id="ncX">Cancel</button></div></div>`;
+    <button class="btn blue" id="ncLog">${vmic(16)} Log the call</button><button class="btn quiet" id="ncX">Cancel</button></div></div>`;
   document.getElementById("ncLog").onclick = () => { if (G.live) endCall(); h.innerHTML = ""; callDoneModal(); setTimeout(() => { const b = document.getElementById("cdLog"); if (b) b.click(); }, 0); };
   document.getElementById("ncX").onclick = () => { delete S.pendingCall; save(); h.innerHTML = ""; };
   if (G.live) guide(`The computer couldn't place the call to ${nameOf(c)}. In one short sentence, say they can dial ${c.first} from their phone at the number on screen and tap Log the call afterwards.`);
@@ -531,13 +537,13 @@ function callDoneModal() {
   h.innerHTML = `<div class="scrim center"><div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="cdTitle">
     <span class="wl-mic">${PHONE_SVG}</span>
     <h2 id="cdTitle">How did the call with ${esc(c.first)} go?</h2>
-    <p>Log it now. The Interaction report opens with Phone call and today's date, and the assistant helps you write it up.</p>
-    <button class="btn blue" id="cdLog">${mic(16)} Log the call</button><button class="btn quiet" id="cdX">Not now</button></div></div>`;
+    <p>Log it now. The Interaction report opens with Phone call and today's date${voiceOff() ? "" : ", and the assistant helps you write it up"}.</p>
+    <button class="btn blue" id="cdLog">${vmic(16)} Log the call</button><button class="btn quiet" id="cdX">Not now</button></div></div>`;
   document.getElementById("cdLog").onclick = () => {
     delete S.pendingCall; save(); h.innerHTML = "";
     S.sel.contact = c.id; go("contact");
     const t = resolveTarget("interaction", who);
-    V = { action: "interaction", target: t, data: prefill("interaction", { meetingType: "Phone call", date: todayISO() }, t), fromVoice: new Set() }; formEvent("FORM_OPEN"); renderOverlay();
+    V = { action: "interaction", target: t, data: prefill("interaction", { meetingType: "Phone call", date: todayISO() }, t), fromVoice: new Set(), typed: voiceOff() }; formEvent("FORM_OPEN"); renderOverlay();
     startCall(`The officer just finished a phone call with ${who}. The Interaction report is already on screen with Phone call and today's date. Ask how the call went, then fill in the report by calling show_interaction_draft for ${who} after each answer.`);
   };
   document.getElementById("cdX").onclick = () => { delete S.pendingCall; save(); h.innerHTML = ""; toast(`You can log it later from ${c.first}'s record.`); };
@@ -634,7 +640,7 @@ function stageAction(o, a) {
 }
 // the one thing to do next on an opportunity: the same button its record shows
 function oppPrimary(o) {
-  if (!o || o.stage === "Closed") return null;
+  if (!o || o.stage === "Closed" || awaitingReview(o)) return null; /* an assigned opportunity's one button is Accept (assignPanel) */
   const c = contactById(o.contactId), a = latestAsk(o);
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
@@ -677,6 +683,28 @@ function nextBlock() {
   const w = G.whatNext && G.whatNext.screen === S.screen ? G.whatNext : null;
   return w ? `<div class="nextblk flash"><div class="justsaved" role="status">✓ ${esc(w.saved)}</div></div>` : "";
 }
+/* Path B (keyboard trial, Carverhill Dec 12): an opportunity someone else assigned waits for Accept, or Decline with a reason, in a panel under the stage bar */
+function assignPanel(o) {
+  if (!awaitingReview(o)) return "";
+  return `<div class="cultp" role="region" aria-label="Accept this opportunity?"><h3><span class="cq" aria-hidden="true">?</span>Accept this opportunity?</h3>
+    <div class="cticks"><span class="ctick">Assigned to you by ${esc(o.assignedBy)}${o.assignedOn ? " on " + fmtDate(o.assignedOn) : ""}</span></div>
+    ${G.asgOpp === o.id ? `<div class="cdefer"><label class="lbl" for="asgReason">Reason for declining<span class="req">*</span></label><textarea id="asgReason" rows="2"></textarea><div class="err" id="asgErr" hidden></div>
+      <div class="cbtns"><button type="button" class="btn blue" data-act2="asgsave">Decline</button><button type="button" class="btn out" data-act2="asgcancel">Cancel</button></div></div>`
+    : `<div class="cbtns"><button type="button" class="btn blue" data-act2="asgaccept">Accept</button><button type="button" class="btn out" data-act2="asgdecline">Decline…</button><span class="cnote">Declining sends it back to ${esc(o.assignedBy)} with your reason</span></div>`}</div>`;
+}
+function assignAct(act) {
+  const o = oppById(S.sel.opp); if (!o || !awaitingReview(o)) return;
+  const ids = { contactId: o.contactId, oppId: o.id };
+  if (act === "asgaccept") { o.acceptedOn = todayISO(); G.asgOpp = null; log(`Accepted ${o.name}, assigned by ${o.assignedBy}`, ids, false); const h = S.history[0]; save(); render();
+    toast(`${o.name} accepted`, () => { delete o.acceptedOn; S.history = S.history.filter(x => x !== h); save(); render(); }); }
+  else if (act === "asgdecline") { G.asgOpp = o.id; render(); const r = document.getElementById("asgReason"); if (r) r.focus(); }
+  else if (act === "asgcancel") { G.asgOpp = null; render(); }
+  else if (act === "asgsave") { const reason = document.getElementById("asgReason").value.trim();
+    if (!reason) { const e = document.getElementById("asgErr"); e.hidden = false; e.textContent = "Add the reason before declining."; return; }
+    const at = S.opps.indexOf(o); S.opps.splice(at, 1); dropRecTab("opp", o.id); G.asgOpp = null; /* back to whoever assigned it: it leaves this officer's lists */
+    log(`Declined ${o.name} and sent it back to ${o.assignedBy}: ${reason}`, { contactId: o.contactId }, false); const h = S.history[0]; go("board");
+    toast(`${o.name} sent back to ${o.assignedBy}`, () => { S.opps.splice(at, 0, o); S.history = S.history.filter(x => x !== h); S.sel.opp = o.id; go("opp"); }); }
+}
 /* Move to Cultivation? (Carverhill, Dec 11: the previous design, guide Figure 26): a panel under the stage bar, not a pop-up.
    One click moves; Defer asks for a reason inside the panel on a computer, on its own form on a phone */
 const histDate = (re, k, id) => { const h = S.history.find(x => x[k] === id && re.test(x.text)); return h ? fmtDate(h.at.slice(0, 10)) : ""; };
@@ -707,7 +735,7 @@ function oppScreen() {
   if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${moneyC(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
   const { outright } = stageAction(o, a);
-  const pb = oppPrimary(o), btn = pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : ""; /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
+  const pb = oppPrimary(o), btn = awaitingReview(o) ? `<button class="btn blue" data-act2="asgaccept">Accept</button>` : pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : ""; /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
   const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
   const tile = (k, v, note) => `<div class="tile ${v ? "hl" : ""}"><div class="k">${k}</div><div class="v">${money(v)}</div>${note ? `<div class="tn">${note}</div>` : ""}</div>`;
   /* the tiles' notes (guide item 6.6, previous design): the first ask once countered, and the verbal amount until the pledge is recorded */
@@ -715,7 +743,7 @@ function oppScreen() {
   const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
       <button type="button" class="editbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
     <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
-    ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${cultPanel(o, c, met)}
+    ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${assignPanel(o)}${cultPanel(o, c, met)}
     <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked, first ? `first ask ${money(first.amount)} · countered` : "")}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0, verbal ? `${money(verbal)} verbal` : "")}${tile("Received", received)}</div></section>`;
   const paid = (pl) => pl.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>");
   const commit = (p && p.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd></dl></section>`
@@ -739,7 +767,7 @@ function oppScreen() {
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
-// in the top row counts this view and opens it. The example data has no assigned opportunities, so both stay empty until Path B is built.
+// in the top row counts this view and opens it. The example data has one (Daniel Reyes, from Luis Ortega); Accept and Decline are in assignPanel.
 const awaitingReview = (o) => o.stage !== "Closed" && !!o.assignedBy && !o.acceptedOn;
 const quarterOf = (iso) => iso ? iso.slice(0, 4) + "Q" + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) : "";
 const OPP_F = {

@@ -24,7 +24,7 @@ function flowScreen() {
   return topbar("How it works", S.flowBack || "home") + `<main>
   <section class="panel"><div class="flowhero"><h2 style="margin:0;font-size:18px">From first contact to Closed Won</h2>
     <p>Every opportunity moves through the same stages. Tap a stage to see what has to happen before it can move on.</p>
-    <button class="btn blue" data-say="Walk me through the process" data-nohint="1">${mic(18)} Hear the overview</button></div></section>
+    <button class="btn blue vc" data-say="Walk me through the process" data-nohint="1">${mic(18)} Hear the overview</button></div></section>
   <section class="panel"><ol class="flowpath">${FLOW.map((f, i) => {
     const on = i === at, past = at > -1 && i < at;
     return `<li class="fstep ${on ? "on" : ""} ${past ? "past" : ""}" id="fstep${i}"><div class="fdot">${f.icon}</div>
@@ -58,17 +58,20 @@ function tasksScreen() {
   ${fk === "done" ? "" : `<div class="thint">Tap the circle when a task is done, or tap its status to change it.${wide() ? "" : " You can also swipe a task left."} Or just tell ${esc(botName())}.</div>`}</section></main>`;
 }
 function settingsScreen() {
+  const vs = voiceOff() ? " vsec" : "", vin = voiceOff() ? " inert" : ""; /* the voice sections, greyed for the keyboard trial */
   return topbar("Settings", "home") + `<main>
   <section class="panel" id="setSave"><div class="ph"><h2>${SAVE_TITLE}</h2></div><div class="sb set">
     <div class="appbtn-tile">${APP_BTN(60)}<span>Citizens VCRM</span></div>
     <div style="font-size:13.5px;color:var(--muted);line-height:1.45;text-align:center">This is the button you'll get. Tap it to open Citizens VCRM like an app, with the mic ready.</div>
     ${saveTip(true)}</div></section>
+  <section class="panel"><div class="ph"><h2>Keyboard-only trial</h2></div><div class="sb set">
+    <label class="hint-tgl" for="voiceOffTgl"><input type="checkbox" id="voiceOffTgl" ${voiceOff() ? "checked" : ""}> Turn voice off: the mic and the other voice controls stay on screen, greyed, and you type and tap everything</label></div></section>
   <section class="panel"><div class="ph"><h2>Your first name</h2></div><div class="sb set">
     <label for="userName">Your first name (the assistant uses it)<input id="userName" name="vcrm-first-name-y" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="For example, Sam" enterkeyhint="done" value="${esc(S.settings.userName || "")}"></label>
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4">This proof of concept saves when you open the app, what you say to the assistant and its replies, what you tap, and what is in each form when you tap Save, how well your connection to the voice service holds up during a conversation, with your first name, a random ID for this phone and your rough location (city), to improve the proof of concept. Your exact location is added to the notes about the voice line only if you turn that on in Settings. No audio is kept. Kept for 90 days.</div>
     <label class="hint-tgl" for="locTgl"><input type="checkbox" id="locTgl" ${S.settings.shareLocation ? "checked" : ""}> Record my location in connection logs: where this phone is, to about 10 metres, is added to each note about the voice line dropping, reconnecting or ending, so weak spots can be found. Off unless you turn it on.</label>
   </div></section>
-  <section class="panel"><div class="ph"><h2>Voice assistant</h2></div><div class="sb set">
+  <section class="panel"><div class="ph"><h2>Voice assistant</h2></div><div class="sb set"><div class="vgrp${vs}"><div class="vgrp"${vin}>
     <div class="status-line"><span class="dot g"></span> Voice is ready. No key is needed on this phone.</div>
     <button type="button" class="linkbtn" data-act2="help">How to talk to ${esc(botName())} ›</button>
     ${VERSION_FILE === "preview-version.json" ? `<label for="provSel">Voice engine<select id="provSel">${Object.keys(PROVIDERS).map(k => `<option value="${k}" ${k === provider() ? "selected" : ""}>${PROVIDERS[k].name}</option>`).join("")}</select></label>` : ""}
@@ -79,7 +82,7 @@ function settingsScreen() {
     <label for="speedSel">Speaking speed<select id="speedSel">${SPEEDS.map(v => `<option value="${v}" ${v === talkSpeed() ? "selected" : ""}>${SPEED_NAMES[v]}</option>`).join("")}</select></label>
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:-4px">You can also just tell ${esc(botName())} to talk faster or slower.</div>
     <label for="botName">Assistant's name<input id="botName" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(botName())}" value="${esc(S.settings.botName || "")}"></label>
-    <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:-4px">The assistant introduces itself by this name. Leave it blank to use the voice's name.</div>
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:-4px">The assistant introduces itself by this name. Leave it blank to use the voice's name.</div></div></div>
     <label class="hint-tgl" for="hintsTgl"><input type="checkbox" id="hintsTgl" ${S.settings.noHints ? "" : "checked"}> Show a hint when I tap a “Try it” option in How the process works</label>
     ${spookySeason() ? `<label class="hint-tgl" for="spookyTgl"><input type="checkbox" id="spookyTgl" ${S.settings.noSpooky ? "" : "checked"}> Halloween: a spider, pumpkin or ghost crosses the screen now and then, with a spooky sound</label>` : ""}
     <label class="hint-tgl" for="spookyMode"><input type="checkbox" id="spookyMode" ${spookyMode() ? "checked" : ""}> Spooky mode: a night look, ${esc(botName())} as a haunted-house host, spooky sounds on big moments and more visitors. You can also say “spooky mode” or “normal mode”.</label>
@@ -87,14 +90,14 @@ function settingsScreen() {
     ${`<label class="hint-tgl" for="xmasMode"><input type="checkbox" id="xmasMode" ${xmasMode() ? "checked" : ""}> Christmas mode: a white, evergreen and red look with a wreath and a nativity scene on Home, ${esc(botName())} as a warm Christmas host, sleigh bells and Santa's “ho ho ho” on big moments, and more visitors. You can also say “Christmas mode” or “normal mode”.</label>`}
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4">Changes on this screen save as soon as you make them.</div>
   </div></section>
-  <section class="panel"><div class="ph"><h2>Start by voice (“Hey ${esc(botName())}”)</h2></div><div class="sb set"><div style="font-size:14px;color:var(--muted);line-height:1.45">On an iPhone you can open ${esc(botName())} by saying “Hey ${esc(botName())}”, with nothing extra to install. The start-up address below opens the app onto one big mic; one tap and the conversation starts (the phone only turns the mic on after a tap).</div>
+  <section class="panel${vs}"><div class="ph"><h2>Start by voice (“Hey ${esc(botName())}”)</h2></div><div class="sb set"${vin}><div style="font-size:14px;color:var(--muted);line-height:1.45">On an iPhone you can open ${esc(botName())} by saying “Hey ${esc(botName())}”, with nothing extra to install. The start-up address below opens the app onto one big mic; one tap and the conversation starts (the phone only turns the mic on after a tap).</div>
     <div style="font-size:13.5px;line-height:1.45">1. Copy the start-up address.<br>2. Shortcuts app: + › Add Action › Open URLs, and paste it. Name the shortcut “${esc(botName())}”.<br>3. Settings › Accessibility › Vocal Shortcuts › Set Up: pick that shortcut, type “Hey ${esc(botName())}” and say it three times.<br>4. In the shortcut's details, turn on “Allow Running When Locked”.</div>
     <textarea id="callUrl" readonly style="font:13px/1.35 ui-monospace,Menlo,monospace;height:44px;white-space:pre">${esc(CALL_URL())}</textarea>
     <button class="btn out" data-act2="copycall">Copy the start-up address</button></div></section>
   <section class="panel"><div class="ph"><h2>Share this proof of concept</h2></div><div class="sb set"><div style="font-size:14px;color:var(--muted)">Send the proof of concept to someone, or show a QR code they can scan with their phone camera. Anyone with the link can use the voice assistant.</div>
     <button class="btn blue" data-act2="share">Share link</button><button class="btn out" data-act2="qr">Show QR code</button></div></section>
   <section class="panel"><div class="ph"><h2>Version</h2><span class="meta">${esc(buildLabel())}</span></div><div class="sb"><div style="font-size:14px;color:var(--muted)">The proof of concept updates itself to the newest version when you open it.</div></div></section>
-  <section class="panel"><div class="ph"><h2>Restart the proof of concept and reset all settings</h2></div><div class="sb set"><div style="font-size:14px;color:var(--muted)">Removes everything you've added and puts back the example contacts and opportunities. All settings go back to how they started: your first name, the voice, the assistant's name and hints. You'll be asked for a first name again.</div><button class="btn danger" data-act2="restartask">Restart the proof of concept</button></div></section>
+  <section class="panel"><div class="ph"><h2>Restart the proof of concept and reset all settings</h2></div><div class="sb set"><div style="font-size:14px;color:var(--muted)">Removes everything you've added and puts back the example contacts and opportunities. All settings go back to how they started: your first name, the voice, the assistant's name and hints. A keyboard-only trial stays on. You'll be asked for a first name again.</div><button class="btn danger" data-act2="restartask">Restart the proof of concept</button></div></section>
   <details class="panel trouble"><summary class="ph"><h2>For support</h2><span class="meta">voice log</span></summary><div class="sb set"><div style="font-size:14px;color:var(--muted)">If the voice misbehaves, tap Copy log and send it to your project contact.</div>
     <textarea id="vlogTxt" readonly style="font:12px/1.35 ui-monospace,Menlo,monospace;height:160px;white-space:pre">${esc(VLOG.slice(-150).join("\n"))}</textarea>
     <button class="btn out" data-act2="copylog">Copy log</button><button class="btn quiet" data-act2="clearlog">Clear log</button></div></details>
@@ -118,6 +121,7 @@ function cultAct(act) {
 }
 function render() {
   applyName();
+  document.body.classList.toggle("voiceoff", voiceOff());
   if (V && V.inline) { if (document.getElementById("draftForm")) V.data = readDraft(); if (!inlineForm()) { V.inline = false; setTimeout(renderOverlay); } } /* left the record (or the window narrowed): the form carries on as a pop-up */
   const app = document.getElementById("app");
   const s = S.screen;
@@ -142,7 +146,7 @@ document.addEventListener("click", (e) => {
     if (/^Show me a list of contacts/.test(line)) { go("contacts"); return; }
     if (/^(Show me )?my opportunities/i.test(line)) { go("board"); return; }
     hintCard(say); return; }
-  const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`); return; } // the Prepare button sits inside the meeting row
+  const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`, true); return; } // the Prepare button sits inside the meeting row
   const ct = e.target.closest("[data-contact]"); if (ct) { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); return; }
   const cm = e.target.closest("[data-cardmenu]"); if (cm) { cardMenu(cm); return; } /* the card's ••• menu, not the card */
   const am = e.target.closest("[data-oppactions]"); if (am) { oppActions(am); return; }
@@ -156,6 +160,7 @@ document.addEventListener("click", (e) => {
   const act = a.dataset.act2;
   if (act === "mic") { if (G.live) endCall("officer tapped the mic"); else ask(null); }
   else if (/^cult/.test(act)) cultAct(act);
+  else if (/^asg/.test(act)) assignAct(act);
   else if (act === "oppview") { S.oppView = a.dataset.v; save(); render(); }
   else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
   else if (act === "cfilters") contactFilters(a);
@@ -228,9 +233,10 @@ document.addEventListener("change", (e) => { const id = e.target.id;
     else if (!navigator.geolocation) { el.checked = false; toast("This phone can't share its location"); }
     else navigator.geolocation.getCurrentPosition(pos => { S.settings.shareLocation = true; save(); G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; if (G.live) locStart(); toast("Location will be recorded in connection logs"); },
       err => { const t = document.getElementById("locTgl"); if (t) t.checked = false; toast("The phone didn't allow location" + (err && err.message ? " (" + err.message + ")" : "")); }, { enableHighAccuracy: true, timeout: 20000 }); }
+  else if (id === "voiceOffTgl") { S.settings.voiceOff = e.target.checked; if (S.settings.voiceOff && G.live) endCall("voice turned off for the trial"); save(); render(); toast(S.settings.voiceOff ? "Voice is off. Type and tap everything." : "Voice is back on"); }
   else if (id === "hintsTgl") { if (e.target.checked) delete S.settings.noHints; else S.settings.noHints = true; save(); toast(e.target.checked ? "Hints are on" : "Hints are off"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target.id === "userName" || e.target.id === "botName")) e.target.blur(); });
-function doRestart() { const keep = S.settings; if (G.live) endCall(); S = fresh(); seedActivity(S); S.seed2 = true; S.permFix1 = true; S.dataVersion = DATA_VERSION; S.settings.deviceId = keep.deviceId; S.settings.demoCode = keep.demoCode || ""; // a restart puts every setting back to its default (voice, assistant name, hints, first name); only the phone ID and code word stay
+function doRestart() { const keep = S.settings; if (G.live) endCall(); S = fresh(); seedActivity(S); S.seed2 = true; S.permFix1 = true; S.dataVersion = DATA_VERSION; S.settings.deviceId = keep.deviceId; S.settings.demoCode = keep.demoCode || ""; if (keep.voiceOff) S.settings.voiceOff = true; /* a keyboard trial stays one after a restart */ // a restart puts every setting back to its default (voice, assistant name, hints, first name); only the phone ID and code word stay
   save(); render(); welcomeModal(); toast("Proof of concept restarted"); }
 function restartConfirm() {
   const h = document.getElementById("modal");

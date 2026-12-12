@@ -532,3 +532,7 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .scchip { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); border: 1px solid var(--brand-line); font-size: 12.5px; }
 .scchip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; }
 .chips .idea { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer; }
+/* keyboard-only trial (Dec 12): voice controls stay in place, greyed; a tap says voice is off (class vc; screens.js VOICE_CTRLS) */
+body.voiceoff .vc { filter: grayscale(1); opacity: .45; cursor: not-allowed; animation: none; box-shadow: none; }
+.vgrp { display: flex; flex-direction: column; gap: 12px; }
+body.voiceoff .vsec > [inert] { opacity: .45; filter: grayscale(1); } body.voiceoff .vsec { cursor: not-allowed; }

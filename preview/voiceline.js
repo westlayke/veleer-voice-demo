@@ -111,7 +111,7 @@ const LOCK_MAX_MS = RESUME_MS;               // hidden longer than this (the con
 // a voice pass lasts 30 minutes (5 until Oct 28; the Worker mints it): fetch one when the app opens or comes back, so tapping the mic doesn't wait for it (also wakes the Cloudflare service)
 const TOK = { p: null, at: 0 }, PASS_REFRESH_MS = 20 * 60e3, PASS_FRESH_MS = 25 * 60e3;
 function prefetchToken() {
-  if (document.visibilityState !== "visible" || (TOK.p && Date.now() - TOK.at < PASS_REFRESH_MS)) return; // during a call too, so a dropped line reconnects without waiting for a new pass
+  if (voiceOff() || document.visibilityState !== "visible" || (TOK.p && Date.now() - TOK.at < PASS_REFRESH_MS)) return; // during a call too, so a dropped line reconnects without waiting for a new pass
   TOK.at = Date.now(); TOK.p = mintToken(); TOK.p.catch(() => { TOK.p = null; TOK.at = 0; });
 }
 function getToken() { // each pass is used once; an old or failed one is replaced by a fresh fetch
@@ -236,7 +236,7 @@ function idleHangUp() { clearTimeout(G.idleTimer); if (!G.live) return; const se
 // opening in that time takes about a second off the wait for the greeting. A warmed line nobody used closes after WARM_MAX_MS.
 const WARM_MAX_MS = 20000;
 function warmLine() {
-  const P = PROV(); if (G.live || G.warm || P.open) return; /* Gemini opens its own kind of line */
+  const P = PROV(); if (G.live || G.warm || P.open || voiceOff()) return; /* Gemini opens its own kind of line */
   const w = G.warm = { at: Date.now(), ws: null, queued: [], tokP: getToken() }; w.tokP.catch(() => { if (G.warm === w) G.warm = null; });
   w.tokP.then(token => { if (G.warm !== w || G.live) return; /* the tap already started the call with this pass */
     const ws = w.ws = new WebSocket(P.url(null, token), P.protocols(token)); ws.binaryType = "arraybuffer"; vlog("line warmed on touch");

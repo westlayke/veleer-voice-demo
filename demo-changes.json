@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 7:14 AM",
+      "change": "Keyboard-only trial: Settings has a 'Turn voice off' switch, and the address ending in #keyboard turns it on (it stays on after a restart). The mic in the phone tab bar and the computer top row, the welcome's mic and 'Say it instead', Hear the overview, Continue by voice and the voice sections of Settings stay on screen, greyed; a tap shows 'Voice is turned off for this trial' and starts nothing. A first visit opens on the typed name, a 'Try it' opens the form to type, and Log the call opens a typed report. Prepare on meetings still starts its briefing, and the mic ends it.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill wants a keyboard-only trial with testers, and asked for the voice controls to be greyed out rather than removed."
+    },
+    {
+      "date": "Dec 12, 7:14 AM",
+      "change": "Path B example: a sixth example contact, Daniel Reyes, with an opportunity (Reyes, Daniel - 2026, Qualification, Idaho C4, $50,000) assigned by Luis Ortega and not yet accepted, so the review badge counts 1. His record shows Accept as the stage button and an 'Accept this opportunity?' panel with Accept and Decline (a reason is required; declining sends it back to Luis Ortega and it leaves your lists; Undo on both). Needs attention lists it under Move an opportunity forward with an Awaiting review alert. Phones with saved data get Daniel once.",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "So the review badge has something to count in the keyboard trial, and testers can try accepting and declining an assignment."
+    },
+    {
       "date": "Dec 11, 11:14 PM",
       "change": "Record pledge back to the previous design (guide item 6.7): on a computer it opens inside the opportunity's Fundraising tab (phone: full screen). Rows: Investor (hard credit), Total pledged, Entity, Pledge date; Frequency, Installments, First due, Confirmed by. A schedule preview lists every installment (equal parts, odd cents on the last, dates stepping by the frequency) and redraws on any change; the typed First payment field is gone. Soft credit chips (+ add), a yellow band when the ask is still awaiting a response, a 'First payment received with the pledge' tick with Payment method (records the gift on installment 1 and closes Closed Won), and a summary line (Committed becomes · Outstanding). The schedule and soft credits are saved with the pledge; the Pledge and installments panel lists each installment as Scheduled, Paid or Overdue; Record gift prefills what is left on the next installment.",
       "area": "Opportunity",
