@@ -23,7 +23,7 @@ let fitFrame = 0; window.addEventListener("resize", () => { cancelAnimationFrame
 if (document.fonts) document.fonts.ready.then(fitRecTabs); /* names measured in the real font, not the fallback */
 const openRecTab = (s, id) => { S.sel[s] = id; go(s); };
 function moreTabs(btn) {
-  popMenu(btn, "More open records", [...document.querySelectorAll(".gtabs .rtab[hidden]")].map(t => [recTabName(t.dataset), () => openRecTab(t.dataset.s, t.dataset.id)]));
+  popMenu(btn, "More open records", [...document.querySelectorAll(".gtabs .rtab[hidden]")].map(t => [recTabName(t.dataset), () => afterNet(null, () => openRecTab(t.dataset.s, t.dataset.id))]));
 }
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
 const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // iPhone-style back button shows where it goes
@@ -79,7 +79,7 @@ function menuModal() {
     ${item('data-mfn="flow"', "How the process works", '<path d="M4 6h10M4 12h16M4 18h7"/>')}
     ${item('data-mfn="share"', "Share this proof of concept", '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/>')}</aside></div>`;
   const close = () => { h.innerHTML = ""; };
-  h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); go(b.dataset.mgo); });
+  h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); goNet(null, b.dataset.mgo); });
   const fns = { help: helpModal, flow: () => { S.flowBack = BACK_NAMES[S.screen] ? S.screen : "home"; go("flow"); }, share: shareDemo };
   h.querySelectorAll("[data-mfn]").forEach(b => b.onclick = () => { close(); fns[b.dataset.mfn](); });
 }
@@ -88,7 +88,7 @@ function menuModal() {
 document.addEventListener("submit", (e) => { if (!e.target.matches(".gsearch")) return; e.preventDefault();
   const q = e.target.querySelector("input").value.trim(); if (!q) return;
   if (S.screen !== "search") S.searchBack = BACK_NAMES[S.screen] ? S.screen : "home";
-  S.q = q; document.activeElement.blur(); go("search"); });
+  document.activeElement.blur(); afterNet(e.target, () => { S.q = q; go("search"); }); });
 function searchScreen() {
   const ws = (S.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.includes(x));
   const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
@@ -836,7 +836,7 @@ const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; 
 // money and stage actions stay on the record (guide v1.14); an assignment not yet accepted opens only
 function cardMenu(btn) {
   const o = oppById(btn.dataset.cardmenu); if (!o) return; const wait = awaitingReview(o);
-  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId), wait], ["Add task", () => openForm("task", o.contactId), wait], ["Add note", () => openForm("note", o.contactId, o.id), wait], null, ["Open opportunity", () => openOppFrom(o)]]);
+  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId), wait], ["Add task", () => openForm("task", o.contactId), wait], ["Add note", () => openForm("note", o.contactId, o.id), wait], null, ["Open opportunity", () => afterNet(null, () => openOppFrom(o))]]);
 }
 // the opportunity's Actions menu (Carverhill, Dec 11: the previous design's list, always the same items; one that doesn't fit the stage is greyed,
 // one the proof of concept doesn't have yet says so). An assignment not yet accepted greys them all: Accept or Decline comes first (guide v1.17)
@@ -924,7 +924,7 @@ function statusPicker(t, pickWaiting) {
     <h2 id="tsTitle">Task status</h2><p class="wl-hint">${esc(t.text)}</p>
     <div class="tsopts">${Object.keys(TSTAT).map(k => `<button type="button" class="tsopt${k === st ? " cur" : ""}" data-ts="${k}"><span class="tdot s-${k}"></span>${TSTAT[k]}${k === st ? '<span class="tscur">Current</span>' : ""}</button>`).join("")}</div>
     <div class="tswait" ${pickWaiting ? "" : "hidden"}><label class="wl-name">Check back on<input type="date" id="tsUntil" value="${dflt}" min="${todayISO()}"></label><button type="button" class="btn blue" id="tsWaitGo">Save as Waiting</button></div></div></div>`;
-  const set = (k, until) => { h.innerHTML = ""; const undo = setTaskStatus(t, k, until); toast(`${k === "waiting" ? "Waiting until " + fmtDate(until) : TSTAT[k]}: ${t.text}`, undo); };
+  const set = (k, until) => { h.innerHTML = ""; afterNet(null, () => { const undo = setTaskStatus(t, k, until); toast(`${k === "waiting" ? "Waiting until " + fmtDate(until) : TSTAT[k]}: ${t.text}`, undo); }); };
   h.querySelectorAll("[data-ts]").forEach(b => b.onclick = () => { const k = b.dataset.ts; if (k === "waiting") { h.querySelector(".tswait").hidden = false; document.getElementById("tsUntil").focus(); return; } set(k); });
   document.getElementById("tsWaitGo").onclick = () => set("waiting", document.getElementById("tsUntil").value || addDays(todayISO(), 7));
 }
@@ -932,7 +932,7 @@ document.addEventListener("click", (e) => {
   const d = e.target.closest("[data-tk-done]"), w = e.target.closest("[data-tk-wait]"), s2 = e.target.closest("[data-tk-stat]");
   const el = d || w || s2; if (!el) return; e.stopPropagation();
   const t = S.tasks.find(k => k.id === (el.dataset.tkDone || el.dataset.tkWait || el.dataset.tkStat)); if (!t) return;
-  if (d) { const was = taskStatus(t); const undo = setTaskStatus(t, was === "done" ? "todo" : "done"); toast(was === "done" ? "Back on your list" : "Done: " + t.text, undo); }
+  if (d) afterNet(d, () => { const was = taskStatus(t); const undo = setTaskStatus(t, was === "done" ? "todo" : "done"); toast(was === "done" ? "Back on your list" : "Done: " + t.text, undo); });
   else if (w) statusPicker(t, true); else statusPicker(t, false);
 }, true);
 // swipe left on a task to show Waiting and Done, as in Apple's Reminders

@@ -355,7 +355,7 @@ function formClick(e) {
   const a = e.target.closest("[data-act]"); if (!a || !V) return;
   if (a.dataset.act === "close") { const back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); }
   else if (a.dataset.act === "voicefill") voiceFill();
-  else if (a.dataset.act === "save") saveDraft();
+  else if (a.dataset.act === "save") afterNet(a, () => V && saveDraft());
   else if (a.dataset.act === "idea") { const el = document.getElementById("f_" + a.dataset.for); if (el) { const v = el.value.trim(); el.value = a.dataset.add && v ? (v.split(/,\s*/).includes(a.textContent) ? v : v + ", " + a.textContent) : a.textContent; el.focus(); } }
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(); d[a.dataset.for].splice(+a.dataset.i, 1); repaintForm(d); }

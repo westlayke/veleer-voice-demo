@@ -283,4 +283,19 @@ test("The #call address on a first visit leaves the welcome in place", async (p)
   ok(!(await p.isVisible("text=Talk to Ara")), "the start-up screen covered the welcome");
 }, { page: "preview-flow.html" });
 
+test("Pretend CRM server (Carverhill, Dec 12): a tapped save waits 100 ms with the button busy, a double tap saves once; the switch in Settings makes it instant", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap("main [data-contact]"); await p.waitForTimeout(40);
+  ok(await p.evaluate(() => S.screen !== "contact" && !!document.querySelector(".netbusy")), "the record opened at once, or the row was not marked busy");
+  await p.waitForTimeout(200); ok((await state(p)).screen === "contact", "the record did not open after the wait");
+  const n0 = (await state(p)).tasks.length;
+  await p.evaluate(() => openForm("task", S.sel.contact)); await p.waitForTimeout(200); await p.fill("#f_text", "Delay check"); if (!(await p.inputValue("#f_due"))) await p.fill("#f_due", "2026-12-20");
+  await p.evaluate(() => { const b = document.querySelector("[data-act=save]"); b.click(); b.click(); });
+  ok(await p.evaluate(() => !!V && document.querySelector("[data-act=save]").classList.contains("netbusy")), "the save did not wait with the button busy");
+  await p.waitForTimeout(250); ok((await state(p)).tasks.length === n0 + 1, "a double tap did not save exactly once");
+  await p.tap("header .menubtn"); await p.waitForTimeout(250); await p.tap(".mdrawer >> text=Settings"); await p.waitForTimeout(400);
+  ok(await p.isChecked("#delayTgl"), "the switch is not on by default"); await p.click("#delayTgl");
+  ok(await p.evaluate(() => S.settings.instant === true), "turning the switch off did not save");
+  await tab(p, "Contacts"); await p.evaluate(() => document.querySelector("main [data-contact]").click());
+  ok((await state(p)).screen === "contact", "with the switch off the record still waited");
+}, { page: "preview-flow.html" });
 };

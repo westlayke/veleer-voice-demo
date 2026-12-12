@@ -537,3 +537,5 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 body.voiceoff .vc { filter: grayscale(1); opacity: .45; cursor: not-allowed; animation: none; box-shadow: none; }
 .vgrp { display: flex; flex-direction: column; gap: 12px; }
 body.voiceoff .vsec > [inert] { opacity: .45; filter: grayscale(1); } body.voiceoff .vsec { cursor: not-allowed; }
+/* the pretend CRM server's wait (core.js afterNet): the tapped thing dims, a button shows a small spinner */
+.netbusy { opacity: .6; cursor: progress; } button.netbusy::after { content: ""; display: inline-block; width: .8em; height: .8em; margin-left: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: netspin .6s linear infinite; } @keyframes netspin { to { transform: rotate(360deg); } }

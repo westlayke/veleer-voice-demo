@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 8:57 AM",
+      "change": "Pretend CRM server: tapped saves (forms, Accept/Decline, Move to Cultivation, Defer), opening a contact or opportunity, loading a list, changing a saved view, searching and changing a task's status wait 100 ms with the tapped item dimmed (buttons show a small spinner), as they will against SpiceCRM. A second tap during the wait replaces the first, so a double tap saves once. Typing, Cancel, Undo, tabs inside a record, Home, Settings and everything done by voice stay instant. Settings > Keyboard-only trial has a switch, on by default (Restart turns it back on).",
+      "area": "Behaviour",
+      "requestedBy": "Carverhill",
+      "why": "\"Can you add in a 100 ms delay in the appropriate places in the poc just so users don't get spoiled\"; then \"Do always, with a settings switch but default it to on\"."
+    },
+    {
       "date": "Dec 12, 8:37 AM",
       "change": "Computer top row with many open records: the search box keeps at least 240 px; record tabs shorten their names with … (full name on hover); the oldest that still don't fit go into a More (N) ▾ menu at the end of the row, and opening one brings it back into the row.",
       "area": "Navigation",

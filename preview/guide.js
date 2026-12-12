@@ -65,7 +65,8 @@ function settingsScreen() {
     <div style="font-size:13.5px;color:var(--muted);line-height:1.45;text-align:center">This is the button you'll get. Tap it to open Citizens VCRM like an app, with the mic ready.</div>
     ${saveTip(true)}</div></section>
   <section class="panel"><div class="ph"><h2>Keyboard-only trial</h2></div><div class="sb set">
-    <label class="hint-tgl" for="voiceOffTgl"><input type="checkbox" id="voiceOffTgl" ${voiceOff() ? "checked" : ""}> Turn voice off: the mic and the other voice controls stay on screen, greyed, and you type and tap everything</label></div></section>
+    <label class="hint-tgl" for="voiceOffTgl"><input type="checkbox" id="voiceOffTgl" ${voiceOff() ? "checked" : ""}> Turn voice off: the mic and the other voice controls stay on screen, greyed, and you type and tap everything</label>
+    <label class="hint-tgl" for="delayTgl"><input type="checkbox" id="delayTgl" ${S.settings.instant ? "" : "checked"}> Act like the CRM server: saves, records and lists you tap take a tenth of a second (${NET_MS} ms), as they will in the real app</label></div></section>
   <section class="panel"><div class="ph"><h2>Your first name</h2></div><div class="sb set">
     <label for="userName">Your first name (the assistant uses it)<input id="userName" name="vcrm-first-name-y" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="For example, Sam" enterkeyhint="done" value="${esc(S.settings.userName || "")}"></label>
     <div style="font-size:12.5px;color:var(--muted);line-height:1.4">This proof of concept saves when you open the app, what you say to the assistant and its replies, what you tap, and what is in each form when you tap Save, how well your connection to the voice service holds up during a conversation, with your first name, a random ID for this phone and your rough location (city), to improve the proof of concept. Your exact location is added to the notes about the voice line only if you turn that on in Settings. No audio is kept. Kept for 90 days.</div>
@@ -119,6 +120,9 @@ function cultAct(act) {
     if (!reason) { const e = document.getElementById("cultErr"); e.hidden = false; e.textContent = DEFER_NEEDS_REASON; return; }
     decide({ decision: "Defer", reason, reconsiderOn: until }); }
 }
+const NET_ACTS = ["asgaccept", "asgsave", "cultmove", "cultdefersave"]; /* the panel buttons that save */
+const tapRun = (f, act, a) => NET_ACTS.includes(act) ? afterNet(a, () => f(act)) : f(act);
+const goNet = (el, s) => s === "home" || s === "settings" ? go(s) : afterNet(el, () => go(s)); /* lists and records wait for the pretend server; Home and Settings are on the phone */
 function render() {
   applyName();
   document.body.classList.toggle("voiceoff", voiceOff());
@@ -148,33 +152,33 @@ document.addEventListener("click", (e) => {
     if (/^(Show me )?my opportunities/i.test(line)) { go("board"); return; }
     hintCard(say); return; }
   const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`, true); return; } // the Prepare button sits inside the meeting row
-  const ct = e.target.closest("[data-contact]"); if (ct) { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); return; }
+  const ct = e.target.closest("[data-contact]"); if (ct) { afterNet(ct, () => { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); }); return; }
   const cm = e.target.closest("[data-cardmenu]"); if (cm) { cardMenu(cm); return; } /* the card's ••• menu, not the card */
   const am = e.target.closest("[data-oppactions]"); if (am) { oppActions(am); return; }
   const cm2 = e.target.closest("[data-cmail]"); if (cm2) { contactMail(cm2); return; }
   const cp = e.target.closest("[data-cphone]"); if (cp) { contactPhone(cp); return; }
   const ca = e.target.closest("[data-cactions]"); if (ca) { contactActions(ca); return; }
   const cn = e.target.closest("[data-cnote]"); if (cn) { toast("Notes come with the CRM build: SpiceCRM's Notes module. Use an interaction report for now."); return; }
-  const op = e.target.closest("[data-opp]"); if (op) { S.sel.opp = op.dataset.opp; go("opp"); tellPicked("opp"); return; }
-  const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } go(g.dataset.go); return; }
+  const op = e.target.closest("[data-opp]"); if (op) { const o = oppById(op.dataset.opp); if (o) afterNet(op, () => openOppFrom(o)); return; }
+  const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } goNet(g, g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;
   const act = a.dataset.act2;
   if (act === "mic") { if (G.live) endCall("officer tapped the mic"); else ask(null); }
-  else if (/^cult/.test(act)) cultAct(act);
-  else if (/^asg/.test(act)) assignAct(act);
+  else if (/^cult/.test(act)) tapRun(cultAct, act, a);
+  else if (/^asg/.test(act)) tapRun(assignAct, act, a);
   else if (act === "oppview") { S.oppView = a.dataset.v; save(); render(); }
-  else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
+  else if (act === "cfilt") afterNet(a, () => { S.cFilter = a.dataset.v; save(); render(); });
   else if (act === "cfilters") contactFilters(a);
   else if (act === "ctab") { S.cTab = a.dataset.v; save(); render(); }
   else if (act === "oppedit") notYet("Editing an opportunity");
   else if (act === "otab") { S.oTab = a.dataset.v; save(); render(); }
   else if (act === "apgfilt") { S.apgFilter = a.dataset.v; save(); render(); }
   else if (act === "cmore") contactMore(a);
-  else if (act === "ofilt") { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } } /* a chip, or the review badge from any screen */
-  else if (act === "tfilt") { S.tFilter = a.dataset.v; save(); render(); }
+  else if (act === "ofilt") afterNet(a, () => { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } }); /* a chip, or the review badge from any screen */
+  else if (act === "tfilt") afterNet(a, () => { S.tFilter = a.dataset.v; save(); render(); });
   else if (act === "nafilt") { S.naFilter = a.dataset.v; save(); render(); }
   else if (act === "nascope") { S.naScope = a.dataset.v; save(); render(); }
-  else if (act === "rtab") openRecTab(a.dataset.s, a.dataset.id);
+  else if (act === "rtab") afterNet(a, () => openRecTab(a.dataset.s, a.dataset.id));
   else if (act === "rtabmore") moreTabs(a);
   else if (act === "rtabx") { const { s: k, id } = a.dataset; dropRecTab(k, id); if (S.screen === k && S.sel[k] === id) go("home"); else { save(); render(); } }
   else if (act === "hfcheck") hfCheckModal();
@@ -237,6 +241,7 @@ document.addEventListener("change", (e) => { const id = e.target.id;
     else navigator.geolocation.getCurrentPosition(pos => { S.settings.shareLocation = true; save(); G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; if (G.live) locStart(); toast("Location will be recorded in connection logs"); },
       err => { const t = document.getElementById("locTgl"); if (t) t.checked = false; toast("The phone didn't allow location" + (err && err.message ? " (" + err.message + ")" : "")); }, { enableHighAccuracy: true, timeout: 20000 }); }
   else if (id === "voiceOffTgl") { S.settings.voiceOff = e.target.checked; if (S.settings.voiceOff && G.live) endCall("voice turned off for the trial"); save(); render(); toast(S.settings.voiceOff ? "Voice is off. Type and tap everything." : "Voice is back on"); }
+  else if (id === "delayTgl") { if (e.target.checked) delete S.settings.instant; else S.settings.instant = true; save(); toast(e.target.checked ? "Server delay is on" : "Server delay is off: everything is instant"); }
   else if (id === "hintsTgl") { if (e.target.checked) delete S.settings.noHints; else S.settings.noHints = true; save(); toast(e.target.checked ? "Hints are on" : "Hints are off"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target.id === "userName" || e.target.id === "botName")) e.target.blur(); });
 function doRestart() { const keep = S.settings; if (G.live) endCall(); S = fresh(); seedActivity(S); S.seed2 = true; S.permFix1 = true; S.dataVersion = DATA_VERSION; S.settings.deviceId = keep.deviceId; S.settings.demoCode = keep.demoCode || ""; if (keep.voiceOff) S.settings.voiceOff = true; /* a keyboard trial stays one after a restart */ // a restart puts every setting back to its default (voice, assistant name, hints, first name); only the phone ID and code word stay

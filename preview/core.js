@@ -403,6 +403,15 @@ const DATA_VERSION = MIGRATIONS.length;
 if (!S.settings.voicePicked) S.settings.voice = "ara"; // Ara is the default until someone picks a voice in Settings
 // keyboard-only trial (Carverhill, Dec 12): voice controls stay on screen, greyed, and say so when tapped
 const voiceOff = () => !!S.settings.voiceOff;
+/* a pretend CRM server (Carverhill, Dec 12: "so users don't get spoiled"): a tapped save, record or list waits NET_MS with a spinner, as it will
+   against SpiceCRM. Taps only: voice saves and Ara's screens stay instant. Settings switch, on unless S.settings.instant; the last tap wins */
+const NET_MS = 100; let netWait = null; /* the tap still waiting: its timer and element */
+function afterNet(el, fn) {
+  if (S.settings.instant) return fn();
+  if (netWait) { clearTimeout(netWait.t); netWait.el?.classList.remove("netbusy"); } /* a second tap replaces the first: a double tap runs once, nothing tapped meanwhile is lost */
+  el?.classList.add("netbusy");
+  netWait = { el, t: setTimeout(() => { netWait = null; el?.classList.remove("netbusy"); fn(); }, NET_MS) };
+}
 const VOICE_OFF_NOTE = "Voice is turned off for this trial";
 const vmic = (n) => voiceOff() ? "" : mic(n); /* a mic icon on a button that would start a conversation */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
