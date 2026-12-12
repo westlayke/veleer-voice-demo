@@ -72,7 +72,7 @@ const ACTIONS = {
     fields: [
       { k: "forName", label: "Contact", fixed: true }, { k: "subject", label: "Subject" },
       { k: "status", label: "Status", type: "select", opts: MEET_STATUS, req: true }, ...F_WHEN(),
-      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", report: true },
+      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", report: true, head: "Interaction report <small>appears when Status is Held</small>" },
       { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true },
       ...F_NEXT().map(f => Object.assign(f, { report: true }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })),
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
@@ -98,14 +98,18 @@ const ACTIONS = {
       { k: "fund", label: "Entity of interest", type: "select", opts: ["", ...FUNDS] }, { k: "campaign", label: "Campaign of interest", type: "select", opts: (d) => ["", ...campaignsFor(d.fund)] }, { k: "potential", label: "Potential amount", type: "money" },
       { k: "notes", label: "Notes", type: "area" } ],
     top: "Saving starts it in Qualification, with the contact as its Investor. The entity, campaign, potential amount and notes are optional: fill them in now if you know them, or during Cultivation." }, // moving to Cultivation is always its own step (Move to Cultivation?, or defer with a reason)
-  plan: { title: "Add planned ask", saved: "Planned ask saved", saveLabel: "Save planned ask",
+  /* Plan the ask (Carverhill, Dec 11: the previous design, Screen Mockups Figure 16): heading is the screen's, title what Ara says */
+  plan: { title: "Add planned ask", heading: "Plan the ask", saved: "Planned ask saved", saveLabel: "Save planned ask", top: "Saving moves this opportunity to Ask Planning.",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
       { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true }, { k: "campaign", label: "Campaign", type: "select", opts: (d) => { const c = campaignsFor(d.fund); return c.length > 1 ? ["", ...c] : c; }, req: true },
-      { k: "plannedDate", label: "Planned ask date", type: "date", req: true }, { k: "amount", label: "Amount", type: "money", req: true },
-      { k: "askType", label: "Ask type", type: "select", opts: ASK_TYPES },
-      { k: "officer", label: "Gift officer", fixed: true }, { k: "participants", label: "Participants in the ask" } ],
-    pairs: [["plannedDate", "amount"]] },
+      { k: "plannedDate", label: "Planned ask date", type: "date", req: true }, { k: "amount", label: "Amount", type: "money", req: true, hint: (t) => askHint(t.contact) },
+      { k: "askType", label: "Ask type", type: "select", opts: ASK_TYPES, head: "Optional · can be filled in later" },
+      { k: "officer", label: "Gift officer", fixed: true }, { k: "participants", label: "Participants in the ask", ideas: () => [OFFICER, "Luis Ortega"], ideasLabel: "+ add from participants or staff", ideasAdd: true },
+      { k: "review", label: "Request manager review", shown: "Request manager review (optional for this organization)", type: "bool" } ],
+    pairs: [["fund", "campaign", "plannedDate", "amount"], ["askType", "officer", "participants"]],
+    check: (t) => askCheck(t.contact, t.opp),
+    left: "A reminder task will be created 7 days before the planned ask date." },
   ask: { title: "Interaction report · the ask", saved: "Ask recorded", saveLabel: "Save",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
@@ -197,12 +201,25 @@ const SEED_GIFTS = {
   "Ken Ito": [g("2025-10-02", 12000, "National C4", "Bank transfer"), g("2024-09-18", 10000, "National C4", "Bank transfer")],
   "Elena Vasquez": [g("2026-02-10", 2500, "National Federal PAC", "Credit card"), g("2025-06-04", 8000, "National C3", "Check"), g("2023-05-22", 5000, "National C3", "Check")]
 };
+/* Plan the ask's helps (Screen Mockups Figure 16): the amount's hint, and what to check before saving */
+function askHint(c) {
+  if (!c) return "";
+  const v = givingOf(c);
+  return [c.capacity && `capacity rating ${c.capacity} (${CAPACITY[c.capacity]})`, `lifetime giving ${money(v.lifetime)}`, v.largest && `largest gift ${money(v.largest)}`, v.last && `last gift ${money(v.last.amount)} (${fmtDate(v.last.date)})`].filter(Boolean).join(" · ");
+}
+function askCheck(c, o) {
+  if (!c) return "";
+  const pref = c.permCalls === false ? `${nameOf(c)}'s communication preference is no phone calls, so plan the ask in person.` : c.permEmail === false ? `${nameOf(c)}'s communication preference is no email.` : `${nameOf(c)} has no communication limits on file.`;
+  const left = openPledges(c.id).filter(x => x !== o).reduce((n, x) => n + pledgeLeft(x), 0);
+  return `${pref} Open pledge balance on other opportunities: ${left ? money(left) : "none"}.`;
+}
+const openPledges = (cid) => S.opps.filter(x => x.contactId === cid && x.pledge && x.pledge.status !== "Paid in full" && x.pledge.status !== "Written off");
+const pledgeLeft = (o) => Math.max(0, o.pledge.amount - (o.pledge.payments || []).reduce((n, p) => n + (p.amount || 0), 0));
 function givingOf(c) {
   const gs = (c.gifts || []).slice().sort((a, b) => b.date.localeCompare(a.date)), yr = todayISO().slice(0, 4);
   const sum = (l) => l.reduce((n, x) => n + (x.amount || 0), 0);
-  const o = S.opps.find(x => x.contactId === c.id && x.pledge && x.pledge.status !== "Paid in full" && x.pledge.status !== "Written off");
-  const pledgeLeft = o ? Math.max(0, o.pledge.amount - sum(o.pledge.payments || [])) : 0;
-  return { lifetime: sum(gs), ytd: sum(gs.filter(x => x.date.startsWith(yr))), last: gs[0] || null, count: gs.length, pledgeLeft };
+  const o = openPledges(c.id)[0];
+  return { lifetime: sum(gs), ytd: sum(gs.filter(x => x.date.startsWith(yr))), last: gs[0] || null, count: gs.length, pledgeLeft: o ? pledgeLeft(o) : 0, largest: Math.max(0, ...gs.map(x => x.amount || 0)) };
 }
 
 /* ---------- state ---------- */

@@ -21,7 +21,7 @@ ACTIONS.editContact = { title: "Edit contact", saved: "Changes saved", saveLabel
 ACTIONS.editInteraction = { title: "Edit interaction report", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.interaction.fields.filter(f => f.k !== "status" && f.k !== "subject"), pairs: [["date", "meetingType"]],
   left: "Every change is recorded in History. Marking it substantive needs a next step and its due date, which creates one Task. To change an existing next step, edit its task. A recorded ask is changed only by the Chief Gift Officer." };
 ACTIONS.editTask = { title: "Edit task", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.task.fields.filter(f => f.k !== "onOpp"), left: "Every change is recorded in History. Change the status from the task's status button." };
-ACTIONS.editPlan = { title: "Edit planned ask", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.plan.fields, pairs: ACTIONS.plan.pairs,
+ACTIONS.editPlan = { title: "Edit planned ask", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.plan.fields.filter(f => f.k !== "review"), pairs: ACTIONS.plan.pairs, /* review is asked for when the ask is planned */
   left: "A planned ask can be changed until the ask is recorded. Its reminder task moves with the planned date. Every change is recorded in History." };
 const EDITS = ["editContact", "editInteraction", "editTask", "editPlan"];
 // which saved item an edit is for: by id when tapped, otherwise the one the officer described (or the latest)
@@ -194,22 +194,25 @@ function fieldHTML(f, d, fromVoice) {
   else if (f.type === "date") input = `<input type="date" id="${id}" value="${esc(v || "")}">`;
   else if (f.type === "money") input = `<input type="text" inputmode="decimal" id="${id}" value="${v == null || v === "" ? "" : esc(f.num ? v : money(v))}">`;
   else input = `<input type="text" id="${id}" value="${esc(v)}" ${f.fixed ? "readonly" : ""}>`;
-  return `<div class="${cls}">${lab}${input}${check ? `<div class="cn">! Check this. ${esc(check)}</div>` : ""}</div>`;
+  const hint = f.hint && V && V.target ? f.hint(V.target) : "";
+  return `<div class="${cls}">${lab}${input}${hint ? `<div class="fhint">Hint: ${esc(hint)}</div>` : ""}${check ? `<div class="cn">! Check this. ${esc(check)}</div>` : ""}</div>`;
 }
 function draftHTML() {
   const A = ACTIONS[V.action], d = V.data, fv = V.fromVoice;
   const paired = new Set((A.pairs || []).flat());
   // every field shows, in form order (no "More details" fold)
-  let body = "", repHead = false;
+  let body = "";
   for (const f of A.fields) {
     if (f.when && !d[f.when]) continue; // shown only while its switch is on (texting permission source)
     if (f.report && notHeld(d)) continue; /* the interaction report: only for a held meeting or call */
-    if (f.report && !repHead) { repHead = true; body += `<div class="rephead">Interaction report <small>appears when Status is Held</small></div>`; }
     let unit = [f];
     if (paired.has(f.k)) { const pair = A.pairs.find(p => p[0] === f.k); if (!pair) continue; unit = pair.map(k => A.fields.find(x => x.k === k)); }
+    if (f.head) body += `<div class="rephead">${f.head}</div>`; /* a section heading before the field or its row */
     if (V.action === "opportunity" && f.k === "officer") { body += ownerField(); continue; } /* greyed: a Chief Gift Officer chooses (Carverhill, Dec 11) */
-    body += unit.length > 1 ? `<div class="two">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
-    if (f.ideas) body += `<div class="ideas"><span>Suggestions</span>${f.ideas.map(x => `<button type="button" class="idea" data-act="idea">${x}</button>`).join("")}</div>`;
+    body += unit.length > 1 ? `<div class="two n${unit.length}">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
+    unit.forEach(x => { if (x.ideas) body += `<div class="ideas"><span>${x.ideasLabel || "Suggestions"}</span>${(typeof x.ideas === "function" ? x.ideas() : x.ideas).map(i => `<button type="button" class="idea" data-act="idea" data-for="${x.k}"${x.ideasAdd ? ' data-add="1"' : ""}>${esc(i)}</button>`).join("")}</div>`; });
+    if (V.action === "plan" && f.k === "askType") body += `<div class="famline"><span>Family members expected at the ask</span><span class="ctick">✓ ${esc(nameOf(V.target.contact))}</span></div>
+      <div class="fld"><div class="lbl">Attachments</div><button type="button" class="attach" data-act="attach">+ Attach a proposed deck, proposal document or strategy notes</button></div>`; /* no households or files in the proof of concept */
     if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
     if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
   }
@@ -222,7 +225,7 @@ function draftHTML() {
   <div class="sb">
     ${G.live || typed ? "" : `<button type="button" class="vfill" data-act="voicefill">${mic(16)} Continue by voice</button>`}
     <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
-    ${dupe}
+    ${dupe}${A.check && V.target ? `<div class="note checkband"><b>Check before you save:</b> ${esc(A.check(V.target))}</div>` : ""}
     <form id="draftForm" novalidate>${body}</form>
     ${A.left ? `<div class="left">${esc(A.left)}</div>` : ""}
     <div class="err" id="draftErr" hidden></div>
@@ -250,7 +253,7 @@ function openForm(action, cid, item, pre) {
   if (target.route) action = target.route;
   let backTo = null; // Oct 28 (Carverhill): a form opened from the Tasks list goes back there on cancel; a save stays on the record
   if (action === "response" && target.opp && !(S.screen === "opp" && S.sel.opp === target.opp.id)) { backTo = S.screen === "tasks" ? "tasks" : null; S.sel.opp = target.opp.id; S.screen = "opp"; save(); render(); } // the task's link lands on the opportunity, with the form over it
-  V = { action, target, data: prefill(action, Object.assign({}, pre), target), fromVoice: new Set(), typed: true, backTo }; if (inlineForm(true)) S[S.screen === "opp" ? "oTab" : "cTab"] = "activities";
+  V = { action, target, data: prefill(action, Object.assign({}, pre), target), fromVoice: new Set(), typed: true, backTo }; if (inlineForm(true)) S[tabKey()] = INLINE_TAB[action];
   formEvent("FORM_OPEN"); renderOverlay(); spookyCue("creak");
   if (action === "response") focusField(document.getElementById("f_response")); // straight to the field the officer came for
   if (G.live) guide(`The officer opened the ${ACTIONS[action].title} form${target.contact ? " for " + nameOf(target.contact) : ""} by tapping. In a few words, say you see it and that they can tell you the details (you fill it in with ${toolFor(action)}).`);
@@ -314,13 +317,17 @@ function renderOverlay() {
   host.innerHTML = V ? `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(ACTIONS[V.action].title)}">${draftHTML()}</div></div>` : "";
 }
 /* a typed Meeting or call form on a computer opens inside the record's Activities tab, not over it (Carverhill, Dec 11: the previous design) */
-const inlineForm = (anyTab) => V.typed && V.action === "interaction" && wide() && (anyTab || S[S.screen === "opp" ? "oTab" : "cTab"] === "activities") && (S.screen === "opp" ? !!V.target.opp && S.sel.opp === V.target.opp.id : S.screen === "contact" && !!V.target.contact && S.sel.contact === V.target.contact.id);
+const INLINE_TAB = { interaction: "activities", plan: "fundraising" }; /* the forms that open inside a record on a computer, and on which tab */
+const tabKey = () => S.screen === "opp" ? "oTab" : "cTab";
+const inlineForm = (anyTab) => V.typed && !!INLINE_TAB[V.action] && wide() && (anyTab || curTab() === INLINE_TAB[V.action])
+  && (S.screen === "opp" ? !!V.target.opp && S.sel.opp === V.target.opp.id : S.screen === "contact" && V.action === "interaction" && !!V.target.contact && S.sel.contact === V.target.contact.id);
 function formClick(e) {
   const a = e.target.closest("[data-act]"); if (!a || !V) return;
   if (a.dataset.act === "close") { const back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); }
   else if (a.dataset.act === "voicefill") voiceFill();
   else if (a.dataset.act === "save") saveDraft();
-  else if (a.dataset.act === "idea") { const el = document.getElementById("f_nextStep"); if (el) { el.value = a.textContent; el.focus(); } }
+  else if (a.dataset.act === "idea") { const el = document.getElementById("f_" + a.dataset.for); if (el) { const v = el.value.trim(); el.value = a.dataset.add && v ? (v.split(/,\s*/).includes(a.textContent) ? v : v + ", " + a.textContent) : a.textContent; el.focus(); } }
+  else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
 }
 /* Status decides the rest: Held shows the interaction report, Planned hands over to Schedule a meeting (Google Calendar) */
 function statusChanged() {
@@ -494,7 +501,8 @@ const APPLY = {
   },
   plan(d, t) {
     const o = t.opp;
-    o.asks.unshift({ fund: d.fund, campaign: d.campaign, plannedDate: d.plannedDate, amount: d.amount, askType: d.askType || "Outright", participants: d.participants, status: "Planned" });
+    o.asks.unshift({ fund: d.fund, campaign: d.campaign, plannedDate: d.plannedDate, amount: d.amount, askType: d.askType || "Outright", participants: d.participants, status: "Planned", review: d.review ? "Requested" : "" });
+    if (d.review) log("Manager review requested for the planned ask", { contactId: o.contactId, oppId: o.id });
     if (d.fund) o.fund = d.fund; if (d.campaign) o.campaign = d.campaign; /* the opportunity carries the planned ask's entity and campaign (Oct 26: Ara read "entity not set" beside an ask to New Hampshire) */
     o.stage = "Ask Planning"; log(`Ask planned: ${money(d.amount)} for ${d.fund}, ${fmtDate(d.plannedDate)}. Moved to Ask Planning`, { contactId: o.contactId, oppId: o.id });
     const remind = addDays(d.plannedDate, -7); // the reminder is due seven days before the planned ask date

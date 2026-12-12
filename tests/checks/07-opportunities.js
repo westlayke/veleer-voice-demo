@@ -212,6 +212,25 @@ test("Move to Cultivation? (Dec 11, guide Figure 26): a panel under the stage ba
   st = await state(p); o = st.opps.find(x => x.id === st.sel.opp);
   ok(o.stage === "Cultivation" && !(await p.$(".cultp")) && await p.isVisible("text=Moved to Cultivation"), "one click didn't move it to Cultivation: " + o.stage);
 });
+test("Plan the ask (Dec 11, Screen Mockups Figure 16): on a computer it opens inside Fundraising with the check band and the amount's hint; the optional row, attachments and manager review; saving moves to Ask Planning with a reminder", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ruth Abernathy >> nth=0"); await p.waitForTimeout(400);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
+  ok(await p.isVisible(".askempty [data-form=plan]"), "a Cultivation opportunity with no ask doesn't offer + Add planned ask");
+  await p.tap(".askempty [data-form=plan]"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#app .inlineform .checkband") && !(await p.$("#overlay .sheet")), "Plan the ask didn't open inline with the check band");
+  ok(/Plan the ask/.test(await p.textContent("#app .inlineform")) && /Ask Planning/.test(await p.textContent("#app .inlineform")) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")), "the heading, the Ask Planning line or the amount's hint is missing");
+  ok(/Open pledge balance on other opportunities: none/.test(await p.textContent(".checkband")) && /Optional · can be filled in later/.test(await p.textContent("#app .inlineform")) && /7 days before the planned ask date/.test(await p.textContent("#app .inlineform")), "the check band, optional heading or reminder line is wrong");
+  await p.tap("#app .inlineform [data-act=attach]"); await p.waitForTimeout(200);
+  ok(await p.isVisible("text=Attachments are not in the proof of concept yet"), "Attachments didn't say it isn't built");
+  await p.tap("#app .inlineform .idea:has-text('Luis Ortega')"); await p.waitForTimeout(150);
+  ok(/Luis Ortega/.test(await p.inputValue("#f_participants")), "the participant chip didn't add Luis Ortega");
+  await p.selectOption("#f_fund", "National C3"); await p.waitForTimeout(200);
+  await p.fill("#f_plannedDate", "2027-01-20"); await p.fill("#f_amount", "50000"); await p.check("#f_review");
+  await p.tap("#app .inlineform [data-act=save]"); await p.waitForTimeout(500);
+  const st = await state(p), c = st.contacts.find(x => x.first === "Ruth"), o = st.opps.find(x => x.contactId === c.id);
+  ok(o.stage === "Ask Planning" && o.asks[0].review === "Requested" && st.tasks.some(t => t.oppId === o.id && /2027-01-13/.test(t.due)), "the save didn't move to Ask Planning with review and a reminder 7 days before: " + JSON.stringify([o.stage, o.asks[0], st.tasks.filter(t => t.oppId === o.id)]));
+  ok(await p.isVisible("text=Review requested") && st.history.some(h => /Manager review requested/.test(h.text)), "no Review requested pill or History line");
+});
 test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its text links to the response field, the answer or a gift marks it done", async (p) => {
   await signIn(p);
   // two open opportunities with a planned ask; the ask is recorded with the answer still to come

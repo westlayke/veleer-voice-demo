@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 9:59 PM",
+      "change": "Plan the ask back to the previous design (Screen Mockups Figure 16): on a computer the planned-ask form opens inside the opportunity's Fundraising tab under the tiles (Cancel and Save planned ask), on a phone full screen. It says saving moves the opportunity to Ask Planning, shows a yellow Check before you save band (communication preference and open pledge balance elsewhere), a hint under Amount (capacity, lifetime, largest and last gift), then an optional row (ask type, gift officer, participants with + add chips), family members expected at the ask, an Attachments box (not built yet), a Request manager review switch (Review requested pill and History line) and the reminder line. A Cultivation opportunity with no ask shows No ask yet with + Add planned ask.",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "Guide item 6.4: go with the previous design."
+    },
+    {
       "date": "Dec 11, 9:30 PM",
       "change": "Move to Cultivation back to the previous design (guide Figure 26): a Move to Cultivation? panel under the opportunity's stage bar with three ticks (accepted, rated, first substantive interaction), Move to Cultivation in one click and Defer..., with the line that the Chief Gift Officer sees the reason. Cultivation is drawn dashed once it is available; after a defer, clicking it brings the panel back. On a computer Defer asks for the reason and an optional Reconsider on date inside the panel; on a phone it opens its own form. The stage button stays Log interaction. Ara's voice draft is unchanged.",
       "area": "Opportunities",
