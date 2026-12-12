@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 11:34 AM",
+      "change": "Tidy-up, no visible change: the ten places that read the officer's last words each in their own way now use the one helper that already did it (officerLines).",
+      "area": "Code",
+      "requestedBy": "Carverhill",
+      "why": "\"Do the refactor\" (offered after the next-step choices build)"
+    },
+    {
       "date": "Dec 12, 11:23 AM",
       "change": "New contact: ⓘ notes on Capacity rating and Gift officer, like Ally and Do Not Contact. New visual check: every screen and form at three iPhone sizes with a pretend keyboard (WebKit on GitHub Actions, results on the visual-results branch).",
       "area": "Forms",

@@ -31,7 +31,7 @@ function noteWorkedOutDates(keys) {
 }
 // the officer's last words turn texting on or off ("texting is permitted", "you can text him", "no texts"), or null if they didn't mention texting
 function officerSaidTexting() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase().replace(/[’‘]/g, "'");
+  const t = (officerLines(1)[0] || "");
   if (!/\btext(s|ing|ed)?\b/.test(t)) return null;
   if (/\b(no|not|don't|do not|never|shouldn't|can't|cannot|off)\b/.test(t)) return false;
   return /\b(permit|permitted|allow|allowed|ok|okay|fine|yes|can|should|turn on|on|check|tick|agreed|sure)\b/.test(t) ? true : null;
@@ -44,7 +44,7 @@ function officerSaidNoEmail() { // their last two lines: the one that said so an
 }
 // seven or more digits in the officer's last line, said as figures or words ("two zero eight, five five five..."): a phone number the tool call should carry
 function officerSaidDigits() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase();
+  const t = (officerLines(1)[0] || "");
   const w = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
   const digits = t.split(/[^a-z0-9]+/).map(x => /^\d+$/.test(x) ? x : w[x] !== undefined ? w[x] : "").join("");
   return digits.length >= 7 ? digits : "";
@@ -60,7 +60,7 @@ function officerSummary() {
 }
 // an ask's answer said in everyday words ("he handed me the check"): Grok left it out and the form showed Awaiting (seen Oct 24)
 function officerResponse() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase().replace(/[’‘]/g, "'");
+  const t = (officerLines(1)[0] || "");
   if (/\b(no|not|didn't|declined|turned (me|us|it) down|passed)\b/.test(t)) return null;
   return /\b(handed (me|us|over)|gave (me|us) (a|the|his|her|their) check|wrote (me |us )?(a|the) check|said yes|agreed|accepted|committed|he's in|she's in|they're in|yes to)\b/.test(t) ? "Accepted" : null;
 }

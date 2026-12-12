@@ -361,7 +361,7 @@ function hfAnnounce() {
   const on = G.hands, line = on ? "Hands-free is on. I'll read back all the information on the form and save it when you say yes." : "Hands-free is off. You'll tap Save yourself again.";
   const q = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ") && !l.startsWith("App: ") && /\?$/.test(l.trim()));
   // the follow-up is in the same scripted line: the form's last question, or what they'd like to do (Oct 25: a second turn after the line never came)
-  const askedFor = /\b(contact|opportunity|interaction|meeting|task|ask|pledge|gift|payment|report|log|record|create|add|plan|new)\b/i.test(((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "")); // "hands-free, then a new contact": no "what would you like to do?" (Oct 25)
+  const askedFor = /\b(contact|opportunity|interaction|meeting|task|ask|pledge|gift|payment|report|log|record|create|add|plan|new)\b/i.test(officerLines(1)[0] || ""); // "hands-free, then a new contact": no "what would you like to do?" (Oct 25)
   const text = `${line} ${V && ACTIONS[V.action] ? (q ? (q.replace(/^[^:]+: /, "").trim().match(/[^.!?]*\?$/) || [""])[0].trim() : "") : askedFor ? "" : "What would you like to do?"}`.trim();
   const go = hfSwitchLine(on).replace(/^Say "[^"]*"\.?\s*Then,?\s*/, "");
   const said = SCRIPTED() === "fewer" ? "Then" : `The app just said "${text}" in your voice; don't say it again.`; /* the middle path: Ara says the line herself, then carries on */
@@ -485,7 +485,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
       return; }
   const A = ACTIONS[V.action];
   // the optional questions are still going (Oct 24: Ara jumped to the read-back before the amount and notes)
-  const lastSaid = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
+  const lastSaid = (officerLines(1)[0] || "");
   if (V.opt && V.opt.cur && optNext() && !(lastSaid && (hfYes(lastSaid) || /\bsave\b/i.test(lastSaid)))) { const st = optNext(); /* the officer can save at any optional question (the policy); Ara jumping ahead on her own still waits */
     V.opt.cur = st.k;
     toolReply(callId, { ok: false, saved: false, field: st.k, ask_exactly: `Not yet, a couple of questions first. ${optQuestion(st, optWho())}`, error: "The optional questions aren't finished; the app asked the next one. After the answer, call optional_fields with step answer (or skip or stop)." });
@@ -504,7 +504,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (nc) { const cur = readDraft(); cur.nextStep = nc.nextStep; if (normDate(nc.nextDue)) cur.nextDue = normDate(nc.nextDue);
     ["nextStep", "nextDue"].forEach(k => V.fromVoice.add(k)); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `next step "${nc.nextStep}": the officer said yes to it`); }
   { const d = readDraft(); if (wantsNextStep(V.action, d, V.target) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)) && !V.nextSkipped) {
-    if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
+    if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = (officerLines(1)[0] || "");
       const fa = V.askedFollow ? followAnswer(last) : null;
       if (V.askedFollow && fa === "yes") { const cur = readDraft(); cur.nextStep = s.text; cur.nextDue = s.due; V.fromVoice.add("nextStep"); V.fromVoice.add("nextDue"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `follow-up task "${s.text}" by ${fmtDate(s.due)}, the officer said yes to the suggestion`); }
       else if (V.askedFollow === "own" || fa === "no") { V.askedFollow = "own";
@@ -514,7 +514,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
       else { V.askedFollow = true;
         toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${FOLLOW_Q(V.target)}`, error: `Not read back yet: the app asked the officer whether to use the suggested follow-up task "${s.text}" due ${s.due}, yes or no. If they say yes (any short answer that isn't a no), call the draft tool with exactly that nextStep and nextDue ${s.due}; if they say no, the app asks for their own words and date, use those.` });
         return; } }
-    else { nextAnswerByAra(); const last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9), na = V.askedNext ? followAnswer(last) : null; /* the same yes-or-no rule as the follow-up suggestion */
+    else { nextAnswerByAra(); const last = (officerLines(1)[0] || ""), na = V.askedNext ? followAnswer(last) : null; /* the same yes-or-no rule as the follow-up suggestion */
       if (V.askedNext && na === "no") { V.nextSkipped = true; act("step", "The officer said no to setting a next step now: the report goes on without one"); }
       else if (V.askedNext === "own" || na === "yes") { V.askedNext = "own";
         toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${NEXT_OWN_Q}`, error: "Not read back yet: the officer said yes to setting the next step, so the app asked what the step is and when it's due. After the answer, call the draft tool with nextStep and nextDue in their words." });

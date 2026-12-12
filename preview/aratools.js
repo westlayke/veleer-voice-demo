@@ -5,7 +5,7 @@ function takeNextConfirm(action) { const nc = V && V.action === action && V.next
   V.nextConfirm = null; return followAnswer(officerLines(1)[0] || "") === "yes" ? nc : null; }
 // the officer's yes or no to the next-step question, whoever asked it (Oct 31: Ara asked it from still_needed and the yes was lost); a no skips the step for this report
 function nextByAra() { if (typeof nextAnswerByAra === "function") nextAnswerByAra(); if (!V || V.askedNext !== true || !NEXT_ASKED_RE.test(askedBefore(2))) return null; /* only an answer given right after the question */
-  const a = followAnswer(((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9));
+  const a = followAnswer((officerLines(1)[0] || ""));
   if (a === "no") { V.nextSkipped = true; act("step", "The officer said no to setting a next step now: the report goes on without one"); } else if (a === "yes") { V.askedNext = "own"; act("step", "The officer said yes to setting the next step now"); }
   return a; }
 // Ara's tools: what the app does when Ara calls a lookup, an app action or a draft form (loaded after voice.js, sharing its scope)
@@ -407,7 +407,7 @@ function draftTool(callId, name, data) {
     (data._moved = data._moved || []).push(`The officer changed the amount asked, so ${money(data.amount)} is now the Amount asked (not an agreed amount).`); }
   // the app suggested the follow-up wording and the officer said yes: that wording counts as said (the evidence rule would otherwise drop words Ara spoke)
   let followKeep = null;
-  if (tool.action === "ask" && V && V.action === "ask" && V.askedFollow) { const s = followUpSuggestion(target), last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
+  if (tool.action === "ask" && V && V.action === "ask" && V.askedFollow) { const s = followUpSuggestion(target), last = (officerLines(1)[0] || "");
     if (last && followAnswer(last) === "yes" && (!String(data.nextStep || "").trim() || data.nextStep === s.text)) { followKeep = { nextStep: s.text, nextDue: data.nextDue || s.due }; delete data.nextStep; delete data.nextDue; vlog(`${name}: follow-up task "${s.text}" by ${s.due}: the officer said yes to the app's suggestion`); } }
   // every value must trace to the officer's words, a $0 amount, an invented rating and the interaction report's substantive flag, next step and outcome included (validate.js)
   if (data.fund) { const f = fundFromSpoken(data.fund); if (f !== data.fund) { vlog(`${name}: entity "${data.fund}" -> ${f}`); data.fund = f; } } /* before the evidence rule, so a spoken name already on the form as the record name counts as already there (12:09 AM call, Nov 1) */
@@ -441,7 +441,7 @@ function draftTool(callId, name, data) {
   // the officer named a state: its entities are known, so the app fills in a single one or names exactly the ones there (Oct 25: Ara offered Pennsylvania for New Hampshire)
   let stateNote = "";
   if ((tool.action === "opportunity" || tool.action === "plan") && !data.fund && !(V && V.action === tool.action && V.data && V.data.fund)) {
-    const last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase();
+    const last = (officerLines(1)[0] || "");
     const st = [...new Set(Object.values(ENTITY_STATE).filter(Boolean))].find(s => last.includes(s.toLowerCase()));
     if (st) { const hits = FUNDS.filter(f => ENTITY_STATE[f] === st); if (hits.length === 1) { data.fund = hits[0]; vlog(`${name}: entity ${hits[0]} from the state the officer named`); } else stateNote = ` The officer named ${st}, which has exactly these entities: ${hits.join(", ")}. Ask which one of those, and name no other.`; } }
   const said = Object.keys(data).filter(k => data[k] !== null && data[k] !== "" && data[k] !== undefined);
