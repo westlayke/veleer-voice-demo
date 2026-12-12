@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 8:10 AM",
+      "change": "Opportunity Actions menu: Close as lost… (lost reason from a list, optional note; closes as Closed Lost and ends its open next steps), Add note (a dated note shown under Activities and in History, also on the board card menu), Add participant (name and role, shown under People and details) and Move stage back… (stage and reason; waits for the Chief Gift Officer's approval, shown on the record) now work. An opportunity assigned and not yet accepted greys every action until it is accepted.",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill reviewed the keyboard-trial walk-through and asked to fix all the bugs it found and do the refactor: 'Go ahead and make all of these changes and do the refactor on preview'"
+    },
+    {
+      "date": "Dec 12, 8:10 AM",
+      "change": "Fixes from the keyboard trial walk-through: typed saves are no longer marked 'via voice' in History, Interactions or on board cards; Record the ask's form is titled Record the ask; the confetti and balloons stop when the next form opens; the 'add this before saving' note goes once you type; Back from a search result returns to the results; a hidden script error on Record pledge is gone. Accept and Decline on an assignment now save like every other form (same checks, History and Undo).",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill reviewed the keyboard-trial walk-through and asked to fix all the bugs it found and do the refactor: 'Go ahead and make all of these changes and do the refactor on preview'"
+    },
+    {
       "date": "Dec 12, 7:14 AM",
       "change": "Keyboard-only trial: Settings has a 'Turn voice off' switch, and the address ending in #keyboard turns it on (it stays on after a restart). The mic in the phone tab bar and the computer top row, the welcome's mic and 'Say it instead', Hear the overview, Continue by voice and the voice sections of Settings stay on screen, greyed; a tap shows 'Voice is turned off for this trial' and starts nothing. A first visit opens on the typed name, a 'Try it' opens the form to type, and Log the call opens a typed report. Prepare on meetings still starts its briefing, and the mic ends it.",
       "area": "Voice",

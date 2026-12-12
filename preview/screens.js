@@ -1,7 +1,7 @@
 "use strict";
 // Citizens VCRM demo: screens, phone calls and task statuses. Loaded in order by the page; all files share one scope.
 /* ---------- screens ---------- */
-const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
+const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; G.fromSearch = s !== "contact" && s !== "opp" ? null : S.screen === "search" ? S.sel[s] : G.fromSearch; /* the record opened from the search results */ if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
 // the computer top row's tabs (Carverhill, Dec 11): Home, then a tab for each record opened, which goes when its × is clicked, as SpiceCRM's own tabbed navigation works
 const REC_TABS_MAX = 6;
 const dropRecTab = (s, id) => (S.recTabs = (S.recTabs || []).filter(x => !(x.s === s && x.id === id)));
@@ -12,7 +12,7 @@ function recTabs() {
     return `<span class="gtab rtab${on ? " on" : ""}"><button type="button" data-act2="rtab" data-s="${t.s}" data-id="${t.id}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button><button type="button" class="rtx" data-act2="rtabx" data-s="${t.s}" data-id="${t.id}" aria-label="Close ${esc(name)}">×</button></span>`; }).join("");
 }
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
-const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings" }; // iPhone-style back button shows where it goes
+const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // iPhone-style back button shows where it goes
 // Christmas mode: a wreath in the top row on Home, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
 const WREATH = '<span class="wreath" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="19" r="12" fill="none" stroke="#1f6b39" stroke-width="7"/><circle cx="20" cy="19" r="12" fill="none" stroke="#3f9a55" stroke-width="3" stroke-dasharray="2 4"/><g fill="#d4202f"><circle cx="11" cy="13" r="1.8"/><circle cx="29" cy="12" r="1.8"/><circle cx="31" cy="24" r="1.8"/><circle cx="9" cy="25" r="1.8"/></g><path d="M20 31l-6 6 2-8zM20 31l6 6-2-8z" fill="#c62f3b"/><circle cx="20" cy="30.5" r="2.6" fill="#e0303e"/></svg></span>';
 // Spooky mode's skeleton visitor: an original drawing (a tall, thin skeleton in a pinstripe suit with a bat bow tie), not a licensed character (Carverhill asked for a Jack Skellington picture on Oct 26; the retailer's product photo can't go in a public app)
@@ -41,6 +41,7 @@ window.addEventListener("click", (e) => { if (voiceOff() && !G.live && e.target.
 const micBtn = () => `<button class="micbtn vc ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
 function topbar(title, back, home) {
   if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
+  else if (G.fromSearch && G.fromSearch === S.sel[S.screen]) back = "search"; /* opened from the search results: Back returns to them */
   const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
@@ -557,11 +558,13 @@ function callPromptModal(c) {
     <a class="btn blue" href="${telOf(c)}" data-call="${c.id}">${PHONE_SVG} Call</a><button class="btn quiet" id="cpX">Cancel</button></div></div>`;
   document.getElementById("cpX").onclick = () => { h.innerHTML = ""; };
 }
+/* notes (guide: Note, Add note) show among the activities as rows of their own kind */
+const notesOf = (keep) => (S.notes || []).filter(keep).map(n => ({ id: n.id, contactId: n.contactId, date: n.date, type: "Note", summary: n.text, kind: "note", via: n.via }));
 function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
   return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
-  ${l.length ? l.map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${i.example ? "" : `<span class="via">${mic(11)} via voice</span>`}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}</section>`;
+  ${l.length ? l.map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" || i.kind === "note" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}</section>`;
 }
 // the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
 // on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
@@ -595,7 +598,7 @@ function contactScreen() {
       : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
   const closed = cOpps.filter(x => x.stage === "Closed");
   const oppsTab = oppCard + apgPanel(c) + (closed.length ? `<section class="panel"><div class="ph"><h2>Closed opportunities</h2><span class="meta">${closed.length}</span></div>${closed.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : "");
-  const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints, true, "Past activities") + historyPanel(x => x.contactId === c.id);
+  const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints.concat(notesOf(n => n.contactId === c.id)), true, "Past activities") + historyPanel(x => x.contactId === c.id);
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
   const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || ""))}${kv("Gift officer", esc(OFFICER))}
     ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}</dl>
@@ -688,22 +691,20 @@ function assignPanel(o) {
   if (!awaitingReview(o)) return "";
   return `<div class="cultp" role="region" aria-label="Accept this opportunity?"><h3><span class="cq" aria-hidden="true">?</span>Accept this opportunity?</h3>
     <div class="cticks"><span class="ctick">Assigned to you by ${esc(o.assignedBy)}${o.assignedOn ? " on " + fmtDate(o.assignedOn) : ""}</span></div>
-    ${G.asgOpp === o.id ? `<div class="cdefer"><label class="lbl" for="asgReason">Reason for declining<span class="req">*</span></label><textarea id="asgReason" rows="2"></textarea><div class="err" id="asgErr" hidden></div>
+    ${G.asgOpp === o.id ? `<div class="cdefer"><label class="lbl" for="f_reason">Reason for declining<span class="req">*</span></label><textarea id="f_reason" rows="2"></textarea><div class="err" id="draftErr" hidden></div>
       <div class="cbtns"><button type="button" class="btn blue" data-act2="asgsave">Decline</button><button type="button" class="btn out" data-act2="asgcancel">Cancel</button></div></div>`
     : `<div class="cbtns"><button type="button" class="btn blue" data-act2="asgaccept">Accept</button><button type="button" class="btn out" data-act2="asgdecline">Decline…</button><span class="cnote">Declining sends it back to ${esc(o.assignedBy)} with your reason</span></div>`}</div>`;
 }
+/* Accept and Decline save through the forms' one save (drafts.js saveDraft, APPLY.assign): the same checks, History, undo and telling Ara as every form */
 function assignAct(act) {
   const o = oppById(S.sel.opp); if (!o || !awaitingReview(o)) return;
-  const ids = { contactId: o.contactId, oppId: o.id };
-  if (act === "asgaccept") { o.acceptedOn = todayISO(); G.asgOpp = null; log(`Accepted ${o.name}, assigned by ${o.assignedBy}`, ids, false); const h = S.history[0]; save(); render();
-    toast(`${o.name} accepted`, () => { delete o.acceptedOn; S.history = S.history.filter(x => x !== h); save(); render(); }); }
-  else if (act === "asgdecline") { G.asgOpp = o.id; render(); const r = document.getElementById("asgReason"); if (r) r.focus(); }
-  else if (act === "asgcancel") { G.asgOpp = null; render(); }
-  else if (act === "asgsave") { const reason = document.getElementById("asgReason").value.trim();
-    if (!reason) { const e = document.getElementById("asgErr"); e.hidden = false; e.textContent = "Add the reason before declining."; return; }
-    const at = S.opps.indexOf(o); S.opps.splice(at, 1); dropRecTab("opp", o.id); G.asgOpp = null; /* back to whoever assigned it: it leaves this officer's lists */
-    log(`Declined ${o.name} and sent it back to ${o.assignedBy}: ${reason}`, { contactId: o.contactId }, false); const h = S.history[0]; go("board");
-    toast(`${o.name} sent back to ${o.assignedBy}`, () => { S.opps.splice(at, 0, o); S.history = S.history.filter(x => x !== h); S.sel.opp = o.id; go("opp"); }); }
+  if (V) { toast("Save or close the open form first."); return; } /* the save below uses the one open-form slot */
+  if (act === "asgdecline") { G.asgOpp = o.id; render(); const r = document.getElementById("f_reason"); if (r) r.focus(); return; }
+  if (act === "asgcancel") { G.asgOpp = null; render(); return; }
+  const t = { contact: contactById(o.contactId), opp: o }, open = G.asgOpp;
+  V = { action: "assign", target: t, data: prefill("assign", { decision: act === "asgaccept" ? "Accept" : "Decline" }, t), fromVoice: new Set(), typed: true };
+  G.asgOpp = null;
+  if (!saveDraft()) { V = null; G.asgOpp = open; } /* not saved (no reason): the panel stays open with the note */
 }
 /* Move to Cultivation? (Carverhill, Dec 11: the previous design, guide Figure 26): a panel under the stage bar, not a pop-up.
    One click moves; Defer asks for a reason inside the panel on a computer, on its own form on a phone */
@@ -734,6 +735,7 @@ function oppScreen() {
   if (o.stage === "Closed") alert = o.closed === "Lost" ? `<span class="alert warn">Closed Lost${o.lostReason ? ": " + esc(o.lostReason) : ""}</span>` : `<span class="alert ok">Closed Won${o.gift ? " · gift of " + money(o.gift.amount) + " received" : o.pledge && o.pledge.implied ? " · implied commitment, gift received" : o.pledge && o.pledge.outright ? " · agreed gift received" : o.pledge && o.pledge.payments ? " · first gift on the pledge received" : ""}</span>`;
   if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${moneyC(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
+  if (backWaits(o)) alert += `${alert ? " " : ""}<span class="alert info">Move back to ${esc(o.stageBack.to)} waiting for the Chief Gift Officer's approval</span>`;
   const { outright } = stageAction(o, a);
   const pb = oppPrimary(o), btn = awaitingReview(o) ? `<button class="btn blue" data-act2="asgaccept">Accept</button>` : pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : ""; /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
   const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
@@ -754,11 +756,11 @@ function oppScreen() {
   const nopledge = o.stage === "Ask Made" && !p && !(V && V.inline && V.action === "pledge") ? `<section class="panel"><div class="ph"><h2>Pledges and installments</h2><span class="meta">None yet</span></div>
     <div class="empty askempty">Recording the pledge moves the opportunity to Commitment.<button type="button" class="btn out" data-form="pledge" data-cid="${c.id}">Record pledge</button><button type="button" class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button></div></section>` : "";
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-  const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", "None yet")}
+  const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
     ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
   const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet <button type="button" class="btn out" data-form="plan" data-cid="${c.id}">+ Add planned ask</button></div>` : "";
   const fund = commit + noAsk + asks + nopledge + people;
-  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)), true);
+  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
   const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
   if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
@@ -804,7 +806,7 @@ function boardScreen() {
     const os = show.filter(o => o.stage === s);
     return `<div class="col"><h3>${s} <span>${os.length}</span></h3><div style="display:flex;flex-direction:column;gap:6px">${os.map(o => { const a = latestAsk(o);
       const amt = oppAmountText(o, a);
-      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><button type="button" class="cmenu" data-cardmenu="${o.id}" aria-label="More for ${esc(o.name)}">•••</button><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${o.example ? "" : `<span class="via">${mic(11)} added by voice</span>`}</div>`; }).join("")}</div></div>`;
+      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><button type="button" class="cmenu" data-cardmenu="${o.id}" aria-label="More for ${esc(o.name)}">•••</button><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${(o.via ?? !o.example) ? `<span class="via">${mic(11)} added by voice</span>` : ""}</div>`; }).join("")}</div></div>`;
   }).join("")}</div></div>
   <div class="empty" style="font-size:12.5px">Cards move only when something is recorded. Swipe sideways to see every stage.</div></section></main>`;
 }
@@ -817,22 +819,23 @@ function popMenu(btn, label, items) {
   h.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { h.innerHTML = ""; items[b.dataset.pm][1](); });
 }
 const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; /* as tapping a board card does (guide.js) */
-// Add note waits for a note form (guide v1.13); money and stage actions stay on the record (guide v1.14)
+// money and stage actions stay on the record (guide v1.14); an assignment not yet accepted opens only
 function cardMenu(btn) {
-  const o = oppById(btn.dataset.cardmenu); if (!o) return;
-  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId)], ["Add task", () => openForm("task", o.contactId)], null, ["Open opportunity", () => openOppFrom(o)]]);
+  const o = oppById(btn.dataset.cardmenu); if (!o) return; const wait = awaitingReview(o);
+  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId), wait], ["Add task", () => openForm("task", o.contactId), wait], ["Add note", () => openForm("note", o.contactId, o.id), wait], null, ["Open opportunity", () => openOppFrom(o)]]);
 }
 // the opportunity's Actions menu (Carverhill, Dec 11: the previous design's list, always the same items; one that doesn't fit the stage is greyed,
-// one the proof of concept doesn't have yet says so)
+// one the proof of concept doesn't have yet says so). An assignment not yet accepted greys them all: Accept or Decline comes first (guide v1.17)
+const backWaits = (o) => !!o.stageBack && o.stageBack.from === o.stage; /* a move back waits for approval until the stage changes another way */
 const notYet = (what) => toast(`${what} is not in the proof of concept yet.`);
 function oppActions(btn) {
   const o = oppById(btn.dataset.oppactions), c = o && contactById(o.contactId); if (!c) return;
-  const open = o.stage !== "Closed", fits = (act) => { const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
+  const wait = awaitingReview(o), open = o.stage !== "Closed" && !wait, fits = (act) => { const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
   /* the forms work on the contact's open opportunity, so a closed record greys them all */
-  const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
+  const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id, o.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
   popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
-    form("Add interaction report", "interaction", true), form("Add task", "task", true), later("Add note", true), later("Add participant", open), null,
-    later("Move stage back…", open && STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning")), later("Close as lost…", open), later("New opportunity from this one", !open)]);
+    form("Add interaction report", "interaction", true), form("Add task", "task", true), ["Add note", () => openForm("note", c.id, o.id), wait] /* a note also goes on a closed opportunity */, form("Add participant", "participant", true), null,
+    form("Move stage back…", "stageBack", STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning") && !backWaits(o)), form("Close as lost…", "closeLost", true), later("New opportunity from this one", o.stage === "Closed")]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */

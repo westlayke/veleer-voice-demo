@@ -34,7 +34,7 @@ test("Evidence rule: every pick-list option, flag, amount and date is kept when 
     const fails = []; let n = 0;
     const judge = (action, f, v, lines, data) => fieldEvidence(action, f, v, Object.assign({}, data || {}), lines.map(l => l.toLowerCase()));
     const seen = new Set();
-    Object.entries(ACTIONS).forEach(([action, A]) => A.fields.forEach(f => {
+    Object.entries(ACTIONS).filter(([, A]) => !A.typedOnly).forEach(([action, A]) => A.fields.forEach(f => { /* typed-only forms (Actions menu, Accept / Decline) have no voice */
       if (f.fixed || EVIDENCE_SKIP.has(f.k)) return;
       const key = action + ":" + f.k; if (seen.has(key)) return; seen.add(key);
       const unsaidIs = (v, data, why) => { n++; if (judge(action, f, v, NEUTRAL, data) !== false) fails.push(`${action}.${f.k} = ${JSON.stringify(v)} kept with nothing said${why || ""}`); };

@@ -65,8 +65,12 @@ test("Review badge (guide v1.17): in the top row on a phone and a computer, it c
   await p.tap("main >> text=Daniel Reyes"); await p.waitForTimeout(350);
   ok(await p.isVisible("text=Assigned to you by Luis Ortega") && !(await p.$("[data-form=interaction].btn.blue")), "Daniel's record doesn't offer Accept or Decline in place of the stage button");
   await p.tap("[data-act2=asgdecline]"); await p.tap("[data-act2=asgsave]"); await p.waitForTimeout(200);
-  ok(await p.isVisible("#asgErr"), "a decline with no reason was taken");
-  await p.fill("#asgReason", "Outside my region"); await p.tap("[data-act2=asgsave]"); await p.waitForTimeout(350);
+  ok(await p.isVisible("#draftErr"), "a decline with no reason was taken");
+  ok((await p.$$eval(".cmpop", x => x.length)) === 0 && await p.evaluate(() => { const o = S.opps.find(x => /Reyes/.test(x.name)); return awaitingReview(o); }), "the refused decline changed the assignment");
+  await p.type("#f_reason", "O"); ok(!(await p.isVisible("#draftErr")), "the decline note stayed after a reason was typed (keyboard trial, Dec 12)");
+  await p.tap("main [data-oppactions]"); await p.waitForTimeout(200);
+  ok((await p.$$eval(".cmpop [data-pm]", bs => bs.filter(b => !b.disabled).length)) === 0, "an assignment not yet accepted left Actions open"); await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(150);
+  await p.fill("#f_reason", "Outside my region"); await p.tap("[data-act2=asgsave]"); await p.waitForTimeout(350);
   ok(await titleOf(p) === "Opportunities" && !(await state(p)).opps.some(o => /Reyes/.test(o.name)) && (await badge()).n === "", "a declined assignment stayed with the officer");
   await p.tap("#undoBtn"); await p.waitForTimeout(350);
   ok(await titleOf(p) === "Opportunity" && (await badge()).n === "1" && !(await state(p)).history.some(h => /^Declined/.test(h.text)), "Undo didn't bring the assignment back");

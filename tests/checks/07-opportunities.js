@@ -236,7 +236,7 @@ test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeti
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
   await p.tap("main .sbtns .btn:has-text('Record the ask')"); await p.waitForTimeout(300);
   const F = "#app .inlineform";
-  ok(await p.isVisible(F + " #f_includesAsk:checked") && /Meeting or call/.test(await p.textContent(F)) && await p.inputValue(F + " #f_outcome") === "Ask made" && await p.isDisabled(F + " #f_nextStep"), "Record the ask didn't open the Meeting or call form inline with the ask ticked and the next step waiting");
+  ok(await p.isVisible(F + " #f_includesAsk:checked") && /Record the ask/.test(await p.textContent(F)) && await p.inputValue(F + " #f_outcome") === "Ask made" && await p.isDisabled(F + " #f_nextStep"), "Record the ask didn't open its form inline with the ask ticked and the next step waiting");
   ok(/\$40,000 · /.test(await p.inputValue(F + " #f_askLine")) && !(await p.$(F + " .fbox.counter")), "the planned ask line is missing, or the counter shows before Countered");
   await p.fill(F + " #f_subject", "Lunch at the Harbor Grill"); await p.selectOption(F + " #f_meetingType", "In person");
   await p.selectOption(F + " #f_response", "Countered"); await p.waitForTimeout(250);
@@ -362,14 +362,14 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
     MIGRATIONS[6](st); return st.tasks.map(t => [t.oppId, t.text, t.due]); });
   ok(mig.length === 2 && mig[0][1] === "Check on the answer to the $8,000 ask" && mig[0][2] === "2026-10-24" && mig[1][1] === "Check on the answer to the $30,000 ask" && mig[1][2] === "2026-10-24", "the data upgrade didn't add or rename the check tasks: " + JSON.stringify(mig));
 });
-test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Open opportunity; the card itself still opens", async (p) => {
+test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Add note (Dec 12), Open opportunity; the card itself still opens", async (p) => {
   await signIn(p); await tab(p, "Opportunities");
   await p.tap('.seg button:has-text("Board")'); await p.waitForTimeout(250);
   const n = (await p.$$("main .card[data-opp]")).length;
   ok(n > 0 && (await p.$$("main .card .cmenu")).length === n, "not every board card has a menu button");
   await p.tap("main .card .cmenu >> nth=0"); await p.waitForTimeout(200);
   const items = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim()));
-  ok(items.join("|") === "Add interaction report|Add task|Open opportunity", "menu items: " + items.join("|"));
+  ok(items.join("|") === "Add interaction report|Add task|Add note|Open opportunity", "menu items: " + items.join("|"));
   ok(await titleOf(p) === "Opportunities", "the menu button opened the card");
   await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
@@ -394,7 +394,7 @@ test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list,
   t = await items("Okafor");
   ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Add interaction report|Add task|Add note|Add participant|-Move stage back…|Close as lost…|-New opportunity from this one", "Qualification: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Close as lost")'); await p.waitForTimeout(250);
-  ok(/Close as lost is not in the proof of concept yet/.test(await p.textContent("body")), "an action the proof of concept lacks didn't say so");
+  ok(await p.isVisible('#overlay h3:has-text("Close as lost")'), "Close as lost didn't open its form"); await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
   await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); await p.tap('.cmpop [data-pm]:has-text("Record gift")', { force: true }); await p.waitForTimeout(200);
   ok(!(await p.isVisible("#overlay h3")), "a greyed item opened a form");
 });
@@ -404,5 +404,37 @@ test("Create opportunity: a changed name is kept and the opportunity starts in Q
   await p.waitForTimeout(300);
   await p.fill("#f_name", "Okafor family - 2026"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   ok(await p.evaluate(() => S.opps.some(o => o.name === "Okafor family - 2026" && o.stage === "Qualification")), "a changed opportunity name was not saved, or it did not start in Qualification");
+});
+
+test("The Actions menu's other items (Carverhill, Dec 12): Add note, Add participant, Move stage back (waits for the Chief Gift Officer) and Close as lost (needs a lost reason); typed saves are not marked via voice; Back from a search result; the celebration stops when a form opens", async (p) => {
+  await signIn(p);
+  const open = async (last, label) => { await p.evaluate((l) => { const c = S.contacts.find(x => x.last === l); S.sel.opp = S.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
+    await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); await p.tap(`.cmpop [data-pm]:has-text("${label}")`); await p.waitForTimeout(300); };
+  const saveBtn = "#overlay [data-act=save], main [data-act=save]";
+  await open("Ito", "Add note"); await p.fill("#f_notes", "Board member says he is selling his firm"); await p.tap(saveBtn); await p.waitForTimeout(300);
+  let st = await state(p), ken = st.opps.find(o => /Ito/.test(o.name));
+  ok((st.notes || []).length === 1 && st.notes[0].oppId === ken.id && st.history[0].text.startsWith("Note added") && !st.history[0].via, "Add note didn't save a typed note on the opportunity: " + JSON.stringify(st.history[0]));
+  ok(await p.isVisible("main >> text=Board member says he is selling his firm") && !(await p.isVisible("main .row:has-text('Board member says') .via")), "the note isn't among the activities, or is marked via voice");
+  await open("Ito", "Add participant"); await p.fill("#f_name", "Mei Ito"); await p.selectOption("#f_role", "Household member"); await p.tap(saveBtn); await p.waitForTimeout(300);
+  ok(await p.isVisible("main >> text=Mei Ito (Household member)"), "the participant isn't under People and details");
+  await open("Ito", "Move stage back"); const opts = await p.$$eval("#f_toStage option", os => os.map(o => o.value).filter(Boolean));
+  ok(opts.join("|") === "Qualification|Cultivation|Ask Planning", "Move back offers: " + opts.join("|"));
+  await p.selectOption("#f_toStage", "Ask Planning"); await p.fill("#f_reason", "The ask was recorded on the wrong opportunity"); await p.tap(saveBtn); await p.waitForTimeout(300);
+  st = await state(p); ken = st.opps.find(o => /Ito/.test(o.name));
+  ok(ken.stage === "Ask Made" && ken.stageBack && ken.stageBack.to === "Ask Planning" && await p.isVisible("text=Move back to Ask Planning waiting for the Chief Gift Officer's approval"), "a move back didn't wait for approval");
+  await p.tap("main [data-oppactions]"); await p.waitForTimeout(200);
+  ok(await p.isDisabled('.cmpop [data-pm]:has-text("Move stage back")'), "a second move back could be asked while one waits"); await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(150);
+  await open("Okafor", "Close as lost"); await p.tap(saveBtn); await p.waitForTimeout(200);
+  ok(await p.isVisible("#draftErr") && /Lost reason/.test(await p.textContent("#draftErr")), "Close as lost saved without a lost reason");
+  await p.selectOption("#f_lostReason", "No response"); await p.fill("#f_notes", "No reply since June"); await p.tap(saveBtn); await p.waitForTimeout(300);
+  st = await state(p); const ok2 = st.opps.find(o => /Okafor/.test(o.name));
+  ok(ok2.stage === "Closed" && ok2.closed === "Lost" && ok2.lostReason === "No response: No reply since June" && await p.isVisible("text=Closed Lost: No response: No reply since June"), "Close as lost didn't close it: " + JSON.stringify([ok2.stage, ok2.lostReason]));
+  await p.tap("#undoBtn"); await p.waitForTimeout(300);
+  ok((await state(p)).opps.find(o => /Okafor/.test(o.name)).stage !== "Closed", "Undo didn't reopen it");
+  await p.evaluate(() => { G.live = true; }); ok(await p.evaluate(() => viaVoice()), "a change during a call isn't via voice"); await p.evaluate(() => { G.live = false; });
+  await p.fill("#gsIn", "Ito"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(300); await p.tap(".gsrow[data-contact]"); await p.waitForTimeout(300);
+  ok(await p.getAttribute(".tbar .back", "data-go") === "search", "Back from a search result doesn't return to the results"); await p.tap(".tbar .back"); await p.waitForTimeout(300);
+  ok(await titleOf(p) === "Search results", "Back didn't land on the results");
+  ok(await p.evaluate(() => { celebrate(); openForm("task", S.contacts[0].id); return !document.querySelector(".party"); }), "the celebration stayed over the next form");
 });
 };

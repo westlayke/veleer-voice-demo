@@ -123,7 +123,7 @@ const ACTIONS = {
     left: "A reminder task will be created 7 days before the planned ask date." },
   /* Recording the ask (Carverhill, Dec 11: the previous design, guide item 6.5): the Meeting or call form with "This meeting included the ask" ticked.
      title is what Ara says; heading is the screen's. Unticking goes back to the plain Meeting or call form (drafts.js askSwitch) */
-  ask: { title: "Interaction report · the ask", heading: "Meeting or call", saved: "Ask recorded", saveLabel: "Save",
+  ask: { title: "Interaction report · the ask", heading: "Record the ask", saved: "Ask recorded", saveLabel: "Save",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true }, { k: "subject", label: "Subject" },
       { k: "status", label: "Status", fixed: true }, ...F_WHEN(),
@@ -170,6 +170,22 @@ const ACTIONS = {
       { k: "decision", label: "Decision", type: "select", opts: DECISIONS, req: true },
       { k: "reason", label: "Reason (needed to defer)", type: "area" }, { k: "reconsiderOn", label: "Reconsider on", type: "date" } ],
     left: "All three criteria are met: accepted, rated and talked to. Defer keeps it in Qualification; the prompt comes back on the Reconsider on date or after the next substantive interaction." },
+  /* the Actions menu's other items (guide v1.12, v1.13 and Exceptions and corrections; Carverhill, Dec 12): typed forms only, no voice tool (typedOnly) */
+  note: { title: "Add note", saved: "Note added", saveLabel: "Save note", typedOnly: true,
+    fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "notes", label: "Note", type: "area", req: true }],
+    left: "A dated note that is not about a meeting: strategy, a remark passed on by a board member, a change in the investor's circumstances. It shows under Activities and in History." },
+  participant: { title: "Add participant", saved: "Participant added", saveLabel: "Save participant", typedOnly: true,
+    fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "name", label: "Name", req: true }, { k: "role", label: "Role", type: "select", opts: ["", ...PART_ROLES], req: true }],
+    pairs: [["name", "role"]], left: "Someone else involved in this opportunity. The investor is already its primary participant." },
+  stageBack: { title: "Move stage back", saved: "Sent to the Chief Gift Officer for approval", saveLabel: "Send for approval", typedOnly: true,
+    fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "toStage", label: "Move back to", type: "select", opts: (d) => ["", ...STAGES.slice(0, Math.max(0, STAGES.indexOf(d.fromStage)))], req: true }, { k: "reason", label: "Reason", type: "area", req: true }],
+    left: "From Ask Planning on, the stage follows the records, so a wrong stage is usually fixed by fixing the record. The Chief Gift Officer approves a move back before the stage changes, and History records both." },
+  closeLost: { title: "Close as lost", saved: "Closed Lost", saveLabel: "Close as lost", typedOnly: true,
+    fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "lostReason", label: "Lost reason", type: "select", opts: ["", ...LOST_REASONS], req: true }, { k: "notes", label: "Note", type: "area" }],
+    left: "Sets the stage to Closed Lost; History records who closed it, when and why. The next conversation with this investor is a new opportunity." },
+  /* Path B (guide v1.17): accepting or declining an opportunity someone else assigned, from the panel on the record (screens.js assignPanel) */
+  assign: { title: "Accept this opportunity?", saved: "Decision recorded", saveLabel: "Accept", typedOnly: true,
+    fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "decision", label: "Decision", type: "select", opts: ["Accept", "Decline"], req: true }, { k: "reason", label: "Reason for declining", type: "area", req: true, when: (d) => d.decision === "Decline" }] },
   gift: { title: "Record gift", saved: "Gift recorded", saveLabel: "Record gift",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
@@ -419,4 +435,6 @@ const cultMissing = (c) => [!c.capacity && "a capacity rating", !subCount(c) && 
 // Qualification -> Cultivation: criteria met and not deferred (a defer lasts until its Reconsider on date or the next substantive interaction)
 const deferActive = (o) => { const f = o.defer, c = contactById(o.contactId); return !!f && (!f.until || f.until > todayISO()) && subCount(c) <= f.subs; };
 const readyForCultivation = (o) => { const c = contactById(o.contactId); return o.stage === "Qualification" && !!c && !cultMissing(c).length && !deferActive(o); };
-const log = (text, ids, via = true) => { try { act("saved", text); } catch (e) {} return S.history.unshift(Object.assign({ at: new Date().toISOString(), text, via }, ids)); };
+/* saved by voice: a draft Ara filled, or a change made during a call; a typed form is not (keyboard trial, Dec 12: History said "via voice" for typed saves) */
+const viaVoice = () => V ? !V.typed || !!(V.fromVoice && V.fromVoice.size) : !!G.live;
+const log = (text, ids, via = viaVoice()) => { try { act("saved", text); } catch (e) {} return S.history.unshift(Object.assign({ at: new Date().toISOString(), text, via }, ids)); };

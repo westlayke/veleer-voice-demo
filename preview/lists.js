@@ -88,6 +88,9 @@ const ASK_TYPES = ["Outright", "Pledge", "Planned gift"];
 const CONFIRMED_BY = ["Email", "Phone", "In person"];
 const FREQUENCIES = ["Annual", "Quarterly", "Monthly", "One payment"];
 const DECISIONS = ["Move to Cultivation", "Defer"];
+/* typed only (the Actions menu, guide v1.12/v1.13): the lost reasons (an organization edits the list) and the participant roles (guide vocabulary: Participant) */
+const LOST_REASONS = ["No response", "Not interested now", "Giving elsewhere", "Capacity lower than thought", "Moved or passed away", "Other"];
+const PART_ROLES = ["Household member", "Decision maker", "Advisor", "Influencer", "Introducer", "Organizational contact", "Other"];
 const ANSWERS = RESPONSES.filter(r => r !== "Awaiting"); /* the ask's later answer: accepted, countered or declined */
 const MEETING_FORM_TYPES = MEET_TYPES.slice(0, 3); /* a meeting to schedule: in person, phone or video */
 const MEET_STATUS = ["Held", "Not held", "Planned"]; /* the Meeting or call form: the interaction report shows when Held; Planned hands over to Schedule a meeting (Carverhill, Dec 11) */

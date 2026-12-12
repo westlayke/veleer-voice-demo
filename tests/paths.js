@@ -13,7 +13,7 @@ const pathsInPage = () => {
   const add = (group, id, name, hit) => paths.push({ group, id, name, hit: !!hit });
   // forms: opened by its tool, saved, saved on the officer's yes; the optional fields answered or skipped (by field key)
   const opt = new Set();
-  Object.entries(ACTIONS).forEach(([k, A]) => {
+  Object.entries(ACTIONS).filter(([, A]) => !A.typedOnly).forEach(([k, A]) => { /* typed-only forms have no voice path */
     const tool = (TOOLS.find(t => t.action === k) || {}).name, title = Object.values(ACTIONS).filter(x => x.title === A.title).length > 1 ? `${A.title} (${k})` : A.title; /* two forms share "Record gift" */
     if (tool) add("forms", `form.${k}.opened`, `${title}: opened (${tool})`, okCalls.includes(tool));
     add("forms", `form.${k}.saved`, `${title}: saved`, saved.some(s => s.startsWith(A.title + ".") || s.startsWith(A.title + " (")));
