@@ -2,7 +2,7 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
-      "date": "Dec 11, 11:12 PM",
+      "date": "Dec 11, 11:14 PM",
       "change": "Record pledge back to the previous design (guide item 6.7): on a computer it opens inside the opportunity's Fundraising tab (phone: full screen). Rows: Investor (hard credit), Total pledged, Entity, Pledge date; Frequency, Installments, First due, Confirmed by. A schedule preview lists every installment (equal parts, odd cents on the last, dates stepping by the frequency) and redraws on any change; the typed First payment field is gone. Soft credit chips (+ add), a yellow band when the ask is still awaiting a response, a 'First payment received with the pledge' tick with Payment method (records the gift on installment 1 and closes Closed Won), and a summary line (Committed becomes · Outstanding). The schedule and soft credits are saved with the pledge; the Pledge and installments panel lists each installment as Scheduled, Paid or Overdue; Record gift prefills what is left on the next installment.",
       "area": "Opportunity",
       "requestedBy": "Carverhill",

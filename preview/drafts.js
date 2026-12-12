@@ -204,7 +204,7 @@ function fieldHTML(f, d, fromVoice) {
   else if (f.type === "time") input = `<input type="time" id="${id}" value="${esc(v || "")}">`;
   else if (f.type === "date") input = `<input type="date" id="${id}" value="${esc(v || "")}"${off ? " disabled" : ""}>`;
   else if (f.type === "money") input = `<input type="text" inputmode="decimal" id="${id}" value="${off || (v == null || v === "" ? "" : esc(f.num ? v : money(v)))}"${off ? " disabled" : ""}>`;
-  else if (f.type === "chips") input = `<div class="chips">${(v || []).map((x, i) => `<span class="chip" data-v="${esc(x)}">${esc(x)}<button type="button" data-act="chipx" data-for="${f.k}" data-i="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("")}<input type="text" id="${id}" placeholder="${esc(f.place || "")}"><button type="button" class="idea" data-act="chipadd">+ add</button></div>`;
+  else if (f.type === "chips") input = `<div class="chips">${(v || []).map((x, i) => `<span class="scchip" data-v="${esc(x)}">${esc(x)}<button type="button" data-act="chipx" data-for="${f.k}" data-i="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("")}<input type="text" id="${id}" placeholder="${esc(f.place || "")}"><button type="button" class="idea" data-act="chipadd">+ add</button></div>`;
   else input = `<input type="text" id="${id}" value="${esc(v)}" ${f.fixed ? "readonly" : ""}>`;
   const hint = f.hint && V && V.target ? f.hint(V.target) : "";
   return `<div class="${cls}">${lab}${input}${hint ? `<div class="fhint">Hint: ${esc(hint)}</div>` : ""}${check ? `<div class="cn">! Check this. ${esc(check)}</div>` : ""}</div>`;
@@ -253,7 +253,7 @@ function readDraft() {
   for (const f of ACTIONS[V.action].fields) {
     const el = document.getElementById("f_" + f.k); if (!el || f.fixed) continue;
     if (f.type === "bool") out[f.k] = el.checked;
-    else if (f.type === "chips") out[f.k] = [...el.parentNode.querySelectorAll(".chip")].map(x => x.dataset.v).concat(el.value.trim() ? [el.value.trim()] : []); /* the chips on screen, and a name typed but not added */
+    else if (f.type === "chips") out[f.k] = [...el.parentNode.querySelectorAll(".scchip")].map(x => x.dataset.v).concat(el.value.trim() ? [el.value.trim()] : []); /* the chips on screen, and a name typed but not added */
     else if (f.type === "money") out[f.k] = toNum(el.value);
     else out[f.k] = el.value.trim();
     if (f.dflt && out[f.k] === f.dflt(out)) out[f.k] = ""; /* the default (the counter's entity = the ask's): kept blank so it follows a later change */

@@ -284,7 +284,7 @@ test("Recording the pledge (Dec 11, guide item 6.7): the schedule preview splits
   const rows = await p.$$eval(".sched tbody tr", rs => rs.map(r => r.innerText.replace(/\s+/g, " ").trim()));
   ok(rows.length === 3 && /^1 Jan 31, 2027 \$6,666\.66 Scheduled$/.test(rows[0]) && /^2 Apr 30, 2027 \$6,666\.66/.test(rows[1]) && /^3 Jul 31, 2027 \$6,666\.68/.test(rows[2]), "the schedule preview is wrong: " + JSON.stringify(rows));
   await p.fill("#f_softCredits", "Mei Ito · spouse"); await p.tap("[data-act=chipadd]"); await p.waitForTimeout(200);
-  ok(/Mei Ito · spouse/.test(await p.textContent(".chips .chip")) && await p.inputValue("#f_softCredits") === "", "the soft credit chip wasn't added");
+  ok(/Mei Ito · spouse/.test(await p.textContent(".chips .scchip")) && await p.inputValue("#f_softCredits") === "", "the soft credit chip wasn't added");
   await p.check("#f_firstPaid"); await p.waitForTimeout(200);
   ok(await p.isVisible("#f_method") && /Committed becomes \$20,000 · Outstanding \$13,333\.34/.test(await p.evaluate(() => document.querySelector(".sheet, .inlineform").innerText)), "the first payment tick didn't add the method or change the summary");
   await p.selectOption("#f_method", "Check"); await p.selectOption("#f_confirmedBy", "Email");
