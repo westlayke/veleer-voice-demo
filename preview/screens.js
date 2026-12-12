@@ -9,7 +9,21 @@ function addRecTab(s, id) { const t = dropRecTab(s, id); t.push({ s, id }); if (
 const recTabName = (t) => { if (t.s === "contact") { const c = contactById(t.id); return c && `${c.last}, ${c.first}`; } const o = S.opps.find(x => x.id === t.id); return o && o.name; };
 function recTabs() {
   return (S.recTabs || []).map(t => { const name = recTabName(t); if (!name) return ""; const on = S.screen === t.s && S.sel[t.s] === t.id;
-    return `<span class="gtab rtab${on ? " on" : ""}"><button type="button" data-act2="rtab" data-s="${t.s}" data-id="${t.id}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button><button type="button" class="rtx" data-act2="rtabx" data-s="${t.s}" data-id="${t.id}" aria-label="Close ${esc(name)}">×</button></span>`; }).join("");
+    return `<span class="gtab rtab${on ? " on" : ""}" data-s="${t.s}" data-id="${t.id}"><button type="button" data-act2="rtab" data-s="${t.s}" data-id="${t.id}" title="${esc(name)}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button><button type="button" class="rtx" data-act2="rtabx" data-s="${t.s}" data-id="${t.id}" aria-label="Close ${esc(name)}">×</button></span>`; }).join("") + `<button type="button" class="gtab gmore" data-act2="rtabmore" aria-haspopup="menu" hidden>More (<b></b>) ▾</button>`;
+}
+/* tabs that don't fit (Carverhill, Dec 12): names shorten with "…" first (CSS), then the oldest move into More (N) ▾; the search box keeps
+   its width. Opening one from More makes it the newest, so it comes back into the row */
+function fitRecTabs() {
+  const nav = document.querySelector(".gtabs"), more = nav && nav.querySelector(".gmore"); if (!more) return;
+  const tabs = [...nav.querySelectorAll(".rtab")]; tabs.forEach(t => { t.hidden = false; }); more.hidden = true;
+  for (const t of tabs) { if (nav.scrollWidth - nav.clientWidth <= 1) break; /* widths round: 1 px is not an overflow */ if (!t.classList.contains("on")) { t.hidden = true; more.hidden = false; } } /* More shows first, so its own width counts */
+  more.querySelector("b").textContent = tabs.filter(t => t.hidden).length;
+}
+let fitFrame = 0; window.addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(fitRecTabs); }); /* once a frame while a window is dragged */
+if (document.fonts) document.fonts.ready.then(fitRecTabs); /* names measured in the real font, not the fallback */
+const openRecTab = (s, id) => { S.sel[s] = id; go(s); };
+function moreTabs(btn) {
+  popMenu(btn, "More open records", [...document.querySelectorAll(".gtabs .rtab[hidden]")].map(t => [recTabName(t.dataset), () => openRecTab(t.dataset.s, t.dataset.id)]));
 }
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
 const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // iPhone-style back button shows where it goes

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 8:37 AM",
+      "change": "Computer top row with many open records: the search box keeps at least 240 px; record tabs shorten their names with … (full name on hover); the oldest that still don't fit go into a More (N) ▾ menu at the end of the row, and opening one brings it back into the row.",
+      "area": "Navigation",
+      "requestedBy": "Carverhill",
+      "why": "With six record tabs open on a computer the search box shrank to a tiny square (keyboard trial walk, Dec 12); Carverhill said 'Sure' to letting the tabs give way instead"
+    },
+    {
       "date": "Dec 12, 8:10 AM",
       "change": "Opportunity Actions menu: Close as lost… (lost reason from a list, optional note; closes as Closed Lost and ends its open next steps), Add note (a dated note shown under Activities and in History, also on the board card menu), Add participant (name and role, shown under People and details) and Move stage back… (stage and reason; waits for the Chief Gift Officer's approval, shown on the record) now work. An opportunity assigned and not yet accepted greys every action until it is accepted.",
       "area": "Opportunity",

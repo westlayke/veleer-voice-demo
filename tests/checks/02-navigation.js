@@ -80,6 +80,22 @@ test("Review badge (guide v1.17): in the top row on a phone and a computer, it c
   const r = await p.evaluate(() => [".top .srow .micbtn", ".top .srow .gbadge", ".top .srow .chip"].map(s => document.querySelector(s).getBoundingClientRect().left));
   ok(r[0] < r[1] && r[1] < r[2], "on a computer the review badge isn't between the mic and the initials");
 });
+test("Many record tabs on a computer (Carverhill, Dec 12): the search box keeps its width, names shorten with the full name on hover, and the oldest go into More (N), which opens them back into the row", async (p) => {
+  await signIn(p);
+  for (const W of [1280, 1024]) {
+    await p.setViewportSize({ width: W, height: 800 }); await p.waitForTimeout(250);
+    await p.evaluate(() => { S.recTabs = []; for (const c of S.contacts) { S.sel.contact = c.id; go("contact"); } for (const o of S.opps.slice(0, 6)) { S.sel.opp = o.id; go("opp"); } }); await p.waitForTimeout(250);
+    const r = await p.evaluate(() => { const nav = document.querySelector(".gtabs"), more = document.querySelector(".gmore");
+      return { search: document.querySelector(".gsearch").getBoundingClientRect().width, fits: nav.scrollWidth <= nav.clientWidth, shown: document.querySelectorAll(".gtabs .rtab:not([hidden])").length,
+        more: more.hidden ? 0 : +more.querySelector("b").textContent, hidden: document.querySelectorAll(".gtabs .rtab[hidden]").length, on: !!document.querySelector(".gtabs .rtab.on:not([hidden])"), title: document.querySelector(".gtabs .rtab button").title }; });
+    ok(r.search >= 239 && r.fits && r.on && r.more === r.hidden && r.shown + r.hidden === 6 && /, /.test(r.title), `${W} wide: ` + JSON.stringify(r));
+    if (r.more) { const first = await p.evaluate(() => document.querySelector(".gtabs .rtab[hidden]").dataset.id);
+      await p.click(".gmore"); await p.waitForTimeout(200); ok((await p.$$(".cmpop [data-pm]")).length === r.more, "More lists " + (await p.$$(".cmpop [data-pm]")).length + " records, not " + r.more);
+      await p.click(".cmpop [data-pm] >> nth=0"); await p.waitForTimeout(250);
+      ok(await p.evaluate((id) => { const t = document.querySelector(`.gtabs .rtab[data-id="${id}"]`); return !!t && !t.hidden && t.classList.contains("on"); }, first), "a record opened from More didn't come back into the row"); }
+  }
+  ok((await p.evaluate(() => document.querySelectorAll(".gtabs .rtab[hidden]").length)) > 0, "at 1024 wide no tab went into More");
+});
 test("Keyboard-only trial (Carverhill, Dec 12): #keyboard turns voice off; the mic, the welcome's mic and the voice settings stay on screen greyed, a tap says so and starts nothing; a Try it opens the form; Prepare still works; the setting survives a restart", async (p) => {
   await p.goto(p.url().split("#")[0] + "#keyboard"); await p.reload(); await p.waitForTimeout(700);
   ok(await p.isVisible("#wlName") && await p.evaluate(() => voiceOff() && document.body.classList.contains("voiceoff")), "the trial link didn't turn voice off and open on the typed name");

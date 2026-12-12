@@ -433,12 +433,13 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   .app > main { max-width: 1240px; margin: 0 auto; width: 100%; padding: 20px 24px; }
   .top { border-bottom: 1px solid var(--line); }
   .srow { height: 52px; gap: 6px; background: var(--bar); padding: 0 18px 0 8px; }
-  .gtabs { display: flex; align-self: stretch; margin-left: 4px; }
+  .gtabs { display: flex; align-self: stretch; margin-left: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; } .gtabs [hidden] { display: none; } /* tabs give way, not the search box (Dec 12) */
+  .gtabs > .gtab { flex: none; } .gtabs > .rtab { flex: 0 1 auto; min-width: 96px; } .gtabs > .rtab.on { min-width: 48px; } /* just over 768 px: the open record shortens most, so More stays in view */ .gmore { white-space: nowrap; }
   .gtab { border: 0; border-bottom: 3px solid transparent; background: none; padding: 3px 18px 0; font-size: 14px; color: var(--fg); cursor: pointer; }
   .gtab:hover { background: var(--surface2); } .gtab.on { background: var(--surface); border-bottom-color: var(--brand); }
   .rtab { display: inline-flex; align-items: center; padding: 3px 4px 0 14px; max-width: 220px; } .rtab button { border: 0; background: none; font: inherit; font-size: 14px; color: inherit; cursor: pointer; padding: 0; }
   .rtab > button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rtab .rtx { width: 24px; height: 24px; margin-left: 4px; border-radius: 4px; font-size: 16px; color: var(--muted); } .rtab .rtx:hover { background: var(--line); color: var(--fg); }
-  .gsearch { flex: 0 1 320px; margin-left: auto; height: 32px; font-size: 13px; } .gsearch input { font-size: inherit; } .srow .addbtn { width: 34px; height: 34px; margin-left: 4px; }
+  .gsearch { flex: 0 1 320px; min-width: 240px; margin-left: auto; height: 32px; font-size: 13px; } .gsearch input { font-size: inherit; } .srow .addbtn { width: 34px; height: 34px; margin-left: 4px; }
   .srow .micbtn { width: 36px; height: 36px; margin: 0 4px; box-shadow: none; animation: none; } .srow .micbtn svg { width: 18px; height: 18px; }
   .srow .chip { width: 32px; height: 32px; font-size: 12px; background: var(--chip-wide); color: var(--chip-wide-ink); }
   .tbar { max-width: 1240px; margin: 0 auto; height: 54px; border-top: 0; padding: 0 24px; }

@@ -128,6 +128,7 @@ function render() {
   app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? oppScreen() : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : s === "search" ? searchScreen() : homeScreen();
   const tab = (t) => `<button class="tab ${tabOn(t) ? "on" : ""}" data-go="${t[0]}">${ICON(t[2])}<span>${t[1]}</span></button>`;
   document.getElementById("tabs").innerHTML = TABS.slice(0, 2).map(tab).join("") + micBtn() + TABS.slice(2).map(tab).join("");
+  fitRecTabs();
 }
 
 document.addEventListener("input", (e) => { if (!["cSearch", "oSearch", "tSearch"].includes(e.target.id)) return; const q = e.target.value.trim().toLowerCase();
@@ -173,7 +174,8 @@ document.addEventListener("click", (e) => {
   else if (act === "tfilt") { S.tFilter = a.dataset.v; save(); render(); }
   else if (act === "nafilt") { S.naFilter = a.dataset.v; save(); render(); }
   else if (act === "nascope") { S.naScope = a.dataset.v; save(); render(); }
-  else if (act === "rtab") { S.sel[a.dataset.s] = a.dataset.id; go(a.dataset.s); }
+  else if (act === "rtab") openRecTab(a.dataset.s, a.dataset.id);
+  else if (act === "rtabmore") moreTabs(a);
   else if (act === "rtabx") { const { s: k, id } = a.dataset; dropRecTab(k, id); if (S.screen === k && S.sel[k] === id) go("home"); else { save(); render(); } }
   else if (act === "hfcheck") hfCheckModal();
   else if (act === "namore") { G.naOpen = G.naOpen || {}; G.naOpen[a.dataset.v] = true; render(); }
