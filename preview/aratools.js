@@ -452,6 +452,7 @@ function draftTool(callId, name, data) {
     const changed = said.filter(k => String(cur[k] ?? "") !== String(data[k] ?? "")); said.forEach(k => { cur[k] = data[k]; }); said.forEach(k => V.fromVoice.add(k)); V = Object.assign({}, V, { action: tool.action, target, data: prefill(tool.action, cur, target), fromVoice: V.fromVoice });
     if (waiting && changed.length) { reread = readbackParts(ACTIONS[tool.action], voiceRule(tool.action), V.data, changed).join(", "); if (reread) { reread = reread.charAt(0).toUpperCase() + reread.slice(1) + "."; act("step", `The officer changed ${changed.join(", ")} on the form that was read back: the app re-reads just that`); } } }
   else { V = { action: tool.action, target, data: prefill(tool.action, data, target), fromVoice: new Set(said) }; formEvent("FORM_OPEN"); }
+  noteWorkedOutDates(said);
   renderOverlay();
   const A = ACTIONS[tool.action], R = voiceRule(tool.action), d = V.data, empty = (v) => v === null || v === undefined || String(v).trim() === "";
   // an edit form: a required value the voice model tried to change but the officer never said is blanked, so the app asks for it instead of reading the old one back (12:09 AM call, Nov 1: "Let's set a new date" became today);

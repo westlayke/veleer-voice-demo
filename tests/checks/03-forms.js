@@ -54,6 +54,8 @@ test("The + button on every screen opens one menu to log, add or record anything
   await p.tap("[data-qa=contact]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => /New contact/.test(document.getElementById("overlay").textContent)), "Add a contact did not open the New contact form");
   ok(!(await p.locator("#overlay .vfill").count()) && await p.isDisabled("#f_owner") && await p.isVisible("#overlay [data-act=close]"), "New contact has a voice button, or lacks the Gift officer field or the X (Dec 11)");
+  await p.fill("#f_email", "typed@example.org"); await p.dispatchEvent("#f_email", "input"); await p.waitForTimeout(200);
+  ok(!/Check this/.test(await p.textContent("#overlay")), "a typed email shows Check this (Dec 11: only what voice filled in)");
 });
 test("Ending a conversation with a form open brings back the voice button, keeping what was filled in", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("text=Ito, Ken"); await p.waitForTimeout(300);
@@ -223,4 +225,18 @@ test("Contact form: Texting permission source shows only while Texting permitted
   ok(/Texting permission source: Told Dana/.test(await p.textContent("body")), "the record does not show the texting permission source");
 });
 
+test("Check this shows on a spoken email, never on a typed one (Carverhill, Dec 11)", async (p) => {
+  await signIn(p); await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); });
+  await said(p, "Add Lee Park, lee at example dot org.");
+  await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee@example.org" });
+  ok(/Spoken addresses/.test(await p.textContent("#overlay")), "a spoken email has no Check this note");
+});
+test("Check this on a date Ara worked out from the officer's words, not on one said outright (Carverhill, Dec 11)", async (p) => {
+  await signIn(p); await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); });
+  const d = await p.evaluate(() => addDays(todayISO(), 7));
+  await said(p, "Log coffee with Ken Ito next week, same day."); await ara(p, "show_meeting_draft", { contact_name: "Ken Ito", title: "Coffee with Ken", date: d });
+  ok(/Worked out from what you said/.test(await p.textContent("#overlay")), "a date worked out from 'next week' has no Check this note");
+  await said(p, "Make it December 30th."); await ara(p, "show_meeting_draft", { contact_name: "Ken Ito", title: "Coffee with Ken", date: "2026-12-30" });
+  ok(!/Worked out from what you said/.test(await p.textContent("#overlay")), "a date said outright still has the Check this note");
+});
 };

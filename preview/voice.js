@@ -20,6 +20,15 @@ function spelledWords() {
 }
 const SAVE_ECHO_MS = 8000; // a "yes" or "save it" repeated within this of a hands-free save is the same answer, not a new turn
 function officerRated() { if (ratedIn(officerLines(3), askedBefore(1))) return true; const last = officerLines(1)[0] || ""; return /^[a-e][.!]?$/.test(last.trim()) && /\b(rating|capacity|a through e|a to e)\b/.test(askedBefore(1)); } /* a letter alone answers the rating question (Oct 28) */ // the matcher lives in validate.js (Oct 28 tidy-up); this wrapper serves set_capacity_rating
+// a date Ara filled that the officer never said outright ("next Tuesday", "in two weeks", "Friday"): the form marks it Check this, as the guide does (Carverhill, Dec 11)
+const NUM_WORD = "\\d{1,2}(st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|twenty|thirty|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
+const dateOutright = () => { const m = MONTHS.join("|"); return new RegExp(`\\b(${m})[a-z]*\\.?\\s+(the\\s+)?(${NUM_WORD})\\b|\\b(the\\s+)?(${NUM_WORD})\\s+(of\\s+)?(${m})[a-z]*\\b|\\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\\d|3[01])\\b`); };
+function noteWorkedOutDates(keys) {
+  const dates = new Set(ACTIONS[V.action].fields.filter(f => f.type === "date").map(f => f.k)), words = officerLines(1).join(" "); /* the line that gave this date, not an earlier one */
+  const outright = dateOutright().test(words), today = /\btoday\b/.test(words);
+  V.worked = Object.assign({}, V.worked);
+  keys.filter(k => dates.has(k)).forEach(k => { const v = V.data[k]; if (outright || (today && v === todayISO())) delete V.worked[k]; else V.worked[k] = v; });
+}
 // the officer's last words turn texting on or off ("texting is permitted", "you can text him", "no texts"), or null if they didn't mention texting
 function officerSaidTexting() {
   const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase().replace(/[’‘]/g, "'");
@@ -891,7 +900,7 @@ function formCommand(t) {
   return words.includes("R") ? "restart" : "cancel";
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
-function restartForm() { V.history = []; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOther = V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
+function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOther = V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
 function voiceCommand(text) {
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)), cmd = hit ? hit[1] : formCommand(t); if (!cmd) return false;

@@ -172,7 +172,9 @@ function fieldHTML(f, d, fromVoice) {
   const voiced = fromVoice.has(f.k) && !f.fixed;
   const missing = f.req && fieldBlank(f, v);
   const same = V && V.action === "editContact" && V.target.contact && (V.target.contact[f.k] || "") === (v || ""); // unchanged on an edit: nothing to check
-  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", f.check && v && !same ? "chk" : ""].join(" ");
+  /* Check this: only on what voice filled in (Carverhill, Dec 11): a spoken email, or a date Ara worked out from words like "next Tuesday" */
+  const check = !voiced || !v || same ? "" : f.check || (f.type === "date" && V.worked && V.worked[f.k] === v ? `Worked out from what you said. Check it's ${dateSaid(v)}.` : "");
+  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : ""].join(" ");
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
   const lab = `<div class="lbl">${esc(f.label)}${f.req ? '<span class="req">*</span>' : ""}${oppTag}${tag}</div>`;
@@ -188,7 +190,7 @@ function fieldHTML(f, d, fromVoice) {
   else if (f.type === "date") input = `<input type="date" id="${id}" value="${esc(v || "")}">`;
   else if (f.type === "money") input = `<input type="text" inputmode="decimal" id="${id}" value="${v == null || v === "" ? "" : esc(f.num ? v : money(v))}">`;
   else input = `<input type="text" id="${id}" value="${esc(v)}" ${f.fixed ? "readonly" : ""}>`;
-  return `<div class="${cls}">${lab}${input}${f.check && v && !same ? `<div class="cn">! Check this. ${esc(f.check)}</div>` : ""}</div>`;
+  return `<div class="${cls}">${lab}${input}${check ? `<div class="cn">! Check this. ${esc(check)}</div>` : ""}</div>`;
 }
 function draftHTML() {
   const A = ACTIONS[V.action], d = V.data, fv = V.fromVoice;

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 7:21 PM",
+      "change": "Preview: Check this now marks only what voice filled in. A typed email no longer shows the 'Spoken addresses are easy to mishear' note; an email Ara filled in still does. New: a date Ara worked out from words such as 'next Tuesday', 'in two weeks' or 'Friday' is marked 'Check this. Worked out from what you said. Check it's <date>.' A date said outright (December 30th, 12/30) or 'today' is not marked.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "The email note showed on typed emails because the rule (Oct 18) predates typed forms; he agreed to show it only for voice and to flag worked-out dates as the guide describes."
+    },
+    {
       "date": "Dec 11, 7:08 PM",
       "change": "Preview: the Fill this in by voice button is gone from every form opened by tapping (meeting, interaction report, task, opportunity, ask and money forms), as it already was from New contact. Voice opens these forms from the mic, filled in. A form Ara drafted keeps Continue by voice after the call ends.",
       "area": "Forms",
