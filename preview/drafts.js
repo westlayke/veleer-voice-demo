@@ -18,7 +18,7 @@ function focusContact() {
 ACTIONS.editContact = { title: "Edit contact", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.contact.fields, pairs: ACTIONS.contact.pairs,
   left: "A contact needs an email or a mobile number. Every change is recorded in History. Only the Chief Gift Officer can turn off Do Not Contact; Ally - Do Not Solicit can be turned off by whoever set it or the Chief Gift Officer." };
 // editing a saved meeting, task or planned ask: the same fields, filled in from what was saved
-ACTIONS.editInteraction = { title: "Edit interaction report", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.interaction.fields.filter(f => f.k !== "status" && f.k !== "subject"), pairs: [["date", "meetingType"]],
+ACTIONS.editInteraction = { title: "Edit interaction report", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.interaction.fields.filter(f => !["status", "subject", "includesAsk"].includes(f.k)), pairs: [["date", "meetingType"]],
   left: "Every change is recorded in History. Marking it substantive needs a next step and its due date, which creates one Task. To change an existing next step, edit its task. A recorded ask is changed only by the Chief Gift Officer." };
 ACTIONS.editTask = { title: "Edit task", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.task.fields.filter(f => f.k !== "onOpp"), left: "Every change is recorded in History. Change the status from the task's status button." };
 ACTIONS.editPlan = { title: "Edit planned ask", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.plan.fields.filter(f => f.k !== "review"), pairs: ACTIONS.plan.pairs, /* review is asked for when the ask is planned */
@@ -109,10 +109,10 @@ function askOutcome(o, c, a, d, lead) {
   const ids = { contactId: c.id, oppId: o.id }, r = d.response || "Awaiting";
   a.response = r;
   if (r === "Accepted") { a.status = "Accepted"; if (d.agreedAmount) a.amount = d.agreedAmount; }
-  if (r === "Countered") { a.status = "Countered"; o.asks.unshift({ fund: a.fund, campaign: a.campaign, amount: d.agreedAmount || a.amount, askType: a.askType, status: "Agreed, pledge to follow", plannedDate: d.date, askedOn: d.date }); }
+  if (r === "Countered") { a.status = "Countered"; o.asks.unshift({ fund: d.counterFund || a.fund, campaign: a.campaign, amount: d.agreedAmount || a.amount, askType: a.askType, status: "Agreed, pledge to follow", plannedDate: d.date, askedOn: d.date, terms: d.terms || "" }); }
   if (r === "Declined") { a.status = "Declined"; a.reason = d.lostReason; }
   if (r === "Declined") { o.stage = "Closed"; o.closed = "Lost"; o.lostReason = d.lostReason; o.closedOn = d.date; log(`${lead}: Declined. Closed Lost: ${d.lostReason}`, ids); }
-  else { const moved = o.stage !== "Ask Made"; o.stage = "Ask Made"; log(`${lead}: ${r}${d.agreedAmount ? ", " + money(d.agreedAmount) : ""}${moved ? ". Moved to Ask Made" : ""}`, ids); }
+  else { const moved = o.stage !== "Ask Made"; o.stage = "Ask Made"; log(`${lead}: ${r}${d.agreedAmount ? ", " + money(d.agreedAmount) : ""}${r === "Countered" && d.terms ? ` (terms: ${d.terms})` : ""}${moved ? ". Moved to Ask Made" : ""}`, ids); }
   const yes = (r === "Accepted" || r === "Countered") ? latestAsk(o) : null, outright = yes && (yes.askType || "Outright") === "Outright";
   // a yes to an outright ask is the commitment: straight to Commitment, waiting for the gift (a pledge ask still waits for Record pledge with its schedule)
   if (outright) { const due = addDays(d.date || todayISO(), PLEDGE_FOLLOWUP_DAYS); yes.status = "Accepted";
@@ -144,7 +144,10 @@ function prefill(action, d, t) {
   if (action === "response") out.forName = o ? o.name : "";
   if (action === "opportunity") { if (!out.name) out.name = `${c.last}, ${c.first} - ${YEAR}`; out.officer = OFFICER; }
   if (action === "plan") { out.officer = OFFICER; if (!out.fund && o.fund) out.fund = o.fund; if (!out.campaign && o.campaign && out.fund === o.fund) out.campaign = o.campaign; }
-  if (action === "ask") { if (out.amount == null && a) out.amount = a.amount; if (!out.fund) out.fund = (a && a.fund) || o.fund || ""; }
+  if (action === "ask") { if (out.amount == null && a) out.amount = a.amount; if (!out.fund) out.fund = (a && a.fund) || o.fund || "";
+    const plan = a && ["Planned", "Made"].includes(a.status) ? a : null; /* the Meeting or call form with the ask ticked (guide item 6.5) */
+    Object.assign(out, { status: "Held", substantive: true, outcome: "Ask made", includesAsk: true, askLine: plan ? `${money(plan.amount)} · ${plan.fund} · ${OFFICER}` : "None: this is an unplanned ask" }); }
+  if (action === "response" && !out.fund && a) out.fund = a.fund; /* the counter's entity starts as the ask's */
   if (action === "pledge") {
     if (!out.fund) out.fund = (a && a.fund) || o.fund || "";
     if (out.amount == null && a) out.amount = a.amount;
@@ -171,8 +174,9 @@ const ownerField = () => `<div class="fld"><div class="lbl">Gift officer<span cl
 const investorField = (c) => `<div class="fld"><div class="lbl">Contact<span class="opptag">Investor</span></div><input type="text" id="f_investor" value="${esc(nameOf(c))}" readonly disabled></div>`;
 const notHeld = (d) => !!(d && d.status && d.status !== "Held"); /* a meeting or call that was not held has no interaction report */
 const isReq = (f, d) => f.req && !(f.typedOpt && V && V.typed) && !(f.report && notHeld(d));
+const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field property given as a value or worked out from the draft */
 function fieldHTML(f, d, fromVoice) {
-  const v = d[f.k];
+  const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
   const missing = isReq(f, d) && fieldBlank(f, v);
   const same = V && V.action === "editContact" && V.target.contact && (V.target.contact[f.k] || "") === (v || ""); // unchanged on an edit: nothing to check
@@ -181,17 +185,18 @@ function fieldHTML(f, d, fromVoice) {
   const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : ""].join(" ");
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
-  const lab = `<div class="lbl">${esc(f.shown || f.label)}${isReq(f, d) ? '<span class="req">*</span>' : ""}${oppTag}${tag}</div>`;
+  const pill = f.tag ? f.tag(d) : "", off = f.off ? f.off(d) : "";
+  const lab = `<div class="lbl">${esc(byDraft(f.shown, d) || f.label)}${isReq(f, d) ? '<span class="req">*</span>' : ""}${oppTag}${pill ? ` <span class="alert ok">${esc(pill)}</span>` : ""}${tag}</div>`;
   const id = "f_" + f.k;
   let input;
   const lock = V && V.action === "editContact" && V.target.contact && lockedOff(V.target.contact, f.k);
-  if (f.type === "bool") return `<div class="${cls}"><label class="tg" for="${id}"><input type="checkbox" id="${id}" ${v ? "checked" : ""}${lock ? " disabled" : ""}> ${esc(f.shown || f.label)}${lock ? `<span class="opptag off">Only the Chief Gift Officer can turn this off</span>` : ""}${f.oppOff ? `<span class="opptag off">${OPP_MARK} Must be off</span>` : ""}${voiced ? ` <span class="via" style="margin-left:auto">${mic(12)} from voice</span>` : ""}</label></div>`;
+  if (f.type === "bool") return `<div class="${cls}"><label class="tg" for="${id}"><input type="checkbox" id="${id}" ${v ? "checked" : ""}${lock || f.fixed ? " disabled" : ""}> ${esc(f.shown || f.label)}${lock ? `<span class="opptag off">Only the Chief Gift Officer can turn this off</span>` : ""}${f.oppOff ? `<span class="opptag off">${OPP_MARK} Must be off</span>` : ""}${voiced ? ` <span class="via" style="margin-left:auto">${mic(12)} from voice</span>` : ""}</label></div>`;
   const opts = typeof f.opts === "function" ? f.opts(d) : f.opts;
   if (f.type === "select") input = `<select id="${id}">${(opts.includes(v) || !v ? opts : [v, ...opts]).map(o => `<option value="${esc(o)}" ${o === (v || "") ? "selected" : ""}>${esc(o === "" ? (f.fmt ? f.fmt("") : "Not set") : (f.fmt ? f.fmt(o) : o))}</option>`).join("")}</select>`;
   else if (f.type === "area") input = `<textarea id="${id}">${esc(v)}</textarea>`;
-  else if (f.k === "nextStep") input = `<textarea id="${id}" class="short" rows="3">${esc(v)}</textarea>`; // room for a full sentence
+  else if (f.k === "nextStep") input = `<textarea id="${id}" class="short" rows="3"${off ? ` disabled placeholder="${esc(off)}"` : ""}>${esc(v)}</textarea>`; // room for a full sentence
   else if (f.type === "time") input = `<input type="time" id="${id}" value="${esc(v || "")}">`;
-  else if (f.type === "date") input = `<input type="date" id="${id}" value="${esc(v || "")}">`;
+  else if (f.type === "date") input = `<input type="date" id="${id}" value="${esc(v || "")}"${off ? " disabled" : ""}>`;
   else if (f.type === "money") input = `<input type="text" inputmode="decimal" id="${id}" value="${v == null || v === "" ? "" : esc(f.num ? v : money(v))}">`;
   else input = `<input type="text" id="${id}" value="${esc(v)}" ${f.fixed ? "readonly" : ""}>`;
   const hint = f.hint && V && V.target ? f.hint(V.target) : "";
@@ -201,13 +206,15 @@ function draftHTML() {
   const A = ACTIONS[V.action], d = V.data, fv = V.fromVoice;
   const paired = new Set((A.pairs || []).flat());
   // every field shows, in form order (no "More details" fold)
-  let body = "";
+  let body = "", box = "";
   for (const f of A.fields) {
-    if (f.when && !d[f.when]) continue; // shown only while its switch is on (texting permission source)
+    if (!shownWhen(f, d)) continue; // shown only while its switch is on (texting permission source), or its condition holds (the counter)
     if (f.report && notHeld(d)) continue; /* the interaction report: only for a held meeting or call */
     let unit = [f];
-    if (paired.has(f.k)) { const pair = A.pairs.find(p => p[0] === f.k); if (!pair) continue; unit = pair.map(k => A.fields.find(x => x.k === k)); }
-    if (f.head) body += `<div class="rephead">${f.head}</div>`; /* a section heading before the field or its row */
+    if (paired.has(f.k)) { const pair = A.pairs.find(p => p[0] === f.k); if (!pair) continue; unit = pair.map(k => A.fields.find(x => x.k === k)).filter(x => shownWhen(x, d)); }
+    const fb = byDraft(f.box, d) || "", head = byDraft(f.head, d);
+    if (fb !== box) { body += (box ? "</div>" : "") + (fb ? `<div class="fbox ${fb}">` : ""); box = fb; } /* a run of fields in one coloured box (the counter) */
+    if (head) body += `<div class="rephead">${head}</div>`; /* a section heading before the field or its row */
     if (V.action === "opportunity" && f.k === "officer") { body += ownerField(); continue; } /* greyed: a Chief Gift Officer chooses (Carverhill, Dec 11) */
     body += unit.length > 1 ? `<div class="two n${unit.length}">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
     unit.forEach(x => { if (x.ideas) body += `<div class="ideas"><span>${x.ideasLabel || "Suggestions"}</span>${(typeof x.ideas === "function" ? x.ideas() : x.ideas).map(i => `<button type="button" class="idea" data-act="idea" data-for="${x.k}"${x.ideasAdd ? ' data-add="1"' : ""}>${esc(i)}</button>`).join("")}</div>`; });
@@ -216,7 +223,8 @@ function draftHTML() {
     if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
     if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
   }
-  const typed = V.typed && !fv.size; /* a typed form has no voice button: voice opens forms from the mic (Carverhill, Dec 11); a voice draft keeps Continue by voice */
+  if (box) body += "</div>";
+  const left = byDraft(A.left, d), typed = V.typed && !fv.size; /* a typed form has no voice button: voice opens forms from the mic (Carverhill, Dec 11); a voice draft keeps Continue by voice */
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
   let dupe = "";
   if (V.action === "contact") { const m = findContacts(`${d.first || ""} ${d.last || ""}`); dupe = m.length ? `<div class="note">Possible match: ${esc(m.map(nameOf).join(", "))} is already a contact. Save only if this is someone new.</div>` : `<div class="left">Checked for duplicates: no existing contact matches ${esc((d.first || "") + " " + (d.last || ""))}.</div>`; }
@@ -227,7 +235,7 @@ function draftHTML() {
     <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
     ${dupe}${A.check && V.target ? `<div class="note checkband"><b>Check before you save:</b> ${esc(A.check(V.target))}</div>` : ""}
     <form id="draftForm" novalidate>${body}</form>
-    ${A.left ? `<div class="left">${esc(A.left)}</div>` : ""}
+    ${left ? `<div class="left">${esc(left)}</div>` : ""}
     <div class="err" id="draftErr" hidden></div>
   </div>
   <div class="savebar"><button class="btn blue" data-act="save">${A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
@@ -239,6 +247,7 @@ function readDraft() {
     if (f.type === "bool") out[f.k] = el.checked;
     else if (f.type === "money") out[f.k] = toNum(el.value);
     else out[f.k] = el.value.trim();
+    if (f.dflt && out[f.k] === f.dflt(out)) out[f.k] = ""; /* the default (the counter's entity = the ask's): kept blank so it follows a later change */
   }
   return out;
 }
@@ -317,10 +326,10 @@ function renderOverlay() {
   host.innerHTML = V ? `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(ACTIONS[V.action].title)}">${draftHTML()}</div></div>` : "";
 }
 /* a typed Meeting or call form on a computer opens inside the record's Activities tab, not over it (Carverhill, Dec 11: the previous design) */
-const INLINE_TAB = { interaction: "activities", plan: "fundraising" }; /* the forms that open inside a record on a computer, and on which tab */
+const INLINE_TAB = { interaction: "activities", ask: "activities", plan: "fundraising" }; /* the forms that open inside a record on a computer, and on which tab */
 const tabKey = () => S.screen === "opp" ? "oTab" : "cTab";
 const inlineForm = (anyTab) => V.typed && !!INLINE_TAB[V.action] && wide() && (anyTab || curTab() === INLINE_TAB[V.action])
-  && (S.screen === "opp" ? !!V.target.opp && S.sel.opp === V.target.opp.id : S.screen === "contact" && V.action === "interaction" && !!V.target.contact && S.sel.contact === V.target.contact.id);
+  && (S.screen === "opp" ? !!V.target.opp && S.sel.opp === V.target.opp.id : S.screen === "contact" && INLINE_TAB[V.action] === "activities" && !!V.target.contact && S.sel.contact === V.target.contact.id);
 function formClick(e) {
   const a = e.target.closest("[data-act]"); if (!a || !V) return;
   if (a.dataset.act === "close") { const back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); }
@@ -334,6 +343,17 @@ function statusChanged() {
   const d = readDraft();
   if (d.status === "Planned") { const c = V.target.contact; V = null; formEvent("FORM_CLOSED"); renderOverlay(); openForm("meeting", c.id, null, { title: d.subject || undefined, date: d.date >= todayISO() ? d.date : undefined, meetingType: MEETING_FORM_TYPES.includes(d.meetingType) ? d.meetingType : undefined }); return; }
   V.data = d; renderOverlay();
+}
+/* "This meeting included the ask" (guide item 6.5, previous design): offered on a typed held meeting while the opportunity is in Cultivation or Ask Planning;
+   ticking it turns the Meeting or call form into the ask form, unticking turns it back, keeping what both share */
+const askable = () => !!(V && V.typed && V.target.opp && ["Cultivation", "Ask Planning"].includes(V.target.opp.stage));
+const counterOutright = () => { const a = latestAsk(V.target.opp); return !a || !["Planned", "Made"].includes(a.status) || (a.askType || "Outright") === "Outright"; }; /* askOutcome: a yes to an outright ask is the commitment; an unplanned ask is recorded as outright */
+const ASK_SHARED = ["subject", "date", "meetingType", "nextStep", "nextDue", "summary"];
+function askSwitch(on) {
+  const d = readDraft(), keep = {}; ASK_SHARED.forEach(k => { if (d[k] != null) keep[k] = d[k]; });
+  const action = on ? "ask" : "interaction";
+  if (!on) Object.assign(keep, { status: "Held", substantive: true });
+  V = Object.assign({}, V, { action, data: prefill(action, keep, V.target), fromVoice: new Set() }); renderOverlay();
 }
 ["overlay", "app"].forEach(id => document.getElementById(id).addEventListener("click", formClick));
 // while Ara saves hands-free, what's wrong with the form goes back in her tool reply instead of as a notice
@@ -359,7 +379,8 @@ function saveDraft() {
       return;
     }
   }
-  const ruleMsg = miss.length ? "" : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
+  const ruleMsg = miss.length ? "" : V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
+    : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
     : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
   if (ruleMsg) {
@@ -511,10 +532,11 @@ const APPLY = {
   },
   ask(d, t) {
     const o = t.opp, c = t.contact;
-    S.interactions.unshift({ id: uid(), contactId: c.id, oppId: o.id, date: d.date, type: d.meetingType, summary: d.summary, substantive: true, kind: "ask" });
+    S.interactions.unshift({ id: uid(), contactId: c.id, oppId: o.id, date: d.date, type: d.meetingType, subject: d.subject || "", summary: d.summary, substantive: true, kind: "ask" });
     S.tasks.forEach(k => { if (k.contactId === c.id && /^Make the ask/.test(k.text)) k.done = true; });
     let a = latestAsk(o);
-    if (!a || !["Planned", "Made"].includes(a.status)) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Outright", plannedDate: d.date }; o.asks.unshift(a); }
+    if (!a || !["Planned", "Made"].includes(a.status)) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Outright", plannedDate: d.date }; o.asks.unshift(a);
+      if (o.stage === "Cultivation") log(`Unplanned ask: ${money(d.amount)} for ${d.fund}. Moved through Ask Planning`, { contactId: c.id, oppId: o.id }); }
     Object.assign(a, { amount: d.amount, fund: d.fund, status: "Made", askedOn: a.askedOn || d.date });
     const note = askOutcome(o, c, a, d, "Ask recorded");
     S.sel.opp = o.id; S.screen = "opp"; return Object.assign({ note }, t);

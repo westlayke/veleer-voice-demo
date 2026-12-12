@@ -52,6 +52,16 @@ const YEAR = new Date().getFullYear();
 // fields that several forms share, defined once
 const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true }, { k: "meetingType", label: "Type", type: "select", opts: ["", ...MEET_TYPES], req: true }];
 const F_NEXT = () => [{ k: "nextStep", label: "Next step (creates one Task)" }, { k: "nextDue", label: "Next step due", type: "date" }];
+/* a field's when: the switch it follows (a key), or a condition on the draft (the counter) */
+const shownWhen = (f, d) => !f.when || (typeof f.when === "function" ? f.when(d) : !!d[f.when]);
+/* the counter section (guide item 6.5, previous design): shown once the response is Countered; an agreed amount voice gave with a yes shows on its own.
+   counterFund left blank means the ask's entity (drafts.js readDraft stores a choice equal to the default as blank, askOutcome falls back to the ask's) */
+const countered = (d) => d.response === "Countered";
+const F_COUNTER = () => [{ k: "agreedAmount", label: "Agreed or counter amount (verbal)", shown: (d) => countered(d) ? "Counter amount" : "Agreed amount (verbal)", type: "money", box: (d) => countered(d) && "counter", when: (d) => countered(d) || !!d.agreedAmount,
+  head: (d) => countered(d) && "The counter <small>appears when the response is Countered</small>" },
+  { k: "counterFund", label: "Counter entity", shown: "Entity", type: "select", opts: ["", ...FUNDS], box: "counter", when: countered, dflt: (d) => d.fund || "", tag: (d) => !d.counterFund || d.counterFund === d.fund ? "Same as the ask" : "" },
+  { k: "terms", label: "Terms note", box: "counter", when: countered }];
+const F_LOST = () => ({ k: "lostReason", label: "Reason declined", when: (d) => d.response === "Declined" || !!d.lostReason });
 const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: true }, { k: "method", label: "Payment method", type: "select", opts: PAY_METHODS, req: true }];
 const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Close">×</button>'; // the close button on help popups
 const ACTIONS = {
@@ -74,6 +84,7 @@ const ACTIONS = {
       { k: "status", label: "Status", type: "select", opts: MEET_STATUS, req: true }, ...F_WHEN(),
       { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", report: true, head: "Interaction report <small>appears when Status is Held</small>" },
       { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true },
+      { k: "includesAsk", label: "This meeting included the ask", type: "bool", report: true, when: () => askable() }, /* ticking it turns this into the ask form (drafts.js askSwitch) */
       ...F_NEXT().map(f => Object.assign(f, { report: true }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })),
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
     pairs: [["status", "meetingType"]],
@@ -110,24 +121,33 @@ const ACTIONS = {
     pairs: [["fund", "campaign", "plannedDate", "amount"], ["askType", "officer", "participants"]],
     check: (t) => askCheck(t.contact, t.opp),
     left: "A reminder task will be created 7 days before the planned ask date." },
-  ask: { title: "Interaction report · the ask", saved: "Ask recorded", saveLabel: "Save",
+  /* Recording the ask (Carverhill, Dec 11: the previous design, guide item 6.5): the Meeting or call form with "This meeting included the ask" ticked.
+     title is what Ara says; heading is the screen's. Unticking goes back to the plain Meeting or call form (drafts.js askSwitch) */
+  ask: { title: "Interaction report · the ask", heading: "Meeting or call", saved: "Ask recorded", saveLabel: "Save",
     fields: [
-      { k: "forName", label: "Opportunity", fixed: true },
-      ...F_WHEN(),
-      { k: "amount", label: "Amount asked", type: "money", req: true }, { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
-      { k: "response", label: "Response", type: "select", opts: ["", ...RESPONSES], req: true },
-      { k: "agreedAmount", label: "Agreed or counter amount (verbal)", type: "money" }, { k: "lostReason", label: "Reason (if declined)" }, { k: "summary", label: "Summary", type: "area", req: true },
-      ...F_NEXT() ],
-    pairs: [["date", "meetingType"], ["amount", "fund"]],
-    left: "An ask meeting is substantive, so it needs a next step and its due date unless the investor declined. A declined ask closes the opportunity as Closed Lost and needs a reason. A yes to an outright ask moves it to Commitment, waiting for the gift; a pledge ask waits in Ask Made until Record pledge adds the schedule." },
+      { k: "forName", label: "Opportunity", fixed: true }, { k: "subject", label: "Subject" },
+      { k: "status", label: "Status", fixed: true }, ...F_WHEN(),
+      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", fixed: true, head: "Interaction report" },
+      { k: "outcome", label: "Outcome", fixed: true },
+      { k: "includesAsk", label: "This meeting included the ask", type: "bool", when: () => !!(V && V.typed) }, { k: "askLine", label: "Planned ask on this opportunity", fixed: true },
+      { k: "amount", label: "Amount asked", type: "money", req: true }, { k: "response", label: "Response", type: "select", opts: ["", ...RESPONSES], req: true, fmt: (v) => v || "Choose a response" },
+      { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
+      ...F_COUNTER(),
+      F_LOST(),
+      ...F_NEXT().map(f => Object.assign(f, { off: (d) => !d.response && "Choose a response first" })),
+      { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
+    pairs: [["status", "meetingType"], ["amount", "response", "fund"], ["agreedAmount", "counterFund"]],
+    left: (d) => countered(d) ? `Saving marks the ${money(d.amount)} ask Countered and adds the counter as a new ask${counterOutright() ? ": an outright gift agreed, so the opportunity moves to Commitment, waiting for the gift" : ": Agreed, pledge to follow"}.`
+      : "An ask meeting is substantive, so it needs a next step and its due date unless the investor declined. A declined ask closes the opportunity as Closed Lost and needs a reason. A yes to an outright ask moves it to Commitment, waiting for the gift; a pledge ask waits in Ask Made until Record pledge adds the schedule." },
   // the investor's answer to an ask that is out, when it comes in later by email, phone or in person (Carverhill, Oct 28)
   response: { title: "Record the response", saved: "Response recorded", saveLabel: "Save response",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
       { k: "response", label: "Response", type: "select", opts: ["", ...ANSWERS], req: true },
-      { k: "agreedAmount", label: "Agreed or counter amount (verbal)", type: "money" }, { k: "lostReason", label: "Reason (if declined)" },
+      ...F_COUNTER(), F_LOST(),
       { k: "date", label: "Date heard", type: "date", req: true },
       ...F_NEXT() ],
+    pairs: [["agreedAmount", "counterFund"]],
     left: "The investor's answer to the ask that is out. A yes to an outright ask moves the opportunity to Commitment, waiting for the gift; a yes to a pledge ask waits for Record pledge; a counter creates the follow-on ask; a decline closes it as Closed Lost, with a reason. Saving marks the Check on the answer task done." },
   pledge: { title: "Record pledge", saved: "Pledge recorded", saveLabel: "Record pledge",
     fields: [
@@ -169,7 +189,7 @@ const VOICE_RULES = {
   editContact: { needsOneOf: ["email", "mobile"], optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
   interaction: { alwaysAsk: "substantive", optional: [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
   editInteraction: { optional: [], nextStepWhen: (d, t) => needsNextStep("editInteraction", d, t) },
-  ask: { optional: [], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
+  ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
   response: { optional: [], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
   cultivate: { optional: [], requiredWhen: (d) => d.decision === "Defer" ? ["reason", "reconsiderOn"] : [], ownWords: true },
   opportunity: { optional: ["fund", "campaign", "potential", "notes"] },

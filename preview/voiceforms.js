@@ -64,7 +64,7 @@ function optSteps(action = V && V.action) {
   A.fields.forEach(f => {
     if (f.req || f.fixed || pre.has(f.k) || (R.defaultOn || []).includes(f.k) || f.k === R.alwaysAsk || f.k === "nextStep" || f.k === "nextDue") return;
     if (grouped.has(f.k)) { const g = Object.keys(R.groups).find(k => R.groups[k].includes(f.k)); if (!seen.has(g)) { seen.add(g); out.push({ k: g, group: R.groups[g], f }); } return; }
-    out.push({ k: f.k, f, when: OPT_WHEN[f.k] || (f.when ? (d) => !!d[f.when] : null) }); });
+    out.push({ k: f.k, f, when: OPT_WHEN[f.k] || (f.when ? (d) => shownWhen(f, d) : null) }); });
   if (R.optional) { const order = R.optional; return order.map(k => out.find(st => st.k === k)).filter(Boolean); } /* the declared list, in its order */
   const first = R.askFirst; if (first) out.sort((a, b) => (a.k === first ? 0 : 1) - (b.k === first ? 0 : 1));
   return out;
@@ -403,7 +403,7 @@ function planSpoken(d) {
 }
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
-  A.fields.filter(f => !f.fixed && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
+  A.fields.filter(f => !f.fixed && shownWhen(f, d) && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
     if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k)) || (f.k === "status" && v === "Held")) return; /* Held is the report's default: not said */
     if (f.k === R.alwaysAsk) { out.push(v ? "substantive" : "not substantive"); return; } // always said: it decides whether the opportunity can move on
     if (f.type === "bool") { if (v && !dflt.includes(f.k)) out.push(f.label); return; }
@@ -676,7 +676,7 @@ const lastQuestionOf = (s) => { const q = (String(s || "").match(/[^.?!]*\?/g) |
 function formIntro() { if (!V || !ACTIONS[V.action]) return ""; const A = ACTIONS[V.action], who = V.target && V.target.contact ? V.target.contact.first : V.action === "contact" ? (readDraft().first || "") : ""; return `We're on the ${formName(A)}${who ? " for " + who : ""}.`; }
 // "What fields are left?": the app answers with the list itself, in one scripted line (Jacqueline's call, Oct 27: Ara's answer was vague)
 function fieldsLeft() {
-  const A = ACTIONS[V.action], d = readDraft(), fields = (A.fields || []).filter(f => !f.fixed && f.type !== "bool" && !(f.when && !d[f.when]));
+  const A = ACTIONS[V.action], d = readDraft(), fields = (A.fields || []).filter(f => !f.fixed && f.type !== "bool" && shownWhen(f, d));
   const req = fields.filter(f => f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase()), opt = fields.filter(f => !f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase());
   { const one = voiceRule(V.action).needsOneOf; if (one && one.every(k => optEmpty(d[k]))) req.push("an email or a mobile"); }
   if (oppNeedsCampaign(V.action, d)) req.push("the campaign");

@@ -231,6 +231,32 @@ test("Plan the ask (Dec 11, Screen Mockups Figure 16): on a computer it opens in
   ok(o.stage === "Ask Planning" && o.asks[0].review === "Requested" && st.tasks.some(t => t.oppId === o.id && /2027-01-13/.test(t.due)), "the save didn't move to Ask Planning with review and a reminder 7 days before: " + JSON.stringify([o.stage, o.asks[0], st.tasks.filter(t => t.oppId === o.id)]));
   ok(await p.isVisible("text=Review requested") && st.history.some(h => /Manager review requested/.test(h.text)), "no Review requested pill or History line");
 });
+test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeting or call form with the ask ticked; Countered shows the counter section and adds the agreed ask with its terms; unticking goes back; an unplanned ask is ticked from a meeting", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Elena Vasquez >> nth=0"); await p.waitForTimeout(400);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
+  await p.tap("main .sbtns .btn:has-text('Record the ask')"); await p.waitForTimeout(300);
+  const F = "#app .inlineform";
+  ok(await p.isVisible(F + " #f_includesAsk:checked") && /Meeting or call/.test(await p.textContent(F)) && await p.inputValue(F + " #f_outcome") === "Ask made" && await p.isDisabled(F + " #f_nextStep"), "Record the ask didn't open the Meeting or call form inline with the ask ticked and the next step waiting");
+  ok(/\$40,000 · /.test(await p.inputValue(F + " #f_askLine")) && !(await p.$(F + " .fbox.counter")), "the planned ask line is missing, or the counter shows before Countered");
+  await p.fill(F + " #f_subject", "Lunch at the Harbor Grill"); await p.selectOption(F + " #f_meetingType", "In person");
+  await p.selectOption(F + " #f_response", "Countered"); await p.waitForTimeout(250);
+  ok(await p.isVisible(F + " .fbox.counter #f_agreedAmount") && /Same as the ask/.test(await p.textContent(F + " .fbox.counter")) && !(await p.isDisabled(F + " #f_nextStep")), "Countered didn't show the counter section or open the next step");
+  await p.fill(F + " #f_nextStep", "Follow up on the agreed pledge"); await p.fill(F + " #f_nextDue", "2026-12-20");
+  ok(/outright gift agreed/.test(await p.textContent(F)), "the footer doesn't say what saving the counter does");
+  await p.tap(F + " [data-act=save]"); await p.waitForTimeout(300);
+  ok(await p.isVisible("text=Add the counter amount before saving."), "a counter saved without its amount");
+  await p.fill(F + " #f_agreedAmount", "30000"); await p.fill(F + " #f_terms", "Over three years"); await p.tap(F + " [data-act=save]"); await p.waitForTimeout(500);
+  let st = await state(p), c = st.contacts.find(x => x.first === "Elena"), o = st.opps.find(x => x.contactId === c.id);
+  ok(o.stage === "Commitment" /* Elena's ask is outright: the agreed counter is the commitment */ && o.asks[0].amount === 30000 && o.asks[0].terms === "Over three years" && o.asks[1].status === "Countered", "the counter wasn't recorded: " + JSON.stringify([o.stage, o.asks.slice(0, 2)]));
+  ok(st.interactions.some(i => i.oppId === o.id && i.kind === "ask" && i.subject === "Lunch at the Harbor Grill") && st.history.some(h => /terms: Over three years/.test(h.text)), "the meeting or the terms didn't reach History");
+  // Ruth: Cultivation, no planned ask; a meeting ticks the ask in and out
+  await p.evaluate(() => { const c = S.contacts.find(x => x.first === "Ruth"); S.sel.opp = S.opps.find(o => o.contactId === c.id).id; S.oTab = "activities"; go("opp"); }); await p.waitForTimeout(400);
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.fill(F + " #f_subject", "Coffee"); await p.check(F + " #f_includesAsk"); await p.waitForTimeout(300);
+  ok(await p.isVisible(F + " #f_amount") && /unplanned/.test(await p.inputValue(F + " #f_askLine")) && await p.inputValue(F + " #f_subject") === "Coffee", "ticking the ask on a meeting didn't turn it into the ask form for an unplanned ask");
+  await p.uncheck(F + " #f_includesAsk"); await p.waitForTimeout(300);
+  ok(!(await p.$(F + " #f_amount")) && await p.inputValue(F + " #f_subject") === "Coffee" && await p.isVisible(F + " #f_status"), "unticking didn't go back to the Meeting or call form");
+});
 test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its text links to the response field, the answer or a gift marks it done", async (p) => {
   await signIn(p);
   // two open opportunities with a planned ask; the ask is recorded with the answer still to come

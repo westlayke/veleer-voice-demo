@@ -512,3 +512,6 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   .inlineform .two.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) { .two.n3 { grid-template-columns: minmax(0, 1fr); } }
+/* the counter section (guide item 6.5, previous design) */
+.fbox.counter { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 10px; padding: 4px 12px 8px; margin: 6px 0 10px; }
+.fbox.counter .rephead { border-top: 0; margin-top: 4px; }

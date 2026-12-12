@@ -202,10 +202,14 @@ function saveVoice() { const was = S.settings.voice + "|" + botName(); S.setting
   // a new voice or name only takes hold in a new conversation (Grok keeps the voice, and what it already said, for the whole call)
   if (G.live) { endCall(); render(); toast(`Saved. Tap the mic to talk to ${botName()}.`); } else { const hl = document.querySelector('[data-act2="help"].linkbtn'); if (hl) hl.textContent = `How to talk to ${botName()} ›`; document.getElementById("botName").placeholder = botName(); toast(`Saved. The assistant's name is ${botName()}.`); } }
 document.addEventListener("input", (e) => { const k = { cultReason: "reason", cultUntil: "until" }[e.target.id]; if (k && G.cultUI) G.cultUI[k] = e.target.value; }); /* a repaint keeps the typed defer */
+/* repaint the open form with this draft, keeping the pop-up's scroll position */
+function repaintForm(d) { V.data = d; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; }
 document.addEventListener("change", (e) => { const id = e.target.id;
-  if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { V.data = readDraft(); const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
-  if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { V.data = prefill(V.action, readDraft(), V.target); delete V.data.badCampaign; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
+  if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { repaintForm(readDraft()); return; }
+  if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { const d = prefill(V.action, readDraft(), V.target); delete d.badCampaign; repaintForm(d); return; }
   if (id === "f_status" && V && V.action === "interaction") { statusChanged(); return; }
+  if (id === "f_includesAsk" && V && V.typed && (V.action === "interaction" || V.action === "ask")) { askSwitch(e.target.checked); return; } /* the ask ticked in or out (guide item 6.5) */
+  if ((id === "f_response" || id === "f_counterFund" || id === "f_fund") && V && (V.action === "ask" || V.action === "response")) { repaintForm(readDraft()); return; } /* the counter or the reason shows, next step opens */
   if (id === "cView") { S.cFilter = e.target.value; save(); render(); }
   else if (id === "userName") saveName();
   else if (id === "provSel") saveProvider(e.target.value);
