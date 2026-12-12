@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 9:17 AM",
+      "change": "Bug report: + > Something wrong? > Bug report opens a short form: what happened (required), one picture pasted (computer) or attached from Photos (phone), shrunk on the phone to 1,600 px and under 1 MB, and, sent along, the screen and open record, build, window size, voice on or off, first name, phone ID and the last 200 log lines. Thanks shows the bug number; with no connection the report waits on the phone and goes on the next open. The Worker's new /bug keeps the note in the activity database and the picture in KV, both 90 days, 20 reports per phone per day; the activity page has a Bug reports section with thumbnails. Settings' privacy note names bug reports. Works with voice off.",
+      "area": "Support",
+      "requestedBy": "Carverhill",
+      "why": "\"Is there someplace where users can paste a screen grab of a problem and enter a note/ bug report?\" Plan approved: \"Go ahead and build the bug reporting interface\"; \"Yes use your recommended answers\" (KV for pictures, hourly check)."
+    },
+    {
       "date": "Dec 12, 8:57 AM",
       "change": "Pretend CRM server: tapped saves (forms, Accept/Decline, Move to Cultivation, Defer), opening a contact or opportunity, loading a list, changing a saved view, searching and changing a task's status wait 100 ms with the tapped item dimmed (buttons show a small spinner), as they will against SpiceCRM. A second tap during the wait replaces the first, so a double tap saves once. Typing, Cancel, Undo, tabs inside a record, Home, Settings and everything done by voice stay instant. Settings > Keyboard-only trial has a switch, on by default (Restart turns it back on).",
       "area": "Behaviour",

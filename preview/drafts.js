@@ -327,8 +327,10 @@ function quickAdd(anyone) {
     <h2 id="qaTitle">What would you like to do?</h2>
     ${c ? `<p class="qa-for">For ${esc(nameOf(c))} · <button type="button" data-qaany="1">Someone else</button></p>` : ""}
     ${QUICK.map(([head, items]) => `<div class="qa-h">${head}</div><div class="pick">${items.map(([a, label]) => `<button type="button" class="btn quiet" data-qa="${a}">${label}</button>`).join("")}</div>`).join("")}
+    <div class="qa-h">Something wrong?</div><button type="button" class="btn quiet qa-bug" data-qabug="1">${ICON(BUG_ICON, 18)} Bug report</button>
     <button type="button" class="btn quiet" data-helpx="1" style="margin-top:10px">Cancel</button></div></div>`;
   const any = h.querySelector("[data-qaany]"); if (any) any.onclick = () => quickAdd(true);
+  h.querySelector("[data-qabug]").onclick = bugForm; /* bugs.js */
   h.querySelectorAll("[data-qa]").forEach(b => b.onclick = () => { const a = b.dataset.qa; h.innerHTML = ""; if (a === "contact") openForm("contact"); else if (c) openForm(a, c.id); else pickFor(a); });
 }
 /* a repaint removes a focused field, and Chrome then fires that field's change event, whose handler would repaint again mid-repaint (the
