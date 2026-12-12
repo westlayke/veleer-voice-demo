@@ -757,7 +757,7 @@ function oppActions(btn) {
   const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
   popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
     form("Add interaction report", "interaction", true), form("Add task", "task", true), later("Add note", true), later("Add participant", open), null,
-    later("Move stage back…", open && o.stage !== STAGES[0]), later("Close as lost…", open), later("New opportunity from this one", !open)]);
+    later("Move stage back…", open && STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning")), later("Close as lost…", open), later("New opportunity from this one", !open)]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */
