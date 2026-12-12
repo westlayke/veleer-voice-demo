@@ -1,6 +1,13 @@
 {
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
+      {
+        "date": "2026-12-12",
+        "change": "Preview: small buttons and links get a 44 px tap area; Santa's (or the owl's) Tap me hint stays off open forms, pop-ups and the keyboard; New contact checks for duplicates as the name and email are typed and asks once more on Save (Save anyway, or open the match); forms opened from a record use that record, never a name lookup (two Maria Chens); Details shows Do Not Contact and Not given for an empty How we met.",
+        "area": "Keyboard trial",
+        "requestedBy": "Carverhill",
+        "why": "Fix tap target and Santa hint issues on preview; Build all 4 fixes (a second Maria Chen got through and her forms said More than one contact matches)"
+      },
     {
       "date": "Dec 12, 11:34 AM",
       "change": "Tidy-up, no visible change: the ten places that read the officer's last words each in their own way now use the one helper that already did it (officerLines).",

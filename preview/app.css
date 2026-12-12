@@ -558,3 +558,11 @@ body.voiceoff .vsec > [inert] { opacity: .45; filter: grayscale(1); } body.voice
 body.kbd .sheet { max-height: 100%; border-radius: 0; } body.kbd .sheet .grab, body.kbd .savebar small { display: none; }
 body.kbd .sh { position: static; padding-top: 6px; padding-bottom: 6px; } body.kbd .sh .s, body.kbd .sh .vh { display: none; }
 body.kbd .savebar { padding: 6px 16px; } body.kbd .savebar .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+/* tap areas of at least 44 px (Carverhill, Dec 12, from the visual check): an invisible ::after grows each small control's tap area
+   around its centre, so nothing looks different. :where keeps any position a control already has */
+:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details:not(.secfold) > summary, .ftext) { position: relative; }
+:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details:not(.secfold) > summary, .ftext)::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* Santa's (or the owl's) "Tap me" hint stays off an open form, pop-up or the keyboard (Carverhill, Dec 12) */
+body:has(#overlay .sheet, #modal .scrim) .owlhint, body.kbd .owlhint { display: none; }
+.rowedit.inl.pen { padding: 14px 10px; margin: -14px -10px; } /* the inline pencil on a task row: a full tap area, same look (the row clips an ::after) */

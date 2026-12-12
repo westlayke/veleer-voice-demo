@@ -614,8 +614,8 @@ function contactScreen() {
   const oppsTab = oppCard + apgPanel(c) + (closed.length ? `<section class="panel"><div class="ph"><h2>Closed opportunities</h2><span class="meta">${closed.length}</span></div>${closed.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : "");
   const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints.concat(notesOf(n => n.contactId === c.id)), true, "Past activities") + historyPanel(x => x.contactId === c.id);
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-  const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || ""))}${kv("Gift officer", esc(OFFICER))}
-    ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}</dl>
+  const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || "Not given"))}${kv("Gift officer", esc(OFFICER))}
+    ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}${kv("Do Not Contact", c.dnc ? "Yes" : "No")}</dl>
     <div style="padding:0 14px 12px"><button class="btn out" data-form="editContact" data-cid="${c.id}">Edit details</button></div>`;
   const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
   if (wide()) {

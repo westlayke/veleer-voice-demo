@@ -21,7 +21,7 @@ const STILL = "*,*::before,*::after{animation:none!important;transition:none!imp
 const layoutProblems = () => {
   const W = innerWidth, H = innerHeight, out = [], seen = new Set();
   const shown = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && r.bottom > 0 && r.top < H; };
-  const label = (e) => (e.getAttribute("aria-label") || e.textContent || e.id || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40);
+  const label = (e) => (e.getAttribute("aria-label") || e.textContent || e.id || e.className || e.tagName).toString().trim().replace(/\s+/g, " ").slice(0, 40) + " <" + e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : "") + ">";
   const add = (kind, e, note) => { const k = kind + "|" + label(e); if (seen.has(k)) return; seen.add(k); out.push({ kind, what: label(e), note }); };
   if (document.documentElement.scrollWidth > W + 1) out.push({ kind: "sideways", what: "page", note: `page is ${document.documentElement.scrollWidth} px wide on a ${W} px screen` });
   document.querySelectorAll("body *").forEach(e => { if (!shown(e)) return; const r = e.getBoundingClientRect();
@@ -32,10 +32,15 @@ const layoutProblems = () => {
   document.querySelectorAll("body *").forEach(e => { if (!shown(e) || e.children.length) return; const cs = getComputedStyle(e);
     if (!/hidden|clip/.test(cs.overflow + cs.overflowX) || cs.textOverflow === "ellipsis" || !e.textContent.trim()) return;
     if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) add("clipped", e, `text needs ${e.scrollWidth}x${e.scrollHeight}, has ${e.clientWidth}x${e.clientHeight}`); });
+  const TAPPABLE = "button, a[href], [role=button], [data-act], [data-act2], [data-go], label, input, select, textarea, summary, [data-tid]";
   document.querySelectorAll("button, a[href], [role=button], [data-act], [data-act2], [data-go], input[type=checkbox], select, summary").forEach(e => { if (!shown(e) || e.disabled) return;
     if (e.closest("p, li .meta, .left, .note") && e.tagName === "A") return; /* a link inside a sentence */
-    const r = e.getBoundingClientRect(), t = e.tagName === "INPUT" && e.closest("label") ? e.closest("label").getBoundingClientRect() : r;
-    if (Math.min(t.width, t.height) < 43.5) add("small target", e, `${Math.round(t.width)}x${Math.round(t.height)} px`); });
+    const own = e.tagName === "INPUT" && e.closest("label") || e, r = own.getBoundingClientRect(); if (Math.min(r.width, r.height) >= 43.5) return;
+    /* the tap area, not the drawn box: a control may grow it with an invisible ::after (app.css), so probe 21.5 px out from its centre */
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, hits = (x, y) => { if (x < 0 || y < 0 || x > W - 1 || y > H - 1) return true; const h = document.elementFromPoint(x, y); return !!h && (own.contains(h) || h.contains(own) || (x !== cx || y !== cy) && !!h.closest(TAPPABLE)); }; /* a neighbour's tap area is no dead space */
+    if (!hits(cx, cy)) return; /* under a pop-up or form: not tappable now, judged where it is on top */
+    const wide = r.width >= 43.5 || (hits(cx - 21.5, cy) && hits(cx + 21.5, cy)), tall = r.height >= 43.5 || (hits(cx, cy - 21.5) && hits(cx, cy + 21.5));
+    if (!wide || !tall) add("small target", e, `${Math.round(r.width)}x${Math.round(r.height)} px drawn, tap area too small ${wide ? "" : "across"}${!wide && !tall ? " and " : ""}${tall ? "" : "down"}`); });
   const save = document.querySelector("#overlay [data-act=save]");
   if (save) { const r = save.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (r.top < 0 || r.bottom > H + 1) add("Save off screen", save, `Save at ${Math.round(r.top)}-${Math.round(r.bottom)} of ${H}`);

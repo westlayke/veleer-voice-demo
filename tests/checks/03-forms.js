@@ -269,6 +269,29 @@ test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, em
     ok(r.kbd && r.top >= 0 && r.bottom <= r.save && r.saveBottom <= H + 1, `the ${id} field is not visible above Save with ${H} px above the keyboard: ` + JSON.stringify(r));
   }
 });
+test("Two Maria Chens (Carverhill, Dec 12): the duplicate check follows the typing (name and email), Save asks once more, and forms opened from a record use that record", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
+  ok(/checked as you type/.test(await p.textContent("#dupe")), "the empty form claims a duplicate check: " + await p.textContent("#dupe"));
+  await p.fill("#f_first", "Maria"); await p.fill("#f_last", "Chen"); await p.fill("#f_email", "maria.chen@example.org"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  ok((await state(p)).contacts.filter(c => c.last === "Chen").length === 1, "the first Maria Chen was not saved");
+  await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
+  await p.fill("#f_first", "Maria"); await p.fill("#f_last", "Chen"); await p.waitForTimeout(100);
+  ok(/Possible match: Maria Chen \(maria\.chen@example\.org\)/.test(await p.textContent("#dupe")), "the name match didn't show as it was typed: " + await p.textContent("#dupe"));
+  await p.fill("#f_first", "M"); await p.fill("#f_last", "C"); await p.fill("#f_email", "MARIA.CHEN@example.org"); await p.waitForTimeout(100);
+  ok(/Possible match: Maria Chen/.test(await p.textContent("#dupe")), "the email match didn't show: " + await p.textContent("#dupe"));
+  await p.fill("#f_first", "Maria"); await p.fill("#f_last", "Chen");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok((await state(p)).contacts.filter(c => c.last === "Chen").length === 1 && (await p.textContent("#overlay [data-act=save]")).trim() === "Save anyway" && await p.isVisible(".fmsg >> text=may already be a contact"), "a likely duplicate was saved on the first tap, or no Save anyway");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  const st = await state(p), two = st.contacts.filter(c => c.last === "Chen"); ok(two.length === 2, "Save anyway didn't save the second one");
+  // on the second Maria's record, every tapped form is for her, never "More than one contact matches"
+  for (const a of ["interaction", "task", "editContact"]) {
+    const r = await p.evaluate(([a, id]) => { V = null; renderOverlay(); document.querySelectorAll("#toastHost > *").forEach(t => t.remove()); S.sel.contact = id; go("contact"); openForm(a, id); return { action: V && V.action, who: V && V.target && V.target.contact && V.target.contact.id, toast: document.getElementById("toastHost").textContent }; }, [a, two[1].id]);
+    ok(r.who === two[1].id && !/More than one/.test(r.toast), `${a} from the second Maria's record: ` + JSON.stringify(r));
+  }
+  await p.evaluate(() => { V = null; renderOverlay(); }); await p.waitForTimeout(200);
+  const dl = await p.textContent(".kv"); ok(/Do Not ContactNo/.test(dl) && /How we metNot given/.test(dl), "Details lacks the Do Not Contact row or Not given: " + dl);
+});
 test("Contact form: Texting permission source shows only while Texting permitted is ticked", async (p) => {
   await signIn(p);
   await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee.park@example.org" });

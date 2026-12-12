@@ -213,7 +213,7 @@ function saveVoice() { const was = S.settings.voice + "|" + botName(); S.setting
   // a new voice or name only takes hold in a new conversation (Grok keeps the voice, and what it already said, for the whole call)
   if (G.live) { endCall(); render(); toast(`Saved. Tap the mic to talk to ${botName()}.`); } else { const hl = document.querySelector('[data-act2="help"].linkbtn'); if (hl) hl.textContent = `How to talk to ${botName()} ›`; document.getElementById("botName").placeholder = botName(); toast(`Saved. The assistant's name is ${botName()}.`); } }
 document.addEventListener("input", (e) => { const k = { cultReason: "reason", cultUntil: "until" }[e.target.id]; if (k && G.cultUI) G.cultUI[k] = e.target.value; /* a repaint keeps the typed defer */
-  if (e.target.id.startsWith("f_")) clearFormErr(); }); /* a form's "add this before saving" note goes once the officer types (keyboard trial, Dec 12) */
+  if (e.target.id.startsWith("f_")) clearFormErr(); if (V && V.action === "contact" && /^f_(first|last|email)$/.test(e.target.id)) { const box = document.getElementById("dupe"); if (box) box.innerHTML = dupeInner(readDraft()); if (V.dupeOk) setDupeOk(false); } }); /* a form's "add this before saving" note goes once the officer types (keyboard trial, Dec 12) */
 /* repaint the open form with this draft, keeping the pop-up's scroll position */
 function repaintForm(d) { V.data = d; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; }
 document.addEventListener("change", (e) => { const id = e.target.id;

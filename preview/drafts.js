@@ -61,7 +61,7 @@ const unnamed = (c) => !!c && G.live && typeof nameHeard === "function" && offic
 const unnamedError = (c) => `The officer hasn't named ${nameOf(c)} in this conversation, so don't assume it's them. Ask exactly: "Which investor is this for?" and wait for the name.`;
 function resolveTarget(action, spoken, sel = {}) {
   if (action === "contact") return {};
-  let list = spoken ? findContacts(spoken) : [];
+  let list = sel.contact ? [sel.contact] : spoken ? findContacts(spoken) : [];
   if (!spoken) { const f = focusContact(); if (f) list = [f]; }
   if (!list.length) return { error: spoken ? `No contact named "${spoken}". Known contacts: ${S.contacts.map(nameOf).join(", ")}. Ask who they mean, or offer to add them as a new contact.` : "Ask which contact this is for." };
   if (list.length > 1) return { error: `More than one contact matches: ${list.map(nameOf).join(", ")}. Ask which one.` };
@@ -109,6 +109,17 @@ function formErr(msg, id) {
   if (fld) fld.insertAdjacentHTML("beforeend", `<div class="wl-err fmsg" role="alert">${esc(msg)}</div>`);
   focusField(el); toast(msg);
 }
+/* the New contact duplicate check (Carverhill, Dec 12: a second Maria Chen got through; the check ran once, on the empty form):
+   the same full name or the same email, checked again as the name and email are typed (guide.js) and once more on Save */
+const dupeMatches = (d) => { const n = norm(`${d.first || ""} ${d.last || ""}`), e = String(d.email || "").trim().toLowerCase();
+  return S.contacts.filter(c => (n.includes(" ") && norm(nameOf(c)) === n) || (e && String(c.email || "").trim().toLowerCase() === e)); };
+function dupeInner(d) {
+  const m = dupeMatches(d), who = `${d.first || ""} ${d.last || ""}`.trim();
+  if (m.length) return `<div class="note">Possible match: ${m.map(c => `<button type="button" class="linkbtn" data-act="dupeopen" data-id="${c.id}">${esc(nameOf(c))}${c.email ? " (" + esc(c.email) + ")" : ""}</button>`).join(", ")} is already a contact. Save only if this is someone new.</div>`;
+  return `<div class="left">${who || d.email ? `Checked for duplicates: no existing contact matches ${esc(who || d.email)}.` : "Duplicates are checked as you type the name and email."}</div>`;
+}
+/* "Save anyway" after one warned tap; typing the name or email again asks again */
+function setDupeOk(on) { V.dupeOk = on; const b = document.querySelector("#overlay [data-act=save]"); if (b) b.textContent = on ? "Save anyway" : ACTIONS.contact.saveLabel; }
 function focusField(el) { if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); try { el.focus({ preventScroll: true }); } catch (x) {} } }
 // a recorded pledge or gift settles the contact's "Follow up on agreed pledge" tasks
 const doneAgreedPledgeTasks = (c) => S.tasks.forEach(k => { if (k.contactId === c.id && /^Follow up on agreed pledge/.test(k.text)) k.done = true; });
@@ -252,8 +263,7 @@ function draftHTML() {
   if (box) body += "</div>";
   const left = byDraft(A.left, d), typed = !viaVoice(), band = A.check && V.target ? A.check(V.target) : ""; /* a typed form has no voice button: voice opens forms from the mic (Carverhill, Dec 11); a voice draft keeps Continue by voice */
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
-  let dupe = "";
-  if (V.action === "contact") { const m = findContacts(`${d.first || ""} ${d.last || ""}`); dupe = m.length ? `<div class="note">Possible match: ${esc(m.map(nameOf).join(", "))} is already a contact. Save only if this is someone new.</div>` : `<div class="left">Checked for duplicates: no existing contact matches ${esc((d.first || "") + " " + (d.last || ""))}.</div>`; }
+  const dupe = V.action === "contact" ? `<div id="dupe">${dupeInner(d)}</div>` : "";
   return `<div class="grab"></div>
   <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button type="button" class="x bugx" data-act="bug" aria-label="Report a bug" title="Report a bug">${ICON(BUG_ICON, 18)}</button><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
@@ -264,7 +274,7 @@ function draftHTML() {
     ${left ? `<div class="left">${esc(left)}</div>` : ""}
     <div class="err" id="draftErr" hidden></div>
   </div>
-  <div class="savebar"><button class="btn blue" data-act="save">${A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
+  <div class="savebar"><button class="btn blue" data-act="save">${V.dupeOk ? "Save anyway" : A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
 }
 function readDraft() {
   const out = Object.assign({}, V.data);
@@ -283,7 +293,7 @@ const COND_REQ = ["nextStep", "nextDue", "lostReason", "reason", "substantive", 
 // a form opened by tapping: the officer types, or hands it to the assistant
 function openForm(action, cid, item, pre) {
   let target = {};
-  if (action !== "contact") { const c = contactById(cid); target = resolveTarget(action, c ? nameOf(c) : "", { id: item }); }
+  if (action !== "contact") { const c = contactById(cid); target = resolveTarget(action, c ? nameOf(c) : "", { id: item, contact: c }); } /* the record tapped, never a name lookup (Dec 12: two Maria Chens) */
   if (target.gate) { oppGate(target.gate); return; }
   if (target.error) { toast(plainErr(target.error)); return; }
   if (target.route) action = target.route;
@@ -376,6 +386,7 @@ function formClick(e) {
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(); d[a.dataset.for].splice(+a.dataset.i, 1); repaintForm(d); }
   else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
+  else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
   else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
   else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
 }
@@ -425,6 +436,13 @@ function saveDraft() {
   if (ruleMsg) {
     formErr(ruleMsg[1], "f_" + ruleMsg[0]);
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but ${ruleMsg[2]}, then call the draft tool again.`);
+    return;
+  }
+  const dupes = !miss.length && V.action === "contact" && !V.dupeOk ? dupeMatches(d) : [];
+  if (dupes.length) { /* one more tap saves anyway */
+    const m = dupes; setDupeOk(true);
+    formErr(`${m.map(nameOf).join(", ")} may already be a contact. Tap Save anyway if this is someone new.`, "f_first");
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but ${m.map(nameOf).join(", ")} may already be a contact. Say so in one sentence and ask whether this is someone new.`);
     return;
   }
   if (miss.length) {
