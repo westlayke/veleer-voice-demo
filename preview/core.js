@@ -149,15 +149,21 @@ const ACTIONS = {
       ...F_NEXT() ],
     pairs: [["agreedAmount", "counterFund"]],
     left: "The investor's answer to the ask that is out. A yes to an outright ask moves the opportunity to Commitment, waiting for the gift; a yes to a pledge ask waits for Record pledge; a counter creates the follow-on ask; a decline closes it as Closed Lost, with a reason. Saving marks the Check on the answer task done." },
-  pledge: { title: "Record pledge", saved: "Pledge recorded", saveLabel: "Record pledge",
+  /* Recording the pledge (Carverhill, Dec 11: the previous design, guide item 6.7): the schedule preview fills in as the officer types */
+  pledge: { title: "Record pledge", saved: "Pledge recorded", saveLabel: "Save pledge", top: "Saving moves this opportunity to Commitment.",
     fields: [
-      { k: "forName", label: "Opportunity", fixed: true },
-      { k: "amount", label: "Pledge amount", type: "money", req: true }, { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
-      { k: "confirmedBy", label: "Confirmed by", type: "select", opts: CONFIRMED_BY, req: true }, { k: "confirmedDate", label: "Confirmed on", type: "date", req: true },
-      { k: "installments", label: "Payments", type: "money", num: true }, { k: "frequency", label: "Frequency", type: "select", opts: FREQUENCIES },
-      { k: "firstAmount", label: "First payment", type: "money" }, { k: "firstDue", label: "First payment due", type: "date", req: true } ],
-    pairs: [["confirmedBy", "confirmedDate"], ["installments", "frequency"], ["firstAmount", "firstDue"]],
-    left: "No pledge card is needed. The pledge is confirmed by email, phone or in person." },
+      { k: "forName", label: "Opportunity", fixed: true }, { k: "investor", label: "Investor (hard credit)", fixed: true },
+      { k: "amount", label: "Total pledged", type: "money", req: true }, { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
+      { k: "confirmedDate", label: "Pledge date", type: "date", req: true },
+      { k: "frequency", label: "Frequency", type: "select", opts: FREQUENCIES }, { k: "installments", label: "Installments", type: "money", num: true, off: (d) => d.frequency === "One payment" ? "1" : "" },
+      { k: "firstDue", label: "First due", type: "date", req: true }, { k: "confirmedBy", label: "Confirmed by", type: "select", opts: CONFIRMED_BY, req: true },
+      { k: "firstAmount", label: "First payment", type: "money", when: (d) => !!ownFirst(d) }, /* only when voice heard a different first amount: the schedule splits the rest */
+      { k: "softCredits", label: "Soft credit", type: "chips", head: "Credits", when: () => !!(V && V.typed), place: "Name · relationship, such as Priya Sandaruwan · spouse" },
+      { k: "firstPaid", label: "First payment received with the pledge", type: "bool", when: () => !!(V && V.typed) },
+      { k: "method", label: "Payment method", type: "select", opts: ["", ...PAY_METHODS], req: true, when: "firstPaid" } ],
+    pairs: [["investor", "amount", "fund", "confirmedDate"], ["frequency", "installments", "firstDue", "confirmedBy"]],
+    check: (t) => pledgeBand(t.opp),
+    left: (d) => pledgeSummary(d) },
   cultivate: { title: "Move to Cultivation?", saved: "Decision recorded", saveLabel: "Confirm",
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
@@ -197,7 +203,7 @@ const VOICE_RULES = {
   editPlan: { secondYes: "amount", optional: [] }, /* an edit changes what the officer named: no optional details offered (10:10 AM call, Nov 1) */
   editTask: { optional: [] },
   task: { optional: [] },
-  pledge: { secondYes: "amount", optional: ["installments", "frequency", "firstAmount"] },
+  pledge: { secondYes: "amount", optional: ["installments", "frequency"] },
   gift: { secondYes: "amount", optional: [] },
   payment: { prefilled: ["amount"], optional: [], routedFrom: "gift" }, /* Record gift on a Commitment opportunity opens this form (drafts.js resolveTarget) */
   meeting: { noVoiceSave: true, optional: [] }
@@ -233,8 +239,37 @@ function askCheck(c, o) {
   const left = openPledges(c.id).filter(x => x !== o).reduce((n, x) => n + pledgeLeft(x), 0);
   return `${pref} Open pledge balance on other opportunities: ${left ? money(left) : "none"}.`;
 }
+/* a pledge's installments (guide item 6.7): equal parts with the odd cents on the last, due dates stepping by the frequency from the first due date;
+   a first payment that voice heard is kept and the rest split */
+const FREQ_MONTHS = { Annual: 12, Quarterly: 3, Monthly: 1 };
+const addMonths = (iso, n) => { const d = new Date(iso + "T12:00:00"), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; /* local date parts: toISOString would shift a day east of UTC+12 */
+const cents = (n) => Math.round((Number(n) || 0) * 100);
+const instCount = (p) => p.frequency === "One payment" ? 1 : Math.max(1, Math.min(120, Math.round(toNum(p.installments) || 1)));
+const ownFirst = (p) => { const fa = cents(p.firstAmount); return instCount(p) > 1 && fa > 0 && fa < cents(toNum(p.amount)) ? fa : 0; }; /* a first payment voice heard, kept when it fits the plan */
+function scheduleOf(p) {
+  const total = cents(toNum(p.amount)), n = instCount(p);
+  if (!total) return [];
+  const f = ownFirst(p), m = f ? n - 1 : n, rest = total - f, part = Math.floor(rest / m);
+  return Array.from({ length: n }, (_, i) => ({ n: i + 1, due: p.firstDue ? addMonths(p.firstDue, i * (FREQ_MONTHS[p.frequency] || 12)) : "",
+    amount: (f && i === 0 ? f : i === n - 1 ? rest - part * (m - 1) : part) / 100 }));
+}
+/* each installment Paid, Overdue or Scheduled: the gifts on the pledge pay them in order */
+function installments(p) {
+  let paid = cents(paidOf(p));
+  return (p.schedule || scheduleOf(p)).map(r => { const c = cents(r.amount), ok = paid >= c, left = (c - Math.min(paid, c)) / 100; paid = Math.max(0, paid - c);
+    return Object.assign({}, r, { left, status: ok ? "Paid" : r.due && r.due < todayISO() ? "Overdue" : "Scheduled" }); });
+}
+const moneyC = (n) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: cents(n) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const pledgeBand = (o) => { const a = o && latestAsk(o); return a && a.status === "Made" ? `The ${money(a.amount)} ask is still awaiting a response. Saving this pledge will mark it Accepted on the pledge date.` : ""; };
+function pledgeSummary(d) {
+  const amt = toNum(d.amount); if (!amt) return "No pledge card is needed. The pledge is confirmed by email, phone or in person.";
+  const first = d.firstPaid ? (scheduleOf(d)[0] || {}).amount || 0 : 0;
+  return `Committed becomes ${moneyC(amt)} · Outstanding ${moneyC(amt - first)}${first ? " · the first payment closes the opportunity as Closed Won" : ""}`;
+}
 const openPledges = (cid) => S.opps.filter(x => x.contactId === cid && x.pledge && x.pledge.status !== "Paid in full" && x.pledge.status !== "Written off");
-const pledgeLeft = (o) => Math.max(0, o.pledge.amount - (o.pledge.payments || []).reduce((n, p) => n + (p.amount || 0), 0));
+const paidOf = (p) => (p.payments || []).reduce((n, x) => n + (x.amount || 0), 0);
+const pledgeLeft = (o) => Math.max(0, o.pledge.amount - paidOf(o.pledge));
 function givingOf(c) {
   const gs = (c.gifts || []).slice().sort((a, b) => b.date.localeCompare(a.date)), yr = todayISO().slice(0, 4);
   const sum = (l) => l.reduce((n, x) => n + (x.amount || 0), 0);

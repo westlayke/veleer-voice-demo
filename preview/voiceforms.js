@@ -396,10 +396,10 @@ function ownWordsReadback(action, d, who) { const first = who.split(" ")[0];
 const PLAN_KEYS = ["installments", "frequency", "firstAmount", "firstDue"];
 function planSpoken(d) {
   const n = Math.max(1, Math.round(toNum(d.installments) || 1)), total = toNum(d.amount), fa = toNum(d.firstAmount), due = d.firstDue ? dateSpoken(d.firstDue) : "";
-  const first = n > 1 && (!fa || fa === total) ? Math.round(total / n) : fa || total; /* a first payment equal to the total is the one-payment prefill, not this plan */
-  if (n === 1) return `one payment${first ? " of " + money(first) : ""}${due ? ", due " + due : ""}`;
+  const rows = scheduleOf(d), first = rows.length ? rows[0].amount : fa || total; /* the first installment as the schedule preview lays it out (guide item 6.7) */
+  if (n === 1) return `one payment${first ? " of " + moneyC(first) : ""}${due ? ", due " + due : ""}`;
   const fq = d.frequency && d.frequency !== "One payment" ? String(d.frequency).toLowerCase() + " " : "";
-  return `${n} ${fq}payments${first ? " of " + money(first) : ""}${due ? `, the first due ${due}` : ""}`;
+  return `${n} ${fq}payments${first ? " of " + moneyC(first) : ""}${due ? `, the first due ${due}` : ""}`;
 }
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
@@ -643,7 +643,7 @@ function formPosition() {
   if (V.opt && V.opt.cur) { const st = optSteps().find(x => x.k === V.opt.cur); if (st) return { where: `The optional questions for the "${A.title}" form are at "${label(st.k)}" (the earlier ones are done); the app asks it again itself.`, ask: optQuestion(st, optWho(), V.opt.only === st.k) }; }
   if (V.choice === "saveOrOpt") return { where: `Every required field of the "${A.title}" form is in; the app asked whether to save it or add the optional details first, and asks again itself.`, ask: `That's everything the ${formName(A)} form needs. Save it, or add the optional details first?` };
   if (voiceRule(V.action).alwaysAsk === "substantive" && V.askedSubst && !V.fromVoice.has("substantive")) return { where: "Whether the interaction was substantive is still unanswered.", ask: SUBST_Q };
-  const needF = (A.fields || []).filter(f => f.req && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
+  const needF = (A.fields || []).filter(f => f.req && shownWhen(f, d) && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
   if (need.length) return { where: `The "${A.title}" form still needs: ${need.join(", ")}; the app asks for the first of those itself.`, ask: reqQuestion(V.action, needF, d) };
   { const q = oneOfQuestion(V.action, d); if (q) return { where: `The "${A.title}" form still needs an email or a mobile; the app asks for it itself.`, ask: q }; }
   { const one = voiceRule(V.action).needsOneOf; if (one && !V.askedOther && one.some(k => optEmpty(d[k]))) { const who = d.first || "them", e = optEmpty(d.email); return { where: `The "${A.title}" form has one of email and mobile; the app asks once for the other itself.`, ask: `Do you have ${e ? "an email address" : "a mobile number"} for ${who} too?`, arm: () => { V.askedOther = true; } }; } }

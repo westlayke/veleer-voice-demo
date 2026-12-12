@@ -466,7 +466,7 @@ function draftTool(callId, name, data) {
     A.fields.filter(f => f.type === "select" && !f.fixed && f.k !== "fund" && fieldBlank(f, d[f.k])).forEach(f => { const opts = (typeof f.opts === "function" ? f.opts(d) : f.opts || []).filter(o => String(o).length >= 3);
       const hit = opts.find(o => optionAnswered(String(o), lines.map(l => wordsForList(f.k, l)), asked)); if (hit === undefined) return;
       d[f.k] = hit; V.fromVoice.add(f.k); vlog(`${name}: ${f.k} filled by the app from the officer's answer: ${hit}`); act("step", `The app filled the ${optLabel(f)} from the officer's answer to the question just asked`); }); renderOverlay(); }
-  const missingFields = A.fields.filter(f => (f.req || condReq.has(f.k)) && !f.fixed && fieldBlank(f, d[f.k]));
+  const missingFields = A.fields.filter(f => ((f.req && shownWhen(f, d)) || condReq.has(f.k)) && !f.fixed && fieldBlank(f, d[f.k]));
   const missing = missingFields.map(f => f.k === "campaign" && d.fund ? `Campaign (${d.badCampaign ? d.badCampaign + " isn't a campaign for " + d.fund + "; " : ""}the entity, ${d.fund}, is already set; its campaign is ${campaignsFor(d.fund).join(" or ")})` : f.label);
   // what is already on the form (filled in by the app from earlier records, or said before), so Ara never asks for it again
   const onForm = A.fields.filter(f => !f.fixed && f.type !== "bool" && !empty(d[f.k])).map(f => `${f.label}: ${f.type === "date" ? dateSaid(d[f.k]) : fieldShown(f, d[f.k])}`);

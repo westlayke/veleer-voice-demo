@@ -208,6 +208,7 @@ document.addEventListener("change", (e) => { const id = e.target.id;
   if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { repaintForm(readDraft()); return; }
   if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { const d = prefill(V.action, readDraft(), V.target); delete d.badCampaign; repaintForm(d); return; }
   if (id === "f_status" && V && V.action === "interaction") { statusChanged(); return; }
+  if (V && V.action === "pledge" && /^f_(amount|frequency|installments|firstDue|firstAmount|firstPaid)$/.test(id)) { const d = readDraft(); if (d.frequency === "One payment") d.installments = 1; repaintForm(d); return; } /* the schedule preview and the summary follow (guide item 6.7) */
   if (id === "f_includesAsk" && V && V.typed && (V.action === "interaction" || V.action === "ask")) { askSwitch(e.target.checked); return; } /* the ask ticked in or out (guide item 6.5) */
   if ((id === "f_response" || id === "f_counterFund" || id === "f_fund") && V && (V.action === "ask" || V.action === "response")) { repaintForm(readDraft()); return; } /* the counter or the reason shows, next step opens */
   if (id === "cView") { S.cFilter = e.target.value; save(); render(); }

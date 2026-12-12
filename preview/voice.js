@@ -778,7 +778,7 @@ function draftSummary() {
   if (!V || !ACTIONS[V.action]) return "";
   const A = ACTIONS[V.action], t = V.target || {}, who = t.contact ? nameOf(t.contact) : "";
   const have = (A.fields || []).filter(f => V.data && V.data[f.k] !== undefined && V.data[f.k] !== "" && V.data[f.k] !== false).map(f => `${f.label}: ${V.data[f.k]}`);
-  const need = (A.fields || []).filter(f => f.req && (!V.data || V.data[f.k] === undefined || V.data[f.k] === "")).map(f => f.label);
+  const need = (A.fields || []).filter(f => f.req && shownWhen(f, V.data || {}) && (!V.data || V.data[f.k] === undefined || V.data[f.k] === "")).map(f => f.label);
   return `The "${A.title}" form${who ? ` for ${who}` : ""} is still open on screen, not saved yet. Filled in so far: ${have.join("; ") || "nothing"}.${need.length ? ` Still needed: ${need.join(", ")}.` : ""}`;
 }
 const RESUME_KEY = "resumeKeep";

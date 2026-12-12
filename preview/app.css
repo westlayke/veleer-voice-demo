@@ -523,3 +523,12 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .askrow .terms { font-size: 12px; color: var(--muted); }
 .btn.sm { padding: 6px 12px; font-size: 13px; }
 @media (max-width: 767px) { .askrow { grid-template-columns: 1fr auto; } .askrow .ad { grid-column: 1 / -1; } .askrow .ao { display: none; } .askrow .ap { grid-column: 1; } .askrow .ab { grid-column: 2; grid-row: 2 / span 2; } }
+/* Record pledge (guide item 6.7, previous design): the schedule preview, the installments table and the soft credit chips */
+.sched { margin: 2px 0 12px; } .sched table, table.sched { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sched th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.sched td { padding: 5px 8px; border-bottom: 1px solid var(--line); } .sched .r { text-align: right; font-variant-numeric: tabular-nums; }
+.schedwrap { max-height: 280px; overflow-y: auto; border-top: 1px solid var(--line); } /* a long monthly schedule scrolls */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .chips input { flex: 1 1 220px; min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); border: 1px solid var(--brand-line); font-size: 12.5px; }
+.chip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; }
+.chips .idea { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer; }

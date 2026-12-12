@@ -270,6 +270,32 @@ test("The opportunity at Ask Made (Dec 11, guide item 6.6): the verbal amount un
   ok(rows.length === 2 && /Agreed, pledge to follow/.test(rows[0]) && /Record pledge/.test(rows[0]) && /Countered → \$20,000/.test(rows[1]) && /Over two years/.test(rows[1]), "Ask history is wrong: " + JSON.stringify(rows));
   ok(/2 · newest first/.test(await p.textContent(".ph:has(h2:text(\"Ask history\")) .meta")) && await p.isVisible("text=Recording the pledge moves the opportunity to Commitment."), "no Ask history count or empty pledges panel");
 });
+test("Recording the pledge (Dec 11, guide item 6.7): the schedule preview splits the total by frequency, soft credit chips, the first payment received with the pledge closes it as Closed Won", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ken Ito >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("button.btn.blue[data-form=response]"); await p.waitForTimeout(300);
+  await p.selectOption("#f_response", "Countered"); await p.waitForTimeout(250);
+  await p.fill("#f_agreedAmount", "20000"); await p.fill("#f_nextStep", "Send the pledge form"); await p.fill("#f_nextDue", "2026-12-20");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(500);
+  await p.tap(".askrow [data-form=pledge]"); await p.waitForTimeout(400);
+  ok(await p.inputValue("#f_investor") === "Ken Ito" && await p.inputValue("#f_amount") === "$20,000" && !(await p.$(".checkband")) && !(await p.$("#f_firstAmount")), "the pledge form doesn't start from the agreed ask with the investor as hard credit");
+  await p.selectOption("#f_frequency", "Quarterly"); await p.waitForTimeout(200);
+  await p.fill("#f_installments", "3"); await p.press("#f_installments", "Tab"); await p.waitForTimeout(200);
+  await p.fill("#f_firstDue", "2027-01-31"); await p.press("#f_firstDue", "Tab"); await p.waitForTimeout(200);
+  const rows = await p.$$eval(".sched tbody tr", rs => rs.map(r => r.innerText.replace(/\s+/g, " ").trim()));
+  ok(rows.length === 3 && /^1 Jan 31, 2027 \$6,666\.66 Scheduled$/.test(rows[0]) && /^2 Apr 30, 2027 \$6,666\.66/.test(rows[1]) && /^3 Jul 31, 2027 \$6,666\.68/.test(rows[2]), "the schedule preview is wrong: " + JSON.stringify(rows));
+  await p.fill("#f_softCredits", "Mei Ito · spouse"); await p.tap("[data-act=chipadd]"); await p.waitForTimeout(200);
+  ok(/Mei Ito · spouse/.test(await p.textContent(".chips .chip")) && await p.inputValue("#f_softCredits") === "", "the soft credit chip wasn't added");
+  await p.check("#f_firstPaid"); await p.waitForTimeout(200);
+  ok(await p.isVisible("#f_method") && /Committed becomes \$20,000 · Outstanding \$13,333\.34/.test(await p.evaluate(() => document.querySelector(".sheet, .inlineform").innerText)), "the first payment tick didn't add the method or change the summary");
+  await p.selectOption("#f_method", "Check"); await p.selectOption("#f_confirmedBy", "Email");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(500);
+  const st = await state(p), o = st.opps.find(o => o.pledge && o.pledge.softCredits && o.pledge.softCredits.length);
+  ok(o && o.stage === "Closed" && o.closed === "Won" && o.pledge.schedule.length === 3 && o.pledge.payments.length === 1 && o.pledge.payments[0].amount === 6666.66, "the pledge with its first payment didn't close Closed Won: " + JSON.stringify(o && o.pledge));
+  const inst = await p.$$eval("table.sched tbody tr", rs => rs.map(r => r.innerText.replace(/\s+/g, " ").trim()));
+  ok(inst.length === 3 && /Paid$/.test(inst[0]) && /Scheduled$/.test(inst[1]), "the Pledge and installments panel doesn't list each installment: " + JSON.stringify(inst));
+  const band = await p.evaluate(() => pledgeBand({ asks: [{ amount: 20000, status: "Made" }] }));
+  ok(/The \$20,000 ask is still awaiting a response\. Saving this pledge will mark it Accepted on the pledge date\./.test(band), "no awaiting band: " + band);
+});
 test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its text links to the response field, the answer or a gift marks it done", async (p) => {
   await signIn(p);
   // two open opportunities with a planned ask; the ask is recorded with the answer still to come

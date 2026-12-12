@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 11:12 PM",
+      "change": "Record pledge back to the previous design (guide item 6.7): on a computer it opens inside the opportunity's Fundraising tab (phone: full screen). Rows: Investor (hard credit), Total pledged, Entity, Pledge date; Frequency, Installments, First due, Confirmed by. A schedule preview lists every installment (equal parts, odd cents on the last, dates stepping by the frequency) and redraws on any change; the typed First payment field is gone. Soft credit chips (+ add), a yellow band when the ask is still awaiting a response, a 'First payment received with the pledge' tick with Payment method (records the gift on installment 1 and closes Closed Won), and a summary line (Committed becomes · Outstanding). The schedule and soft credits are saved with the pledge; the Pledge and installments panel lists each installment as Scheduled, Paid or Overdue; Record gift prefills what is left on the next installment.",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill kept the previous design for every row of item 6.7 and asked for the build and a step-by-step walkthrough in the guide."
+    },
+    {
       "date": "Dec 11, 10:49 PM",
       "change": "The opportunity at Ask Made back to the previous design (guide item 6.6): the verbal amount shows under the Committed tile (\"$20,000 verbal\") and the first ask under Asked (\"first ask $30,000 · countered\"), in place of the green Agreed alert; the Asks panel becomes Ask history (newest first, every ask kept) with date, amount and entity, gift officer, a response pill (Countered → $X, Agreed, pledge to follow, ...), the terms beside the countered ask and Record pledge on the agreed one; an empty Pledges and installments panel offers Record pledge and Record gift. The second Record gift button under Record pledge is gone (Record gift stays in Actions and the empty panel).",
       "area": "Opportunity",
