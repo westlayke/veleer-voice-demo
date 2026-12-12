@@ -239,6 +239,8 @@ test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, em
   ok(!(await p.isVisible("text=Must be off")), "the Must be off tag is still there");
   await p.tap(".finfo[data-for=ally]"); await p.waitForTimeout(150);
   ok(await p.isVisible("#info_ally") && !(await p.isChecked("#f_ally")), "the ⓘ didn't show its note, or it ticked the box");
+  for (const k of ["capacity", "owner"]) { await p.tap(`.finfo[data-for=${k}]`); await p.waitForTimeout(100); ok(await p.isVisible("#info_" + k), `the ⓘ on ${k} didn't open its note (Carverhill, Dec 12)`); }
+  ok(!(await p.inputValue("#f_capacity")), "the capacity ⓘ changed the rating");
   await p.fill("#f_first", "Ana"); await p.fill("#f_last", "Ruiz"); await p.fill("#f_mobile", "(555) 010-0111");
   await p.tap("[data-act=save]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id === "f_email"), "the missing email was not focused");

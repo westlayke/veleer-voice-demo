@@ -1,0 +1,30 @@
+name: Visual check
+# Every screen and form at three iPhone sizes in WebKit (Safari's engine), with a pretend keyboard (Carverhill, Dec 12 2026).
+# Results (report.json + pictures) are pushed to the visual-results branch so they can be read without downloading artifacts.
+on:
+  push:
+    branches: [main]
+    paths: ["preview/**", "preview-flow.html", "tests/visual/**", ".github/workflows/visual.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps webkit
+      - name: Visual check in WebKit
+        id: run
+        run: ENGINE=webkit node tests/visual/visual.js
+      - name: Publish the results to the visual-results branch
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/vr && cp -r tests/visual/out/webkit /tmp/vr/webkit
+          echo "${GITHUB_SHA}" > /tmp/vr/commit.txt
+          cd /tmp/vr && git init -q -b visual-results && git add -A
+          git -c user.name="visual check" -c user.email="actions@users.noreply.github.com" commit -q -m "Visual check for ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" visual-results

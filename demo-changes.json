@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 11:23 AM",
+      "change": "New contact: ⓘ notes on Capacity rating and Gift officer, like Ally and Do Not Contact. New visual check: every screen and form at three iPhone sizes with a pretend keyboard (WebKit on GitHub Actions, results on the visual-results branch).",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "\"Why dont we put the 'i' icon next to capacity rating and the gift officer fields\"; \"Yes and run it\" (visual check)"
+    },
+    {
       "date": "Dec 12, 11:06 AM",
       "change": "When Ara asks for a next step she now lists the kinds: \"What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?\" (and the same list in \"What should the task be...?\" after a no to a suggested follow-up). It is guidance on what kind of answer, never a suggestion: she never picks one and the officer's words go on the form; Event is left out (the others cover it) but still accepted. An answer after any step question (for example after Ara's own \"What's the step itself?\"), or a kind said on its own (\"Email.\"), now counts as the officer's next step, and so does \"ask how/about...\". A yes to \"Is the next step X?\" is kept when Ara answers with a save instead of updating the form (it was dropped and the step asked for again).",
       "area": "Voice",

@@ -66,6 +66,8 @@ const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: 
 const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Close">×</button>'; // the close button on help popups
 /* the ⓘ notes beside the two flags that stop an opportunity (Carverhill, Dec 12: in place of "Must be off") */
 const ALLY_INFO = "While this is on, no opportunity can be created and no ask planned or recorded for this person. The person who set it, or the Chief Gift Officer, can turn it off.";
+const CAP_INFO = "Your estimate of what this person could give, from A (the most) to E. It's optional here, but an opportunity can't be created until it's set.";
+const OWNER_INFO = "The gift officer who owns this contact. A Chief Gift Officer chooses; anyone else owns the contacts they add.";
 const DNC_INFO = "While this is on, this person can't be contacted or asked, and no opportunity can be created. Only the Chief Gift Officer can turn it off.";
 const ACTIONS = {
   contact: { title: "New contact", saved: "Contact saved", saveLabel: "Save contact",
@@ -74,7 +76,7 @@ const ACTIONS = {
       { k: "email", label: "Email", req: true, check: "Spoken addresses are easy to mishear. Check the spelling before you save." }, /* required, mobile optional (Carverhill, Dec 12; was email or mobile, Oct 18) */
       { k: "mobile", label: "Mobile" },
       { k: "howMet", label: "How we met", type: "area" }, /* then capacity, the tick boxes and the gift officer last (Carverhill, Dec 12, bug 5) */
-      { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "No rating set", opp: true },
+      { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "No rating set", opp: true, info: CAP_INFO },
       { k: "permEmail", label: "Email permitted", type: "bool" }, { k: "permCalls", label: "Calls permitted", type: "bool" }, { k: "permText", label: "Texting permitted", type: "bool" },
       { k: "permSource", label: "Texting permission source", when: "permText" },
       { k: "ally", label: "Ally - Do Not Solicit", type: "bool", info: ALLY_INFO }, { k: "dnc", label: "Do Not Contact", type: "bool", info: DNC_INFO } ],

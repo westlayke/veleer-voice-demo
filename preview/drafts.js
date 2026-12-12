@@ -183,7 +183,7 @@ function prefill(action, d, t) {
 }
 const OPP_MARK = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7M6.5 3 9.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // the New contact form's Gift officer: the officer themself, greyed; a Chief Gift Officer would choose from a list (the proof of concept has no roles)
-const ownerField = () => `<div class="fld"><div class="lbl">Gift officer<span class="opptag off">a Chief Gift Officer chooses</span></div><input type="text" id="f_owner" value="${esc(OFFICER)}" readonly disabled></div>`;
+const ownerField = () => `<div class="fld"><div class="lbl">Gift officer${infoTip("owner", "Gift officer", OWNER_INFO)}<span class="opptag off">a Chief Gift Officer chooses</span></div>${infoNote("owner", OWNER_INFO)}<input type="text" id="f_owner" value="${esc(OFFICER)}" readonly disabled></div>`;
 // Create opportunity: the contact, who becomes its Investor automatically
 const investorField = (c) => `<div class="fld"><div class="lbl">Contact<span class="opptag">Investor</span></div><input type="text" id="f_investor" value="${esc(nameOf(c))}" readonly disabled></div>`;
 /* the schedule preview on Record pledge (guide item 6.7): one row per installment, redrawn as the total, frequency, count or first due date change */
@@ -195,7 +195,10 @@ const notHeld = (d) => !!(d && d.status && d.status !== "Held"); /* a meeting or
 const isReq = (f, d) => f.req && shownWhen(f, d) && !(f.typedOpt && V && V.typed) && !(f.report && notHeld(d));
 const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field property given as a value or worked out from the draft */
 /* ⓘ beside a tick box: hover shows the note on a computer, a tap opens it under the box (formClick "info") */
-const infoBtn = (f) => `<button type="button" class="finfo" data-act="info" data-for="${f.k}" title="${esc(f.info)}" aria-label="About ${esc(f.label)}" aria-expanded="false">ⓘ</button><div class="left finote" id="info_${f.k}" hidden>${esc(f.info)}</div>`;
+/* ⓘ beside a field's label (Carverhill, Dec 12: Capacity rating and Gift officer too): the button, then its note, which opens under the label */
+const infoTip = (k, label, info) => `<button type="button" class="finfo" data-act="info" data-for="${k}" title="${esc(info)}" aria-label="About ${esc(label)}" aria-expanded="false">ⓘ</button>`;
+const infoNote = (k, info) => `<div class="left finote" id="info_${k}" hidden>${esc(info)}</div>`;
+const infoBtn = (f) => infoTip(f.k, f.label, f.info) + infoNote(f.k, f.info);
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
@@ -207,7 +210,7 @@ function fieldHTML(f, d, fromVoice) {
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
   const pill = f.tag ? f.tag(d) : "", off = f.off ? f.off(d) : "";
-  const lab = `<div class="lbl">${esc(byDraft(f.shown, d) || f.label)}${isReq(f, d) ? '<span class="req">*</span>' : ""}${oppTag}${pill ? ` <span class="alert ok">${esc(pill)}</span>` : ""}${tag}</div>`;
+  const lab = `<div class="lbl">${esc(byDraft(f.shown, d) || f.label)}${isReq(f, d) ? '<span class="req">*</span>' : ""}${f.info ? infoTip(f.k, f.label, f.info) : ""}${oppTag}${pill ? ` <span class="alert ok">${esc(pill)}</span>` : ""}${tag}</div>${f.info ? infoNote(f.k, f.info) : ""}`;
   const id = "f_" + f.k;
   let input;
   const lock = V && V.action === "editContact" && V.target.contact && lockedOff(V.target.contact, f.k);
