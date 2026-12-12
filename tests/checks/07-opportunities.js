@@ -66,12 +66,12 @@ test("Home: Needs attention has filter chips and urgency groups; the overview pa
   const r = await ara(p, "show_needs_attention", { filter: "overdue" });
   ok(r.ok && r.filter === "Overdue" && (await state(p)).naFilter === "overdue", "Ara cannot filter Needs attention");
 });
-test("Ask Made shows Record gift beside Record pledge, and Record gift in Commitment applies to the pledge", async (p) => {
+test("Ask Made has one stage button; Record gift before a pledge is in the empty Pledges and installments panel (Carverhill, Dec 11), and Record gift in Commitment applies to the pledge", async (p) => {
   await signIn(p);
   const name = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage === "Ask Made" && (o.asks[0] || {}).askType !== "Outright"); const c = o && S.contacts.find(c => c.id === o.contactId); return o && c.first + " " + c.last; });
   ok(name, "no Ask Made pledge opportunity in the seed");
   await tab(p, "Opportunities"); await p.tap(`text=${name}`); await p.waitForTimeout(300);
-  ok(await p.locator("button.btn.blue[data-form=response] >> text=Record the response").count() && await p.locator("button.btn.out[data-form=gift] >> text=Record gift").count(), "Ask Made awaiting its answer is missing Record the response (Oct 28) or the Record gift button");
+  ok(await p.locator("button.btn.blue[data-form=response] >> text=Record the response").count() && !(await p.locator(".sbtns button.btn.out[data-form=gift]").count()) && await p.locator("main button.btn.out[data-form=gift] >> text=Record gift").count(), "Ask Made awaiting its answer is missing Record the response (Oct 28), still has a second stage button, or the pledges panel has no Record gift");
   await p.evaluate((name) => { const S = window.__demo.state, c = S.contacts.find(c => c.first + " " + c.last === name), o = S.opps.find(o => o.contactId === c.id && o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 3000, fund: "National C3", confirmedBy: "Email", installments: 3, frequency: "Annual", firstAmount: 1000, firstDue: "2026-12-01" }; }, name);
   await tab(p, "Home"); await tab(p, "Opportunities"); await p.tap(`text=${name}`); await p.waitForTimeout(300);
   ok(await p.locator("button.btn.blue >> text=Record gift").count(), "Commitment's button is not Record gift");
@@ -256,6 +256,19 @@ test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeti
   ok(await p.isVisible(F + " #f_amount") && /unplanned/.test(await p.inputValue(F + " #f_askLine")) && await p.inputValue(F + " #f_subject") === "Coffee", "ticking the ask on a meeting didn't turn it into the ask form for an unplanned ask");
   await p.uncheck(F + " #f_includesAsk"); await p.waitForTimeout(300);
   ok(!(await p.$(F + " #f_amount")) && await p.inputValue(F + " #f_subject") === "Coffee" && await p.isVisible(F + " #f_status"), "unticking didn't go back to the Meeting or call form");
+});
+test("The opportunity at Ask Made (Dec 11, guide item 6.6): the verbal amount under Committed, the first ask under Asked, Ask history keeps the countered ask with its terms and Record pledge on the agreed one", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ken Ito >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("button.btn.blue[data-form=response]"); await p.waitForTimeout(300);
+  await p.selectOption("#f_response", "Countered"); await p.waitForTimeout(250);
+  await p.fill("#f_agreedAmount", "20000"); await p.fill("#f_terms", "Over two years"); await p.fill("#f_nextStep", "Send the pledge form"); await p.fill("#f_nextDue", "2026-12-20");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(500);
+  const tiles = await p.$$eval(".tiles .tile", ts => ts.map(t => t.innerText.replace(/\s+/g, " ")));
+  ok(/Asked \$20,000 first ask \$30,000 · countered/.test(tiles[1]) && /Committed \$0 \$20,000 verbal/.test(tiles[2]), "the tile notes are wrong: " + JSON.stringify(tiles));
+  ok(!(await p.isVisible(".hero .alert.ok")), "the green Agreed alert is still in the header");
+  const rows = await p.$$eval(".askrow", rs => rs.map(r => r.innerText.replace(/\s+/g, " ")));
+  ok(rows.length === 2 && /Agreed, pledge to follow/.test(rows[0]) && /Record pledge/.test(rows[0]) && /Countered → \$20,000/.test(rows[1]) && /Over two years/.test(rows[1]), "Ask history is wrong: " + JSON.stringify(rows));
+  ok(/2 · newest first/.test(await p.textContent(".ph:has(h2:text(\"Ask history\")) .meta")) && await p.isVisible("text=Recording the pledge moves the opportunity to Commitment."), "no Ask history count or empty pledges panel");
 });
 test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its text links to the response field, the answer or a gift marks it done", async (p) => {
   await signIn(p);

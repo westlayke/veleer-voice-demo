@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 10:49 PM",
+      "change": "The opportunity at Ask Made back to the previous design (guide item 6.6): the verbal amount shows under the Committed tile (\"$20,000 verbal\") and the first ask under Asked (\"first ask $30,000 · countered\"), in place of the green Agreed alert; the Asks panel becomes Ask history (newest first, every ask kept) with date, amount and entity, gift officer, a response pill (Countered → $X, Agreed, pledge to follow, ...), the terms beside the countered ask and Record pledge on the agreed one; an empty Pledges and installments panel offers Record pledge and Record gift. The second Record gift button under Record pledge is gone (Record gift stays in Actions and the empty panel).",
+      "area": "Opportunity",
+      "requestedBy": "Carverhill",
+      "why": "Guide item 6.6: go with the previous design; drop the second Record gift button."
+    },
+    {
       "date": "Dec 11, 10:28 PM",
       "change": "Recording the ask back to the previous design (guide item 6.5): Record the ask opens the Meeting or call form (inline on Activities on a computer, full screen on a phone) with Status Held, Outcome Ask made and \"This meeting included the ask\" ticked, a line naming the planned ask, then Amount asked, Response and Entity; the next step waits for a response. Countered shows a yellow counter section (counter amount required, entity same as the ask unless changed, terms note) and the footer says what saving does; the terms are kept on the new ask and in History. Declined asks for a reason. A held meeting at Cultivation or Ask Planning can tick the ask in (an unplanned ask passes through Ask Planning) and untick it out. Record the response has the same counter section.",
       "area": "Opportunity",

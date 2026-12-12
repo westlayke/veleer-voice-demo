@@ -515,3 +515,11 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 /* the counter section (guide item 6.5, previous design) */
 .fbox.counter { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 10px; padding: 4px 12px 8px; margin: 6px 0 10px; }
 .fbox.counter .rephead { border-top: 0; margin-top: 4px; }
+/* the opportunity at Ask Made (guide item 6.6, previous design): tile notes, Ask history rows */
+.tile .tn { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.askrow { display: grid; grid-template-columns: 70px minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1.6fr) 150px; gap: 10px; align-items: center; } .askrow .ab { justify-self: end; }
+.askrow .ad, .askrow .ao { font-size: 13px; color: var(--muted); }
+.askrow .ap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.askrow .terms { font-size: 12px; color: var(--muted); }
+.btn.sm { padding: 6px 12px; font-size: 13px; }
+@media (max-width: 767px) { .askrow { grid-template-columns: 1fr auto; } .askrow .ad { grid-column: 1 / -1; } .askrow .ao { display: none; } .askrow .ap { grid-column: 1; } .askrow .ab { grid-column: 2; grid-row: 2 / span 2; } }
