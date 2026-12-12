@@ -403,6 +403,7 @@ const DATA_VERSION = MIGRATIONS.length;
 if (!S.settings.voicePicked) S.settings.voice = "ara"; // Ara is the default until someone picks a voice in Settings
 // keyboard-only trial (Carverhill, Dec 12): voice controls stay on screen, greyed, and say so when tapped
 const voiceOff = () => !!S.settings.voiceOff;
+const lsJSON = (k, fallback) => { try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }; /* a saved list or record on this device; fallback when missing or unreadable */
 /* a pretend CRM server (Carverhill, Dec 12: "so users don't get spoiled"): a tapped save, record or list waits NET_MS with a spinner, as it will
    against SpiceCRM. Taps only: voice saves and Ara's screens stay instant. Settings switch, on unless S.settings.instant; the last tap wins */
 const NET_MS = 100; let netWait = null; /* the tap still waiting: its timer and element */

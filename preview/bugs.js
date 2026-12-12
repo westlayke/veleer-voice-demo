@@ -8,7 +8,7 @@ let bugPic = null; /* the picture as a shrunk JPEG data URL, while the form is o
 
 function bugContext() {
   const c = S.screen === "contact" && contactById(S.sel.contact), o = S.screen === "opp" && oppById(S.sel.opp);
-  return { screen: V ? ACTIONS[V.action].title + " form" : SCREEN_NAMES[S.screen] || S.screen, record: o ? o.name : c ? nameOf(c) : "", build: buildLabel(),
+  return { screen: screenName(), record: o ? o.name : c ? nameOf(c) : "", build: buildLabel(),
     page: ON_PREVIEW ? "preview" : "live", size: innerWidth + "×" + innerHeight, voice: voiceOff() ? "off" : "on" };
 }
 function bugForm() {
@@ -55,8 +55,7 @@ document.addEventListener("paste", (e) => {
   e.preventDefault(); bugTakePic(f);
 });
 async function bugPost(r) {
-  const res = await fetch(tokenUrl().replace(/\/$/, "") + "/bug", { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE },
-    body: JSON.stringify(r), signal: AbortSignal.timeout(20000) });
+  const res = await workerPost("/bug", r, { signal: AbortSignal.timeout(20000) });
   return { status: res.status, n: res.ok ? (await res.json()).n : null };
 }
 const BUG_REFUSED = { 429: "That's a lot of reports today. Send the rest tomorrow, or tell the project team.", 413: "Too large to send. Try without the picture." };
@@ -73,13 +72,12 @@ async function bugSend(x) {
   bugWait(r); document.getElementById("modal").innerHTML = ""; toast("No connection. Your report is saved and goes the next time the app opens.");
 }
 /* reports that couldn't go out: kept on this phone (two at most; a picture that doesn't fit in storage is dropped, the note is kept) */
-const bugList = () => { try { return JSON.parse(localStorage.getItem(BUG_WAIT_KEY) || "[]"); } catch (e) { return []; } };
 function bugWait(r) {
-  const list = bugList().concat(r).slice(-2);
+  const list = lsJSON(BUG_WAIT_KEY, []).concat(r).slice(-2);
   try { localStorage.setItem(BUG_WAIT_KEY, JSON.stringify(list)); } catch (e) { try { localStorage.setItem(BUG_WAIT_KEY, JSON.stringify(list.map(b => ({ ...b, image: null })))); } catch (e2) {} }
 }
 async function bugRetry() {
-  const list = bugList(); if (!list.length) return;
+  const list = lsJSON(BUG_WAIT_KEY, []); if (!list.length) return;
   const left = [];
   for (const r of list) { try { const got = await bugPost(r); if (got.n) toast(`Your saved report went through: Bug ${got.n}.`); else if (got.status >= 500) left.push(r); } catch (e) { left.push(r); } }
   try { if (left.length) localStorage.setItem(BUG_WAIT_KEY, JSON.stringify(left)); else localStorage.removeItem(BUG_WAIT_KEY); } catch (e) {}

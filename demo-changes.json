@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 9:30 AM",
+      "change": "Tidy-up, no visible change: one helper posts to the Worker (log batches, bug reports, recorded lines, voice passes), one names the screen or form the officer is on (activity log, bug reports), one reads saved lists from the device (six places).",
+      "area": "Code",
+      "requestedBy": "Carverhill",
+      "why": "\"Go ahead and refactor then rerun your tests\""
+    },
+    {
       "date": "Dec 12, 9:17 AM",
       "change": "Bug report: + > Something wrong? > Bug report opens a short form: what happened (required), one picture pasted (computer) or attached from Photos (phone), shrunk on the phone to 1,600 px and under 1 MB, and, sent along, the screen and open record, build, window size, voice on or off, first name, phone ID and the last 200 log lines. Thanks shows the bug number; with no connection the report waits on the phone and goes on the next open. The Worker's new /bug keeps the note in the activity database and the picture in KV, both 90 days, 20 reports per phone per day; the activity page has a Bug reports section with thumbnails. Settings' privacy note names bug reports. Works with voice off.",
       "area": "Support",

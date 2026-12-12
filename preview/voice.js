@@ -361,12 +361,14 @@ const TOKEN_URL = "https://veleer-voice.klaracey.workers.dev"; // shared key-hol
 const DEMO_CODE = "veleer2026"; // built in at the owner's request so nobody has to type it; change it here and in Cloudflare together
 const tokenUrl = () => S.settings.xaiTokenUrl || TOKEN_URL;
 const canTalk = () => !!tokenUrl();
+/* every POST to the Worker: its address, the code word and a JSON body (log batches, bug reports, recorded lines, voice passes) */
+const workerPost = (path, body, opts = {}) => fetch(tokenUrl().replace(/\/$/, "") + path, { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE }, body: JSON.stringify(body), ...opts });
 /* Activity log: each conversation's words (what the officer said, Grok's replies, the steps Grok took) go to the Worker,
    which saves them with this phone's random ID, the name given, and the rough location Cloudflare sees. Told to the user in the welcome popup and Settings. */
 const ACT = { ready: null, q: [], timer: null };
 // Unsent log rows also sit in the phone's storage until the key holder has them (Oct 28: the end of a call was lost when iOS discarded the locked page), and the queue is sent at once when the page hides
 const ACT_KEY = "actPending";
-function keptRows() { if (!ACT.kept) { try { ACT.kept = JSON.parse(localStorage.getItem(ACT_KEY) || "[]"); } catch (e) { ACT.kept = []; } } return ACT.kept; }
+function keptRows() { if (!ACT.kept) ACT.kept = lsJSON(ACT_KEY, []); return ACT.kept; }
 function actPending(fn) { const rows = keptRows(); const out = fn(rows) || rows; ACT.kept = out.slice(-200); actStore(); }
 // the copy goes to the phone's storage at most every 2 s, and at once when the page hides (Oct 28: a write on every row, several a second while the
 // officer talks, came in with the 1:49 PM build, and every call since then died without a word; the writes are the one thing those calls shared)
@@ -422,14 +424,14 @@ async function flushAct() {
   const bySession = {}; ACT.q.splice(0).forEach(e => (bySession[e.session] = bySession[e.session] || []).push(e));
   Object.entries(bySession).forEach(([session, events]) => {
     const tries = events[0].tries || 0;
-    fetch(tokenUrl().replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE },
-      body: JSON.stringify({ device: deviceId(), name: String(S.settings.userName || "").trim(), session, page: /preview/.test(location.pathname) ? "preview" : "live", events: events.map(({ session, tries, ...e }) => e) }) })
+    workerPost("/log", { device: deviceId(), name: String(S.settings.userName || "").trim(), session, page: /preview/.test(location.pathname) ? "preview" : "live", events: events.map(({ session, tries, ...e }) => e) }, { keepalive: true })
       .then(r => { if (!r.ok && r.status !== 401) throw new Error(String(r.status)); const sent = new Set(events.map(e => e.id)); actPending(rows => rows.filter(x => !sent.has(x.id))); })
       .catch(() => { if (tries >= 5) return; events.forEach(e => { e.tries = tries + 1; }); ACT.q.unshift(...events); clearTimeout(ACT.timer); ACT.timer = setTimeout(flushAct, 5000); }); // a batch lost to a bad patch of signal is sent again (Oct 25)
   });
 }
 // taps for the activity log: what was tapped and on which screen (never what was typed into a field)
 const SCREEN_NAMES = { home: "Home", contacts: "Contacts", contact: "Contact", board: "Opportunities", opp: "Opportunity", tasks: "Tasks", settings: "Settings", flow: "Stages", search: "Search results" };
+const screenName = () => V ? ACTIONS[V.action].title + " form" : SCREEN_NAMES[S.screen] || S.screen; /* where the officer is: the open form, else the screen */
 function tapLabel(el) {
   const t = (x) => String(x || "").replace(/\s+/g, " ").trim();
   let w = t(el.getAttribute("aria-label")) || t(el.innerText || el.textContent) || t(el.getAttribute("title")) || t(el.getAttribute("placeholder"));
@@ -440,7 +442,7 @@ document.addEventListener("click", (e) => {
   try {
     const el = e.target.closest("button, a, [role=button], [data-go], [data-contact], [data-opp], [data-form], [data-act], [data-act2], [data-act4], [data-pick], [data-rate], [data-ts], [data-rt], .tap, label, summary");
     if (!el || el.matches("input[type=text], textarea")) return;
-    const where = V ? `${ACTIONS[V.action].title} form` : document.querySelector("#modal .scrim") ? "pop-up" : (SCREEN_NAMES[S.screen] || S.screen);
+    const where = !V && document.querySelector("#modal .scrim") ? "pop-up" : screenName();
     act("tap", `${tapLabel(el) || el.tagName.toLowerCase()} (${where})`);
   } catch (err) {}
 }, true);
@@ -470,7 +472,7 @@ const send = (o) => { if (o.type === "session.update" && G.ws) G.ws.upN = (G.ws.
 const wire = (o) => o.type === "input_audio_buffer.append" ? JSON.stringify(o) : toSpoken(JSON.stringify(o)); /* mic audio has no words to swap */
 /* Voice log: the last few hundred events of the conversation, kept on this phone so the officer can copy it from Settings when something sounds wrong. */
 const LOGKEY = "veleer-voice-log";
-let VLOG = []; try { VLOG = JSON.parse(localStorage.getItem(LOGKEY) || "[]"); } catch (e) {}
+let VLOG = lsJSON(LOGKEY, []);
 function vlog(text) {
   const d = new Date(); VLOG.push(d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0") + " " + text);
   if (VLOG.length > 400) VLOG = VLOG.slice(-400);
@@ -792,7 +794,7 @@ const KILLED_PLAIN = "Your phone closed the app in the middle of the conversatio
 function keepAlive() { if (!(G.live && G.session && G.lastRow && !G.lockPaused && document.visibilityState === "visible")) return; if (Date.now() - (G.keptAt || 0) < 1500) return; G.keptAt = Date.now(); keepResume(KILLED_PLAIN, G.lastRow); }
 function keepResume(plain, last) { try { localStorage.setItem(RESUME_KEY, JSON.stringify(resumeInfo(plain, last))); } catch (e) {} }
 function dropResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} }
-function restoreResume() { let r = null; try { r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); } catch (e) {} dropResume(); if (!r || Date.now() - r.at > 30 * 60e3 || !r.lines || !r.lines.length) return false;
+function restoreResume() { const r = lsJSON(RESUME_KEY, null); dropResume(); if (!r || Date.now() - r.at > 30 * 60e3 || !r.lines || !r.lines.length) return false;
   r.lost = r.what; r.what = ""; r.draft = ""; r.where = ""; G.resume = r;
   if (r.killed) act("step", `The last call ended without the app noticing: the phone closed the page ${Math.round((Date.now() - r.at) / 1000)} s ago, ${Math.round((r.at - (r.lastAt || r.at)) / 1000)} s after "${r.last}". Offering Carry on`, r.session || undefined); /* logged against the cut-off call */
   else act("step", `The last page was closed by the phone while a conversation was paused (${Math.round((Date.now() - r.at) / 1000)} s ago): offering Carry on`);
