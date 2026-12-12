@@ -471,18 +471,17 @@ function draftTool(callId, name, data) {
   // what is already on the form (filled in by the app from earlier records, or said before), so Ara never asks for it again
   const onForm = A.fields.filter(f => !f.fixed && f.type !== "bool" && !empty(d[f.k])).map(f => `${f.label}: ${f.type === "date" ? dateSaid(d[f.k]) : fieldShown(f, d[f.k])}`);
   delete d.badCampaign;
-  // a contact needs an email or a mobile; when the officer said there is no email (or no mobile), only the other one is asked for (Oct 27 spoken run)
-  const oneOf = !!R.needsOneOf, noEmail = oneOf && officerSaidNone("email"), noMobile = oneOf && officerSaidNone("mobile");
-  if (oneOf && R.needsOneOf.every(k => empty(d[k]))) missing.push(noEmail && !noMobile ? "Mobile number (the officer said there is no email, so ask only for the mobile)" : noMobile && !noEmail ? "Email address (the officer said there is no mobile, so ask only for the email)" : "Email or mobile");
+  // a contact needs an email (Carverhill, Dec 12): when the officer said there is none, Ara says it can't be saved without one
+  const noEmail = missingFields.some(f => f.k === "email") && officerSaidNoEmail();
+  { const i = missingFields.findIndex(f => f.k === "email"); if (noEmail) missing[i] = "Email (the officer said there is no email: say in one sentence that a contact can't be saved without an email address, and ask whether they can find one)"; }
   if (stateNote) { missing.unshift(`Entity of interest (${stateNote.trim()})`); stateNote = ""; } // the entity isn't a required field, but the officer asked for one in that state
   if (oppNeedsCampaign(tool.action, d)) missing.push(`Campaign of interest (${d.fund} can be ${campaignsFor(d.fund).join(" or ")}: ask which)`); // Carverhill: always ask the campaign when there is a choice
   if (awaitingAsk(tool.action, d) && (empty(d.nextStep) || empty(d.nextDue))) { const s = followUpSuggestion(target, d.nextDue);
     V.askedFollow = true;
     missing.push(`Next step and its due date (an ask still waiting for its answer needs a follow-up task, which becomes a Task for the officer: say so in one sentence, then suggest exactly these words: "${s.text}", ${dueSaid(s)}, and ask "Shall I use that, yes or no?". If they say yes, call this tool with nextStep "${s.text}" and nextDue ${s.due}; if they say no, ask what the task should say and when it's due, and use their words)`); }
   else if (wantsNextStep(tool.action, d, target) && (empty(d.nextStep) || empty(d.nextDue)) && !V.nextSkipped && nextByAra() !== "no") missing.push(V.askedNext === "own" ? `Next step and its due date (the officer said yes to setting it now: ask exactly "${NEXT_OWN_Q}")` : "Next step and its due date (a substantive interaction needs one, and it becomes a Task for the officer: explain that in one sentence, then ask 'Do you want to set it now, yes or no?'; on yes ask 'What's the next step, and when is it due?'; on no go on without one; never suggest a step, a date or a way of contacting anyone, the officer decides)");
-  // a new contact: ask once for the other of email/mobile, then once about the optional fields (the app drives this so it never gets skipped)
   // the officer just said a phone number, but this update didn't carry it (Oct 27 spoken run: Grok's call for the mobile turn had no mobile, so the app asked again)
-  const saidDigits = oneOf && empty(d.mobile) && data.mobile === undefined ? officerSaidDigits() : "";
+  const saidDigits = A.fields.some(f => f.k === "mobile") && empty(d.mobile) && data.mobile === undefined ? officerSaidDigits() : "";
   if (saidDigits) { vlog(`${name}: mobile not used: the officer said ${saidDigits}`); toolReply(callId, { ok: true, button: A.saveLabel, status: `The officer just said a phone number (the digits ${saidDigits}), but this update didn't include it. Call this tool again now with it in the mobile field, as they said it. Don't ask them to repeat it.` }); return; }
   if (missedSpelling.length) { toolReply(callId, { ok: true, button: A.saveLabel, status: `The officer just spelled out ${missedSpelling.map(w => `"${spellOut(w)}" (${w.charAt(0) + w.slice(1).toLowerCase()})`).join(" and ")}, but this update didn't use it. Call this tool again now with that exact spelling in the field they named (for a name, first or last as they said; for an email, the part before the @). If they changed how a name is spelled and the email uses that name, ask once whether the email should change to match. Don't ask them to repeat it.` });
     return; }
@@ -491,13 +490,6 @@ function draftTool(callId, name, data) {
     toolReply(callId, { ok: true, button: A.saveLabel, status: `${askSubstantive()} After the officer answers, call this tool again with substantive true or false.${droppedNote}` });
     return; } // Ara asks it, checked and nudged once (Oct 25: she skipped it as plain guidance; Nov 1, Carverhill: the app always makes Ara ask, with the check)
   if (V.opt && V.opt.only && !empty(d[V.opt.only])) { V.opt = null; formEvent("FORM_ASKING"); } // the one field asked for came in through this tool instead
-  if (oneOf && !missing.length) { // one of the pair is in: ask once for the other (the policy's "needs one of")
-    if ((empty(d.email) || empty(d.mobile)) && !V.askedOther && ((empty(d.email) && noEmail) || (empty(d.mobile) && noMobile))) { V.askedOther = true; vlog(`${name}: not asking for the ${empty(d.email) ? "email" : "mobile"}, the officer said there is none`); } // never "an email as well?" after "No email" (Oct 27)
-    if ((empty(d.email) || empty(d.mobile)) && !V.askedOther) { V.askedOther = true;
-      const who = d.first || "them";
-      toolReply(callId, { ok: true, button: A.saveLabel, ask_exactly: `Do you have ${empty(d.email) ? "an email address" : "a mobile number"} for ${who} too?`, next: `The app asked for their ${empty(d.email) ? "email address" : "mobile number"} too (it's fine if they don't have it). After the answer, call this tool again.${droppedNote}${movedNote}` });
-      return; }
-  }
   // a field the form declares to ask first (the rating an opportunity will need, Carverhill, Oct 25), then the rest of the optional details are offered
   if (R.askFirst && !missing.length && empty(d[R.askFirst]) && !V.askedCap && !V.opt) { V.askedCap = true; V.opt = { done: [], only: R.askFirst }; formEvent("FORM_OPTIONAL"); optAsk(callId, droppedNeeded([optLabel(A.fields.find(f => f.k === R.askFirst))]).length ? notCaught([optLabel(A.fields.find(f => f.k === R.askFirst))]) : undefined); return; }
   // only the follow-up task is left on an awaiting ask: the app asks it in its own words, with the suggested wording (Carverhill, Oct 28)
@@ -526,7 +518,7 @@ function draftTool(callId, name, data) {
   const justSaid = missingFields.length && G.lastHeard && G.lastHeard.at && Date.now() - G.lastHeard.at < JUST_SAID_MS && typeof fieldSaidIn === "function" && fieldSaidIn(tool.action, missingFields[0], [G.lastHeard.text])
     && !droppedNeeded([optLabel(missingFields[0])]).length ? optLabel(missingFields[0]) : ""; /* a value just dropped for want of evidence is never "just said": the question still goes out (Oct 31: the entity was dropped and not asked, 15 times) */
   if (justSaid) act("step", `The officer has just said the ${justSaid}: the app doesn't ask for it`);
-  const firstQ = missingFields.length && !justSaid ? reqQuestion(tool.action, missingFields, d) : !missingFields.length && typeof oneOfQuestion === "function" ? oneOfQuestion(tool.action, d) : ""; /* a contact with neither: the app asks, not Ara (6:58 PM call, Oct 29) */
+  const firstQ = missingFields.length && !justSaid && !(noEmail && missingFields[0].k === "email") /* Ara explains instead (Dec 12) */ ? reqQuestion(tool.action, missingFields, d) : "";
   const stillNote = `The draft is open on the officer's screen and fills in as you go. Still needed: ${missing.join(", ")}.${stateNote}${droppedNote}${movedNote}${onForm.length ? ` Already on the form, some filled in from earlier steps: ${onForm.join("; ")}. Never ask for these again; if the officer asks, confirm what's there.` : ""}${badDates.length ? ` The app couldn't read ${badDates.join(", ")} as a date: send dates as YYYY-MM-DD (today is ${todayISO()}).` : ""}${missing.includes("Summary") ? " When the officer describes what happened, put it in the summary parameter (1 to 3 sentences, past tense, in their words) and call this tool again with it." : ""} ${justSaid ? `The officer has just said the ${justSaid} ("${G.lastHeard.text}"): call this tool again with it now, without asking.` : firstQ && !HALF_PAIR_Q.test(firstQ) ? "The app asked for the first one itself; after the officer's answer call this tool again, and ask for the next one in one short question only if the app doesn't." : "Ask for the first one in one short question; after each answer call this tool again."} Don't ask them to tap ${A.saveLabel} yet.`;
   const araAsks = firstQ && HALF_PAIR_Q.test(firstQ); if (araAsks) { act("step", `The entity is on the form: Ara is asked "${firstQ}" herself`); sayWatch(firstQ, `Ask exactly: "${firstQ}"`); }
   reply(missing.length

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 12, 10:51 AM",
+      "change": "Keyboard trial fixes from Carverhill's bug reports 2-5: + New contact sits in the My contacts heading; forms fit above the phone keyboard so Save stays in view; a missing field is scrolled to, focused and named under the field on every form; a new contact needs an email (mobile optional); New contact order is name, email, mobile, how we met, capacity, tick boxes, gift officer last; a bug icon in every form header reports a bug without losing the form; ⓘ notes on Ally - Do Not Solicit and Do Not Contact replace \"Must be off\". Voice asks for the email, then the rating; the mobile is an optional detail.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "His bug reports 2-5 (Dec 12) and \"Yes build it all\"; the email rule reverses the Oct 18 email-or-mobile rule."
+    },
+    {
       "date": "Dec 12, 9:30 AM",
       "change": "Tidy-up, no visible change: one helper posts to the Worker (log batches, bug reports, recorded lines, voice passes), one names the screen or form the officer is on (activity log, bug reports), one reads saved lists from the device (six places).",
       "area": "Code",

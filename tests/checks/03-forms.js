@@ -1,14 +1,14 @@
 // Checks: forms, by touch and by voice: fields, rules, edits and History. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
 
-test("New contact needs a name and an email or mobile, then saves", async (p) => {
+test("New contact needs a name and an email (mobile optional since Dec 12), then saves", async (p) => {
   await signIn(p);
   await tab(p, "Contacts"); const before = (await state(p)).contacts.length;
   await p.tap("[data-form=contact]"); await p.waitForTimeout(300);
   await p.tap("[data-act=save]"); await p.waitForTimeout(200);
   ok(await p.isVisible("#draftErr"), "saved a contact with no name");
   await p.fill("#f_first", "Test"); await p.fill("#f_last", "Bot"); await p.tap("[data-act=save]"); await p.waitForTimeout(200);
-  ok((await state(p)).contacts.length === before, "saved a contact with no email or mobile");
+  ok((await state(p)).contacts.length === before, "saved a contact with no email");
   await p.fill("#f_email", "test.bot@example.org"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   ok((await state(p)).contacts.length === before + 1, "contact was not saved");
 });
@@ -175,8 +175,8 @@ test("Contacts can be edited by touch and voice; changes go to History; Do Not C
   const st = await state(p), ruth = st.contacts.find(c => c.first === "Ruth");
   ok(ruth.mobile === "(555) 010-0199", "the new mobile was not saved");
   ok(st.history.some(h => /Mobile changed from .* to \(555\) 010-0199/.test(h.text)), "the change is not in History");
-  await p.tap(".editbtn"); await p.waitForTimeout(300); await p.fill("#f_email", ""); await p.fill("#f_mobile", ""); await p.tap("[data-act=save]"); await p.waitForTimeout(300);
-  ok(await p.isVisible("text=A contact needs at least one"), "clearing both email and mobile was allowed");
+  await p.tap(".editbtn"); await p.waitForTimeout(300); await p.fill("#f_email", ""); await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok(await p.isVisible(".fmsg >> text=Fill in Email") /* email required, mobile optional (Dec 12) */, "clearing the email was allowed");
   await p.tap("[data-act=close]"); await p.waitForTimeout(250);
   await ara(p, "show_contact_edit_draft", { contact_name: "Ruth Abernathy", dnc: true });
   ok(await p.isChecked("#f_dnc"), "voice edit did not tick Do Not Contact");
@@ -226,6 +226,37 @@ test("Edit a saved meeting, task and planned ask, by tapping and by voice; recor
   await p.fill("#f_text", "Send the annual report and a thank-you note"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   st = await state(p); tk = st.tasks.find(k => k.id === tk.id);
   ok(tk.text === "Send the annual report and a thank-you note", "typed task edit not saved");
+});
+test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, email required with the error under the field, the new field order, the info notes, the bug icon on a form, Save above the keyboard", async (p) => {
+  await signIn(p); await p.setViewportSize({ width: 402, height: 690 }); await tab(p, "Contacts"); await p.waitForTimeout(300);
+  const b = await p.$(".ph .phbtn[data-form=contact]"); ok(b, "New contact is not in the My contacts heading");
+  const box = b && await b.boundingBox(); ok(box && box.y + box.height < 690, "New contact is off the screen at 402x690: " + JSON.stringify(box));
+  await b.tap(); await p.waitForTimeout(300);
+  const order = await p.$$eval("input[id^=f_], select[id^=f_], textarea[id^=f_]", els => els.map(e => e.id.slice(2)));
+  const want = ["first", "last", "email", "mobile", "howMet", "capacity", "permEmail", "permCalls", "permText", "ally", "dnc"];
+  ok(want.every((k, i) => order.indexOf(k) >= 0 && (i === 0 || order.indexOf(k) > order.indexOf(want[i - 1]))), "the field order is not name, email, mobile, how we met, capacity, tick boxes: " + order.join());
+  ok(order.at(-1) === "owner" || order.indexOf("owner") > order.indexOf("dnc"), "Gift officer is not last: " + order.join());
+  ok(!(await p.isVisible("text=Must be off")), "the Must be off tag is still there");
+  await p.tap(".finfo[data-for=ally]"); await p.waitForTimeout(150);
+  ok(await p.isVisible("#info_ally") && !(await p.isChecked("#f_ally")), "the ⓘ didn't show its note, or it ticked the box");
+  await p.fill("#f_first", "Ana"); await p.fill("#f_last", "Ruiz"); await p.fill("#f_mobile", "(555) 010-0111");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.activeElement && document.activeElement.id === "f_email"), "the missing email was not focused");
+  const m = await p.$(".fld:has(#f_email) .fmsg"); const mb = m && await m.boundingBox();
+  ok(mb && mb.y >= 0 && mb.y < 690 && /Email/.test(await m.textContent()), "the error is not shown on screen at the email field: " + JSON.stringify(mb));
+  ok(!(await state(p)).contacts.some(c => c.first === "Ana" && c.last === "Ruiz"), "a contact with no email was saved");
+  await p.fill("#f_email", "ana@example.org"); await p.waitForTimeout(100);
+  ok(!(await p.$(".fmsg")), "the field error stayed after typing");
+  // the bug icon reports a bug from inside the form without losing it
+  await p.tap(".bugx"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#bugNote") && await p.evaluate(() => V && V.action === "contact"), "the bug icon didn't open the bug report over the form");
+  await p.tap("#modal .hm-x"); await p.waitForTimeout(200);
+  ok((await p.inputValue("#f_email")) === "ana@example.org", "closing the bug report lost what was typed");
+  // the keyboard: the form fits the visible part of the screen, so Save stays above it
+  await p.evaluate(() => { document.documentElement.style.setProperty("--vvh", "380px"); document.documentElement.style.setProperty("--vvt", "0px"); });
+  await p.waitForTimeout(100);
+  const sb = await p.evaluate(() => { const s = document.querySelector("[data-act=save]"); return s && s.getBoundingClientRect().bottom; });
+  ok(sb && sb <= 381, "Save is not above a 380 px visible area: " + sb);
 });
 test("Contact form: Texting permission source shows only while Texting permitted is ticked", async (p) => {
   await signIn(p);

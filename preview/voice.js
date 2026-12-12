@@ -36,11 +36,10 @@ function officerSaidTexting() {
   if (/\b(no|not|don't|do not|never|shouldn't|can't|cannot|off)\b/.test(t)) return false;
   return /\b(permit|permitted|allow|allowed|ok|okay|fine|yes|can|should|turn on|on|check|tick|agreed|sure)\b/.test(t) ? true : null;
 }
-// the officer said there is no email, or no mobile ("no email, but the mobile is...", "she doesn't have a cell"): the app asks only for the other one, never "as well" (Oct 27 spoken run: Ara asked for an email after "No email")
-function officerSaidNone(k) { // their last two lines: the one that said so and, at most, the one that gave the other number
+// the officer said there is no email ("she has no email"): Ara says a contact can't be saved without one (Dec 12; Oct 27 spoken run: Ara asked again after "No email")
+function officerSaidNoEmail() { // their last two lines: the one that said so and, at most, the one after it
   const lines = (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-2).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'"));
-  const word = k === "email" ? "(e-?mail( address)?)" : "(mobile( number| phone)?|cell( ?phone| number)?|phone( number)?)";
-  const re = new RegExp(`\\b(no|not|without|doesn't have|does not have|don't have|do not have|hasn't got|has no|have no|haven't got|isn't on|not on|never gave( me)?|didn't give( me)?)\\s+(an? |any |the |his |her |their )?${word}\\b`);
+  const re = /\b(no|not|without|doesn't have|does not have|don't have|do not have|hasn't got|has no|have no|haven't got|isn't on|not on|never gave( me)?|didn't give( me)?)\s+(an? |any |the |his |her |their )?(e-?mail( address)?)\b/;
   return lines.some(t => re.test(t));
 }
 // seven or more digits in the officer's last line, said as figures or words ("two zero eight, five five five..."): a phone number the tool call should carry
@@ -126,7 +125,7 @@ const rateQ = (who) => rangesHeard() ? `What's ${who}'s capacity rating, A to E?
 function askRating(callId, who) { toolReply(callId, { ok: false, error: "The officer hasn't named a rating; the app is asking them. After the answer, call the tool again with it.", ask_exactly: rateQ(who || "this contact") }); }
 const FOR = { contact_name: { type: "string", description: "Full name of the contact this is for, as the officer said it" } };
 const TOOLS = [
-  { action: "contact", name: "show_contact_draft", description: "Show a new Contact draft. A contact needs at least an email or a mobile number.", req: ["first", "last"], props: {
+  { action: "contact", name: "show_contact_draft", description: "Show a new Contact draft. A contact needs an email address; the mobile is optional.", req: ["first", "last"], props: {
     first: { type: "string" }, last: { type: "string" }, email: { type: "string", description: "Written as a real address" }, mobile: { type: "string", description: "Formatted like (555) 010-0142" },
     permEmail: { type: "boolean", description: "Default true" }, permCalls: { type: "boolean", description: "Default true" }, permText: { type: "boolean", description: "Default false" },
     ally: { type: "boolean", description: "Ally - Do Not Solicit: true only if the officer says this person must not be asked for a gift" }, dnc: { type: "boolean", description: "Do Not Contact: true only if the officer says the person asked not to be contacted" },
@@ -903,7 +902,7 @@ function formCommand(t) {
   return words.includes("R") ? "restart" : "cancel";
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
-function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOther = V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
+function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
 function voiceCommand(text) {
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)), cmd = hit ? hit[1] : formCommand(t); if (!cmd) return false;

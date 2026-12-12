@@ -464,10 +464,10 @@ function contactsScreen() {
         <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${oppCell(openOpp(c.id))}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`).join("")}
       </tbody></table>${shown.length ? "" : '<div class="empty">Nobody in this view.</div>'}</section><div class="lfoot">${shown.length} contact${shown.length === 1 ? "" : "s"} · sorted by ${CSORTS[sk][0]} · point at a row for email and mobile</div></main>`;
   }
-  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span></div>${rows.length ? "" : '<div class="empty">Nobody in this view.</div>'}
+  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span><button class="btn blue sm phbtn" data-form="contact">+ New contact</button></div>${rows.length ? "" : '<div class="empty">Nobody in this view.</div>'}
   ${rows.map(c => { const o = openOpp(c.id);
     return `<div class="row tap lrow" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><div class="t">${contactName(c)}${overdueTask(c) ? " " + alertPill(taskAlert(overdueTask(c))) : ""}<div class="s">${c.ally ? "Ally" : esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}${o ? " · " + esc(o.stage) : ""}</div></div><span class="chev">${CHEV}</span></div>`; }).join("")}
-  </section><button class="btn out" data-form="contact">New contact</button></main>`;
+  </section></main>`; /* New contact sits in the list's heading, on screen without scrolling (Carverhill's bug 2, Dec 12) */
 }
 // the Contacts list's Filters and More (⋮) menus on a computer
 const contactFilters = (btn) => popMenu(btn, "Filters", [...Object.entries(CFILTERS).map(([k, f]) => [f[0], () => { S.cXf = k; save(); render(); }]), null, ["Clear filter", () => { S.cXf = null; save(); render(); }]]);

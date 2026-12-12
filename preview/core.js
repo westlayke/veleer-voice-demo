@@ -64,18 +64,22 @@ const F_COUNTER = () => [{ k: "agreedAmount", label: "Agreed or counter amount (
 const F_LOST = () => ({ k: "lostReason", label: "Reason declined", when: (d) => d.response === "Declined" || !!d.lostReason });
 const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: true }, { k: "method", label: "Payment method", type: "select", opts: PAY_METHODS, req: true }];
 const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Close">×</button>'; // the close button on help popups
+/* the ⓘ notes beside the two flags that stop an opportunity (Carverhill, Dec 12: in place of "Must be off") */
+const ALLY_INFO = "While this is on, no opportunity can be created and no ask planned or recorded for this person. The person who set it, or the Chief Gift Officer, can turn it off.";
+const DNC_INFO = "While this is on, this person can't be contacted or asked, and no opportunity can be created. Only the Chief Gift Officer can turn it off.";
 const ACTIONS = {
   contact: { title: "New contact", saved: "Contact saved", saveLabel: "Save contact",
     fields: [
       { k: "first", label: "First name", req: true }, { k: "last", label: "Last name", req: true },
-      { k: "email", label: "Email", check: "Spoken addresses are easy to mishear. Check the spelling before you save." },
+      { k: "email", label: "Email", req: true, check: "Spoken addresses are easy to mishear. Check the spelling before you save." }, /* required, mobile optional (Carverhill, Dec 12; was email or mobile, Oct 18) */
       { k: "mobile", label: "Mobile" },
+      { k: "howMet", label: "How we met", type: "area" }, /* then capacity, the tick boxes and the gift officer last (Carverhill, Dec 12, bug 5) */
+      { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "No rating set", opp: true },
       { k: "permEmail", label: "Email permitted", type: "bool" }, { k: "permCalls", label: "Calls permitted", type: "bool" }, { k: "permText", label: "Texting permitted", type: "bool" },
-      { k: "ally", label: "Ally - Do Not Solicit", type: "bool", oppOff: true }, { k: "dnc", label: "Do Not Contact", type: "bool", oppOff: true },
-      { k: "permSource", label: "Texting permission source", when: "permText" }, { k: "howMet", label: "How we met", type: "area" },
-      { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "No rating set", opp: true } ],
+      { k: "permSource", label: "Texting permission source", when: "permText" },
+      { k: "ally", label: "Ally - Do Not Solicit", type: "bool", info: ALLY_INFO }, { k: "dnc", label: "Do Not Contact", type: "bool", info: DNC_INFO } ],
     pairs: [["first", "last"]],
-    left: "A contact needs an email or a mobile number (at least one). A capacity rating is needed before you can create an opportunity. Voice ticks Ally - Do Not Solicit or Do Not Contact only when you say so." },
+    left: "A contact needs an email address. A capacity rating is needed before you can create an opportunity. Voice ticks Ally - Do Not Solicit or Do Not Contact only when you say so." },
   /* the Meeting or call form (Carverhill, Dec 11: the previous design): the interaction report part shows only when Status is Held.
      title and label are what Ara and the read-back say; heading and shown are what the screen says */
   interaction: { title: "Interaction report", heading: "Meeting or call", saved: "Interaction report saved", saveLabel: "Save",
@@ -207,8 +211,8 @@ const ACTIONS = {
 // Voice form policy (Carverhill, Oct 28: one generic way to fill every form by voice; what differs between forms is declared here,
 // and voiceforms.js applies it the same way to every form). A rule not in this table is not a rule the voice engine knows about.
 const VOICE_RULES = {
-  contact: { needsOneOf: ["email", "mobile"], askFirst: "capacity", optional: ["capacity", "howMet", "permText", "permSource", "flags"], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
-  editContact: { needsOneOf: ["email", "mobile"], optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
+  contact: { askFirst: "capacity", optional: ["capacity", "mobile", "howMet", "permText", "permSource", "flags"], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
+  editContact: { optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
   interaction: { alwaysAsk: "substantive", optional: [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
   editInteraction: { optional: [], nextStepWhen: (d, t) => needsNextStep("editInteraction", d, t) },
   ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },

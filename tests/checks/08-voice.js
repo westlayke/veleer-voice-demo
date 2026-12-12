@@ -1,47 +1,40 @@
 // Checks: Ara (voice), simulated: contacts, ratings, details, spelling, voice commands and her instructions. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
 
-test("Ara: a new contact gets the other contact detail, then the optional fields with the capacity rating", async (p) => {
+test("Ara: a new contact is asked for the email (required since Dec 12), then the capacity rating, then the mobile and the other optional details", async (p) => {
   await signIn(p);
   await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); }); // this check starts in tap mode; hands-free is on by default since Oct 25
   let r = await ara(p, "show_contact_draft", { first: "Maya", last: "Lin" });
-  ok(r.still_needed && r.still_needed.some(x => /Email or mobile/.test(x)) && r.ask_exactly === "What's Maya's email address or mobile number?", "the app didn't ask for an email or mobile itself: " + JSON.stringify(r));
+  ok(r.still_needed && r.still_needed.includes("Email") && r.ask_exactly === "What's Maya's email address?", "the app didn't ask for the email itself: " + JSON.stringify(r));
   // after a reconnect the form's position is that question, not "that's everything the form needs" (6:58 PM call, Oct 29)
-  ok(await p.evaluate(() => formPosition().ask === "What's Maya's email address or mobile number?"), "the form position with neither email nor mobile isn't the email-or-mobile question: " + JSON.stringify(await p.evaluate(() => formPosition())));
-  await said(p, "No email."); ok(await p.evaluate(() => formPosition().ask === "What's Maya's mobile number?"), "after \"no email\" the position isn't the mobile question: " + JSON.stringify(await p.evaluate(() => formPosition())));
-  r = await ara(p, "show_contact_draft", { first: "Maya", last: "Lin", email: "maya@example.org" });
-  ok(/mobile number/.test(r.ask_exactly || r.next || ""), "Ara was not asked for the mobile too: " + JSON.stringify(r));
-  // the rating an opportunity will need is asked right away, by the app's own line (Carverhill, Oct 25); then the rest of the details are offered
+  ok(await p.evaluate(() => formPosition().ask === "What's Maya's email address?"), "the form position without an email isn't the email question: " + JSON.stringify(await p.evaluate(() => formPosition())));
+  // the rating an opportunity will need is asked right away, by the app's own line (Carverhill, Oct 25); the mobile is no longer asked for as the other detail
   r = await ara(p, "show_contact_draft", { first: "Maya", last: "Lin", email: "maya@example.org" });
   ok(r.field === "capacity" && /Maya's capacity rating, which an opportunity needs/.test(r.ask_exactly || ""), "the rating wasn't asked for after the email: " + JSON.stringify(r));
   ok((await p.textContent("#f_capacity option:checked")).trim() === "No rating set", "the rating does not default to No rating set");
   await said(p, "C.");
   r = await ara(p, "show_contact_draft", { first: "Maya", last: "Lin", email: "maya@example.org", capacity: "C" });
   ok(r.choice === "saveOrOpt" && /That's everything the new contact form needs for Maya\. Save it, or add the optional details first\?$/.test(r.ask_exactly || ""), "the optional details didn't start after the rating, led by the app: " + JSON.stringify(r));
+  await said(p, "The details."); r = await ara(p, "optional_fields", { step: "start" });
+  ok(r.field === "mobile", "the mobile is not the first optional detail: " + JSON.stringify(r));
+  await ara(p, "optional_fields", { step: "stop" });
   r = await ara(p, "show_contact_draft", { first: "Maya", last: "Lin", email: "maya@example.org", capacity: "C", howMet: "Town hall" });
-  ok(/tap/.test(r.status) && !/more details/.test(r.status) && !r.ask_exactly, "a question repeated: " + JSON.stringify(r));
+  ok(!r.ask_exactly, "a question repeated: " + JSON.stringify(r));
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   ok((await state(p)).contacts.find(c => c.first === "Maya").capacity === "C", "the rating was not saved with the contact");
 });
-test("Ara: no email, so only the mobile is asked for, the number the officer said is waited for, and no email is asked for as well", async (p) => {
+test("Ara: no email, so Ara says a contact can't be saved without one (Dec 12); a phone number said but not sent is waited for", async (p) => {
   await signIn(p);
   await p.waitForFunction(() => G.live, null, { timeout: 8000 }); await p.evaluate(() => { G.hands = false; paintCall(); });
   await said(p, "New contact, Priya Natarajan. She has no email.");
   let r = await ara(p, "show_contact_draft", { first: "Priya", last: "Natarajan" });
-  ok(r.still_needed && r.still_needed.some(x => /^Mobile number \(the officer said there is no email/.test(x)) && !r.still_needed.some(x => /Email or mobile/.test(x)), "after \"no email\" the app didn't ask for just the mobile: " + JSON.stringify(r.still_needed));
-  // the officer reads the number out, but Grok's call doesn't carry it (Oct 27 spoken run): the app asks for the same call again with the number, not the officer to repeat it
+  ok(r.still_needed && r.still_needed.some(x => /^Email \(the officer said there is no email: .*can't be saved without an email address/.test(x)) && !r.ask_exactly, "after \"no email\" Ara wasn't told the contact needs one: " + JSON.stringify(r));
+  // the officer reads a number out, but Grok's call doesn't carry it (Oct 27 spoken run): the app asks for the same call again with the number, not the officer to repeat it
   await said(p, "The mobile is two zero eight, five five five, zero one four seven.");
   r = await ara(p, "show_contact_draft", { first: "Priya", last: "Natarajan" });
-  ok(/said a phone number \(the digits 2085550147\)/.test(r.status || "") && !r.still_needed, "the number the officer said wasn't waited for: " + JSON.stringify(r));
+  ok(/said a phone number \(the digits 2085550147\)/.test(r.status || ""), "the number the officer said wasn't waited for: " + JSON.stringify(r));
   r = await ara(p, "show_contact_draft", { first: "Priya", last: "Natarajan", mobile: "208-555-0147" });
-  ok(!/email/i.test(r.status || "") && r.field === "capacity", "an email was asked for as well, or the rating wasn't asked next: " + JSON.stringify(r));
-  // the other way round: no mobile, so only the email is asked for
-  await p.evaluate(() => { V = null; renderOverlay(); });
-  await said(p, "Another one, Tom Reyes, he doesn't have a cell phone.");
-  r = await ara(p, "show_contact_draft", { first: "Tom", last: "Reyes" });
-  ok(r.still_needed && r.still_needed.some(x => /^Email address \(the officer said there is no mobile/.test(x)), "after \"no cell\" the app didn't ask for just the email: " + JSON.stringify(r.still_needed));
-  r = await ara(p, "show_contact_draft", { first: "Tom", last: "Reyes", email: "tom@example.org" });
-  ok(!/mobile/i.test(r.status || "") && r.field === "capacity", "a mobile was asked for as well: " + JSON.stringify(r));
+  ok(r.still_needed && r.still_needed.some(x => /^Email/.test(x)), "the email stopped being needed once a mobile came in: " + JSON.stringify(r));
 });
 test("Jacqueline's call: a dropped rating is said to be not caught before it's asked for (never \"noted\"), and \"what fields are left?\" gets the list", async (p) => {
   await signIn(p);
@@ -181,7 +174,7 @@ test("Ara: a rating the officer never gave is dropped and the reply says so; han
   let r = await ara(p, "show_contact_draft", { first: "Barry", last: "Good", email: "bg@example.org", ally: false, dnc: false, capacity: "E" });
   const cap = await p.evaluate(() => V && V.data && V.data.capacity);
   ok(!cap, "the rating nobody gave stayed on the form: " + JSON.stringify(cap));
-  ok(/Left out of the form because the officer never said it: capacity rating/.test(r.status || r.next || ""), "Ara wasn't told the rating was left out (Oct 25: she read back her own E): " + JSON.stringify(r));
+  ok(/Left out of the form because the officer never said it: capacity rating/.test(r.status || r.next || "") || /^I didn't catch the capacity rating from you, so it's not on the form\./.test(r.ask_exactly || "") /* since Dec 12 the rating is the next question: the app says so itself */, "Ara wasn't told the rating was left out (Oct 25: she read back her own E): " + JSON.stringify(r));
   await p.evaluate(() => { V = null; renderOverlay(); });
   await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 });
   const n = await p.evaluate(() => __sent.length);

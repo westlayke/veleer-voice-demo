@@ -441,12 +441,6 @@ const REQ_Q = {
   lostReason: () => "What was the reason?", reason: () => "What's the reason?", campaign: (w, d) => campaignQ(d), fund: () => { const hits = typeof matchEntity === "function" ? matchEntity(officerLines(1)[0] || "").hits : [];
     return hits.length > 1 && hits.length <= 6 ? `Which one: ${hits.join(", ")}?` : "Which entity?"; }, email: (w) => `What's ${w}'s email address?`, mobile: (w) => `What's ${w}'s mobile number?`
 };
-// a contact with neither an email nor a mobile: the app's own question for the one it needs (6:58 PM call, Oct 29: after a reconnect the app said "that's everything the form needs" with no email or mobile on the form, and Ara had asked for them in her own words)
-function oneOfQuestion(action, d) {
-  const one = voiceRule(action).needsOneOf; if (!one || !one.every(k => optEmpty(d[k]))) return "";
-  const who = (d && d.first) || "them", noEmail = typeof officerSaidNone === "function" && officerSaidNone("email"), noMobile = typeof officerSaidNone === "function" && officerSaidNone("mobile");
-  return noEmail && !noMobile ? `What's ${who}'s mobile number?` : noMobile && !noEmail ? `What's ${who}'s email address?` : `What's ${who}'s email address or mobile number?`;
-}
 /* the amount alone, once the entity of its pair is on the form: Ara asks it, the app checks (Pat's Pennsylvania C4 loop, Oct 31: the pair question went out
    again and again after only the entity was given; Carverhill, Nov 1: no new app lines) */
 const HALF_PAIR_Q = /^How much (was the ask|is the pledge|is the gift)\?$/;
@@ -645,8 +639,6 @@ function formPosition() {
   if (voiceRule(V.action).alwaysAsk === "substantive" && V.askedSubst && !V.fromVoice.has("substantive")) return { where: "Whether the interaction was substantive is still unanswered.", ask: SUBST_Q };
   const needF = (A.fields || []).filter(f => f.req && shownWhen(f, d) && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
   if (need.length) return { where: `The "${A.title}" form still needs: ${need.join(", ")}; the app asks for the first of those itself.`, ask: reqQuestion(V.action, needF, d) };
-  { const q = oneOfQuestion(V.action, d); if (q) return { where: `The "${A.title}" form still needs an email or a mobile; the app asks for it itself.`, ask: q }; }
-  { const one = voiceRule(V.action).needsOneOf; if (one && !V.askedOther && one.some(k => optEmpty(d[k]))) { const who = d.first || "them", e = optEmpty(d.email); return { where: `The "${A.title}" form has one of email and mobile; the app asks once for the other itself.`, ask: `Do you have ${e ? "an email address" : "a mobile number"} for ${who} too?`, arm: () => { V.askedOther = true; } }; } }
   // every required field is in: the form still has a question, the same one the form flow would ask next (1:14 PM call, Oct 29: an empty question here
   // made the reconnect say "Could you say that again?", and Ara guessed "that" from two forms earlier). One rule for every form.
   // (arm() puts the form in the state that question implies; only the caller that actually asks it calls arm, the status readers don't)
@@ -678,7 +670,6 @@ function formIntro() { if (!V || !ACTIONS[V.action]) return ""; const A = ACTION
 function fieldsLeft() {
   const A = ACTIONS[V.action], d = readDraft(), fields = (A.fields || []).filter(f => !f.fixed && f.type !== "bool" && shownWhen(f, d));
   const req = fields.filter(f => f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase()), opt = fields.filter(f => !f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase());
-  { const one = voiceRule(V.action).needsOneOf; if (one && one.every(k => optEmpty(d[k]))) req.push("an email or a mobile"); }
   if (oppNeedsCampaign(V.action, d)) req.push("the campaign");
   if (voiceRule(V.action).alwaysAsk === "substantive" && !V.fromVoice.has("substantive")) req.push("whether it was substantive");
   const list = (xs) => xs.join(", ").replace(/, ([^,]*)$/, " and $1"), title = formName(A);

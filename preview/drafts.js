@@ -16,7 +16,7 @@ function focusContact() {
 }
 // editing a contact uses the New contact fields, filled in from the record
 ACTIONS.editContact = { title: "Edit contact", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.contact.fields, pairs: ACTIONS.contact.pairs,
-  left: "A contact needs an email or a mobile number. Every change is recorded in History. Only the Chief Gift Officer can turn off Do Not Contact; Ally - Do Not Solicit can be turned off by whoever set it or the Chief Gift Officer." };
+  left: "A contact needs an email address. Every change is recorded in History. Only the Chief Gift Officer can turn off Do Not Contact; Ally - Do Not Solicit can be turned off by whoever set it or the Chief Gift Officer." };
 // editing a saved meeting, task or planned ask: the same fields, filled in from what was saved
 ACTIONS.editInteraction = { title: "Edit interaction report", saved: "Changes saved", saveLabel: "Save changes", fields: ACTIONS.interaction.fields.filter(f => !["status", "subject", "includesAsk"].includes(f.k)), pairs: [["date", "meetingType"]],
   left: "Every change is recorded in History. Marking it substantive needs a next step and its due date, which creates one Task. To change an existing next step, edit its task. A recorded ask is changed only by the Chief Gift Officer." };
@@ -100,6 +100,15 @@ function resolveTarget(action, spoken, sel = {}) {
 
 /* ---------- drafts ---------- */
 // show the officer the first field that still needs something
+/* a form error (Carverhill's bug 4, Dec 12: the band at the end of a long form was off screen, under the keyboard): the message also goes
+   under the field it is about, which is scrolled to and focused */
+function clearFormErr() { const band = document.getElementById("draftErr"); if (band) band.hidden = true; document.querySelectorAll(".fmsg").forEach(x => x.remove()); }
+function formErr(msg, id) {
+  clearFormErr(); const band = document.getElementById("draftErr"); if (band) { band.hidden = false; band.textContent = msg; }
+  const el = document.getElementById(id), fld = el && el.closest(".fld");
+  if (fld) fld.insertAdjacentHTML("beforeend", `<div class="wl-err fmsg" role="alert">${esc(msg)}</div>`);
+  focusField(el); toast(msg);
+}
 function focusField(el) { if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); try { el.focus({ preventScroll: true }); } catch (x) {} } }
 // a recorded pledge or gift settles the contact's "Follow up on agreed pledge" tasks
 const doneAgreedPledgeTasks = (c) => S.tasks.forEach(k => { if (k.contactId === c.id && /^Follow up on agreed pledge/.test(k.text)) k.done = true; });
@@ -185,6 +194,8 @@ function scheduleHTML(d) {
 const notHeld = (d) => !!(d && d.status && d.status !== "Held"); /* a meeting or call that was not held has no interaction report */
 const isReq = (f, d) => f.req && shownWhen(f, d) && !(f.typedOpt && V && V.typed) && !(f.report && notHeld(d));
 const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field property given as a value or worked out from the draft */
+/* ⓘ beside a tick box: hover shows the note on a computer, a tap opens it under the box (formClick "info") */
+const infoBtn = (f) => `<button type="button" class="finfo" data-act="info" data-for="${f.k}" title="${esc(f.info)}" aria-label="About ${esc(f.label)}" aria-expanded="false">ⓘ</button><div class="left finote" id="info_${f.k}" hidden>${esc(f.info)}</div>`;
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
@@ -200,7 +211,7 @@ function fieldHTML(f, d, fromVoice) {
   const id = "f_" + f.k;
   let input;
   const lock = V && V.action === "editContact" && V.target.contact && lockedOff(V.target.contact, f.k);
-  if (f.type === "bool") return `<div class="${cls}"><label class="tg" for="${id}"><input type="checkbox" id="${id}" ${v ? "checked" : ""}${lock || f.fixed ? " disabled" : ""}> ${esc(f.shown || f.label)}${lock ? `<span class="opptag off">Only the Chief Gift Officer can turn this off</span>` : ""}${f.oppOff ? `<span class="opptag off">${OPP_MARK} Must be off</span>` : ""}${voiced ? ` <span class="via" style="margin-left:auto">${mic(12)} from voice</span>` : ""}</label></div>`;
+  if (f.type === "bool") return `<div class="${cls}${f.info ? " info" : ""}"><label class="tg" for="${id}"><input type="checkbox" id="${id}" ${v ? "checked" : ""}${lock || f.fixed ? " disabled" : ""}> ${esc(f.shown || f.label)}${lock ? `<span class="opptag off">Only the Chief Gift Officer can turn this off</span>` : ""}${voiced ? ` <span class="via" style="margin-left:auto">${mic(12)} from voice</span>` : ""}</label>${f.info ? infoBtn(f) : ""}</div>`;
   const opts = typeof f.opts === "function" ? f.opts(d) : f.opts;
   if (f.type === "select") input = `<select id="${id}">${(opts.includes(v) || !v ? opts : [v, ...opts]).map(o => `<option value="${esc(o)}" ${o === (v || "") ? "selected" : ""}>${esc(o === "" ? (f.fmt ? f.fmt("") : "Not set") : (f.fmt ? f.fmt(o) : o))}</option>`).join("")}</select>`;
   else if (f.type === "area") input = `<textarea id="${id}">${esc(v)}</textarea>`;
@@ -232,7 +243,7 @@ function draftHTML() {
     if (V.action === "plan" && f.k === "askType") body += `<div class="famline"><span>Family members expected at the ask</span><span class="ctick">✓ ${esc(nameOf(V.target.contact))}</span></div>
       <div class="fld"><div class="lbl">Attachments</div><button type="button" class="attach" data-act="attach">+ Attach a proposed deck, proposal document or strategy notes</button></div>`; /* no households or files in the proof of concept */
     if (V.action === "pledge" && f.k === "frequency") body += scheduleHTML(d); /* the schedule preview, under the fields that make it */
-    if (V.action === "contact" && f.k === "mobile") body += ownerField(); /* the owning gift officer, after Mobile (guide Fig 6, Carverhill Dec 11) */
+    if (V.action === "contact" && f.k === "dnc") body += ownerField(); /* the owning gift officer, last (Carverhill, Dec 12; was after Mobile) */
     if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
   }
   if (box) body += "</div>";
@@ -241,7 +252,7 @@ function draftHTML() {
   let dupe = "";
   if (V.action === "contact") { const m = findContacts(`${d.first || ""} ${d.last || ""}`); dupe = m.length ? `<div class="note">Possible match: ${esc(m.map(nameOf).join(", "))} is already a contact. Save only if this is someone new.</div>` : `<div class="left">Checked for duplicates: no existing contact matches ${esc((d.first || "") + " " + (d.last || ""))}.</div>`; }
   return `<div class="grab"></div>
-  <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="sh"><div style="min-width:0">${typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button type="button" class="x bugx" data-act="bug" aria-label="Report a bug" title="Report a bug">${ICON(BUG_ICON, 18)}</button><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
     ${G.live || typed ? "" : `<button type="button" class="vfill vc" data-act="voicefill">${mic(16)} Continue by voice</button>`}
     <div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>
@@ -362,6 +373,8 @@ function formClick(e) {
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(); d[a.dataset.for].splice(+a.dataset.i, 1); repaintForm(d); }
   else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
+  else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
+  else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
 }
 /* Status decides the rest: Held shows the interaction report, Planned hands over to Schedule a meeting (Google Calendar) */
 function statusChanged() {
@@ -397,9 +410,7 @@ function saveDraft() {
     const need = [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean);
     if (need.length) {
       const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. A substantive interaction needs a next step and its due date.`;
-      const el = document.getElementById("draftErr"); el.hidden = false; el.textContent = msg;
-      const first = document.getElementById(need[0] === "Next step" ? "f_nextStep" : "f_nextDue"); focusField(first);
-      toast(msg);
+      formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
       if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that a substantive interaction needs a next step and its due date, ask what it is and when it's due, then call the draft tool again.`);
       return;
     }
@@ -409,25 +420,13 @@ function saveDraft() {
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
     : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
   if (ruleMsg) {
-    const el = document.getElementById("draftErr"); el.hidden = false; el.textContent = ruleMsg[1];
-    const first = document.getElementById("f_" + ruleMsg[0]); focusField(first);
-    toast(ruleMsg[1]);
+    formErr(ruleMsg[1], "f_" + ruleMsg[0]);
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but ${ruleMsg[2]}, then call the draft tool again.`);
-    return;
-  }
-  if (!miss.length && (V.action === "contact" || V.action === "editContact") && !String(d.email || "").trim() && !String(d.mobile || "").trim()) {
-    const msg = "Add an email or a mobile number before saving. A contact needs at least one.";
-    const el = document.getElementById("draftErr"); el.hidden = false; el.textContent = msg;
-    const first = document.getElementById("f_email"); focusField(first);
-    toast(msg);
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the contact has no email or mobile number. Explain that a contact needs at least one, ask for it, then call the draft tool again.`);
     return;
   }
   if (miss.length) {
     const msg = "Fill in " + miss.map(f => f.label).join(", ") + " before saving.";
-    const el = document.getElementById("draftErr"); el.hidden = false; el.textContent = msg;
-    const first = document.getElementById("f_" + miss[0].k); focusField(first);
-    toast(msg);
+    formErr(msg, "f_" + miss[0].k);
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft is missing: ${miss.map(f => f.label).join(", ")}. Ask for it in one short question, then call the draft tool again with everything filled in.`);
     return;
   }

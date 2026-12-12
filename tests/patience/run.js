@@ -168,7 +168,7 @@ const BOOK = [
   { q: /first and last name/i, say: "Jordan Pike, P I K E.", tool: ["show_contact_draft", { first: "Jordan", last: "Pike" }] },
   { q: /Type: In person/i, say: "In person.", tool: (line, ctx) => forForm(ctx, { meetingType: "In person" }) },
   { q: /When was (it|the ask made), and was it in person/i, say: "Today, in person.", tool: (line, ctx) => forForm(ctx, { date: T, meetingType: "In person" }) },
-  { q: /email or mobile|email address|What's the email/i, say: "J Pike at gmail dot com.", tool: ["show_contact_draft", { first: "Jordan", last: "Pike", email: "jpike@gmail.com" }] },
+  { q: /email address|What's the email/i, say: "J Pike at gmail dot com.", tool: ["show_contact_draft", { first: "Jordan", last: "Pike", email: "jpike@gmail.com" }] },
   { q: /mobile number/i, say: "No.", tool: ["show_contact_draft", { first: "Jordan", last: "Pike", email: "jpike@gmail.com" }] },
   { q: /Set \w+'s capacity to .*yes or no\?/i, say: "Yes.", tool: ["set_capacity_rating", { contact_name: C, rating: "C", confirmed: true }] }, // the app's own confirmation of a rating (Oct 30)
   { q: /capacity rating|which fits/i, say: "C.", tool: ["optional_fields", { step: "answer", value: "C" }] },

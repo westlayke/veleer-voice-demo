@@ -844,7 +844,7 @@ test("Carverhill's 5:50 PM call (Oct 30): the late-copy watch ends on a new line
   const n2 = await p.evaluate(() => __sent.length);
   await p.evaluate(() => { G.asked = false; G.forced = null; G.pendingForce = null; G.turnOpen = 0; __down(0); if (G.silentWait) { clearTimeout(G.silentWait.resend); G.silentWait = null; } G.lastAct = Date.now() - 13500; clearTimeout(G.forceTimer); }); /* the soundless lines above left a sound wait behind */ await p.waitForTimeout(2500);
   ok(/Quiet for 1[34] s with the New contact form open: Ara is asked to put the pending question again/.test(await p.log()), "13 s of quiet with a form open didn't get the re-ask: " + JSON.stringify(await p.evaluate(() => [!!V, G.turnOpen, G.asked, !!G.forced, !!G.pendingForce, !!G.silentWait, G.downAt, G.status, G.idleEnding])) + (await p.log()).slice(-300));
-  ok(await p.evaluate((n2) => __sent.slice(n2).some(s => { const x = JSON.parse(s); return x.type === "response.create" && /quiet for 1[34] seconds/.test(x.response && x.response.instructions || "") && /email address or mobile number/.test(x.response.instructions); }), n2), "Ara wasn't asked for the pending question with its words: " + JSON.stringify(await p.evaluate((n2) => __sent.slice(n2).slice(-2), n2)).slice(0, 400));
+  ok(await p.evaluate((n2) => __sent.slice(n2).some(s => { const x = JSON.parse(s); return x.type === "response.create" && /quiet for 1[34] seconds/.test(x.response && x.response.instructions || "") && /email address/.test(x.response.instructions); }), n2), "Ara wasn't asked for the pending question with its words: " + JSON.stringify(await p.evaluate((n2) => __sent.slice(n2).slice(-2), n2)).slice(0, 400));
   ok(await p.evaluate((n2) => !__sent.slice(n2).some(s => /force_message/.test(s)), n2), "the app put the question itself as a scripted line: " + JSON.stringify(await p.evaluate((n2) => __sent.slice(n2).filter(s => /force_message/.test(s)).map(s => s.slice(0, 200)), n2)) + (await p.log()).slice(-500));
   await p.evaluate(() => { G.asked = false; }); await p.waitForTimeout(2500);
   ok((await p.log()).split("Ara is asked to put the pending question again").length === 2, "the re-ask came twice in one quiet spell: " + (await p.log()).split(" | ").filter(t => /Quiet for|asked to put|Reconnect|taking a moment/.test(t)).slice(-8).join(" | "));
@@ -1098,7 +1098,7 @@ test("State machine (Nov 1): the officer and form parts answer from the app's ow
   s = await st(); ok(s.form === "saved" && (await state(p)).tasks.some(t => t.text === "Send Ruth the board deck"), "the yes didn't save, or the form part isn't saved: " + JSON.stringify(s));
   /* a form opened by a tap and closed by its own close button */
   await said(p, "New contact, Nell Rowe."); await ara(p, "show_contact_draft", { first: "Nell", last: "Rowe" }); await p.waitForTimeout(200);
-  s = await st(); ok(s.form === "asking", "a new contact still missing its email or mobile isn't the asking stage: " + JSON.stringify(s));
+  s = await st(); ok(s.form === "asking", "a new contact still missing its email isn't the asking stage: " + JSON.stringify(s));
   await p.tap("[data-act=close]"); await p.waitForTimeout(200);
   s = await st(); ok(s.form === "none", "the closed form isn't none: " + JSON.stringify(s));
 });
