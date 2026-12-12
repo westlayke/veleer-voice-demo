@@ -66,7 +66,7 @@ test("Review badge (guide v1.17): in the top row on a phone and a computer, it c
   const r = await p.evaluate(() => [".top .srow .micbtn", ".top .srow .gbadge", ".top .srow .chip"].map(s => document.querySelector(s).getBoundingClientRect().left));
   ok(r[0] < r[1] && r[1] < r[2], "on a computer the review badge isn't between the mic and the initials");
 });
-test("A computer screen (768 px and up) gets Home and a tab per open record and the mic in the top row, tables for Contacts and Tasks, the stacked Home (pipeline and goals side by side) and the Opportunities list beside the open opportunity; a phone keeps the phone layout", async (p) => {
+test("A computer screen (768 px and up) gets Home and a tab per open record and the mic in the top row, tables for Contacts and Tasks, the stacked Home (pipeline and goals side by side) and an opportunity opened as its own record with tabs (Dec 11); a phone keeps the phone layout", async (p) => {
   await signIn(p);
   ok(!(await p.$("main.home-wide")), "the phone got the computer layout");
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
@@ -104,12 +104,14 @@ test("A computer screen (768 px and up) gets Home and a tab per open record and 
   ok(await p.isVisible("table.ttable"), "768 to 999 px didn't get the computer layout");
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400); await p.click(".top .gtab >> text=Home"); await p.waitForTimeout(300);
   await p.evaluate(() => go("board")); await p.waitForTimeout(300);
-  const first = await p.$eval(".split-list [aria-current=true]", r => r.dataset.opp).catch(() => null);
-  ok(first && await p.$(".split-detail .stepper, .split-detail h2, .split-detail section"), "the list and the open opportunity aren't side by side");
-  const other = await p.$$eval(".split-list [data-opp]", rs => rs.map(r => r.dataset.opp));
-  await p.click(`.split-list [data-opp="${other[2]}"]`); await p.waitForTimeout(300);
-  ok(await p.$eval(".split-list [aria-current=true]", r => r.dataset.opp) === other[2] && (await state(p)).screen === "board", "picking another opportunity didn't show it beside the list");
+  const other = await p.$$eval("main [data-opp]", rs => rs.map(r => r.dataset.opp));
+  await p.click(`main [data-opp="${other[2]}"]`); await p.waitForTimeout(300);
+  ok((await state(p)).screen === "opp" && (await state(p)).sel.opp === other[2] && !(await p.$("main [data-opp]:not(.lnk)")), "an opportunity didn't open as its own record (Carverhill, Dec 11: no list beside it)");
+  ok(await p.isVisible(".top .gtab.on:has-text('2026')") && !(await p.$(".top .gtab:has-text('Opportunities')")), "the opportunity has no record tab of its own, or Opportunities has a fixed tab");
+  ok(JSON.stringify(await p.$$eval("main .rtabs button", bs => bs.map(b => b.textContent))) === '["Fundraising","Activities","Files","History"]', "the record's tabs aren't Fundraising, Activities, Files, History");
+  await p.click("main .rtabs button:has-text('History')"); await p.waitForTimeout(250);
+  ok(await p.isVisible("main .ph h2:has-text('History')") && !(await p.$("main .ph h2:has-text('People and details')")), "the History tab didn't show only History");
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
-  ok(!(await p.$("main.split")), "going back to phone width kept the computer layout");
+  ok(!(await p.$("main .rtabs")) && await p.isVisible("main .ph h2:has-text('People and details')"), "the phone didn't show the opportunity as one page");
 });
 };

@@ -48,8 +48,8 @@ test("A yes to an outright ask moves the opportunity to Commitment; a yes to a p
   ok(o1 && o1.stage === "Commitment" && o1.pledge && o1.pledge.outright, "an accepted outright ask did not move to Commitment: " + (o1 && o1.stage));
   ok(o2 && o2.stage === "Ask Made" && !o2.pledge, "an accepted pledge ask did not stay in Ask Made for Record pledge: " + (o2 && o2.stage));
   ok(st.tasks.some(k => k.oppId === o1.id && /^Follow up on agreed gift/.test(k.text)), "no Follow up on agreed gift task");
-  const body = await p.evaluate(() => document.body.innerText);
-  ok(/Agreed, gift to follow/.test(body) || /Commitment/.test(body), "the opportunity does not show the agreed gift");
+  const body = await p.evaluate((id) => { S.sel.opp = id; go("opp"); return document.body.innerText; }, o1.id);
+  ok(/Agreed, gift to follow/.test(body), "the opportunity does not show the agreed gift");
   await ara(p, "show_gift_draft", { contact_name: who, amount: 5000, date: "2026-10-24", method: "Check" });
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
   const o3 = (await state(p)).opps.find(o => o.id === o1.id);
@@ -119,28 +119,27 @@ test("Opportunity: an unrated contact gets the checklist, not the form (voice an
   await tab(p, "Home");
   ok(await p.isVisible("text=Noor meets every requirement"), "Needs attention does not list Noor as ready");
 });
-test("Guided flow: a Next: line in the list, one Next block on each record (stepper, panel, blue button), the save shown in it, and checklists that explain", async (p) => {
+test("Guided flow: a Next: line in the list; the opportunity has the stage button, four tiles and the save shown, no Next: line or checklist (Dec 11)", async (p) => {
   await signIn(p); await tab(p, "Opportunities");
   ok(await p.isVisible(".row:has-text('Ken Ito') .nextline"), "the list has no Next: line for Ken");
   ok(/record Ken's answer/.test(await p.textContent(".row:has-text('Ken Ito') .nextline")), "Ken's Next: line is wrong");
   await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
-  ok(await p.isVisible(".nextp") && /To reach Cultivation/.test(await p.textContent(".nextp .ph")), "James's record has no Next step panel to Cultivation");
-  ok(await p.locator(".nextp li").count() === 3, "Qualification should list three steps");
-  const btns = await p.evaluate(() => [...document.querySelectorAll(".nextblk button")].map(b => b.textContent.trim()));
-  ok(btns.length === 1 && /Move to Cultivation/.test(btns[0]), "a ready opportunity should offer one next step, Move to Cultivation: " + JSON.stringify(btns));
+  ok(!(await p.$(".nextp")) && !/To reach|Next: /.test(await p.textContent("main")), "the opportunity still has the Next: line or the To reach checklist (Carverhill, Dec 11: previous design)");
+  const btns = await p.evaluate(() => [...document.querySelectorAll("main .sbtns button")].map(b => b.textContent.trim()));
+  ok(btns.length === 1 && /Move to Cultivation/.test(btns[0]), "a ready opportunity should offer one stage button, Move to Cultivation: " + JSON.stringify(btns));
   ok(await p.locator(".track div").count() === 7 && /Qualif/.test(await p.textContent(".track div.on")), "the stepper does not mark Qualification as the current stage");
-  ok(/^Next: /.test(await p.textContent(".nextblk .stepnext")) && await p.locator("main >> text=/^Next/").count() === 1, "the record should say Next once, in its Next block");
+  ok(JSON.stringify(await p.$$eval("main .tiles .k", ks => ks.map(k => k.textContent))) === '["Potential","Asked","Committed","Received"]', "the money tiles aren't Potential, Asked, Committed, Received");
   await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: "2026-12-01", amount: 50000 });
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
-  ok(/Planned ask saved/.test(await p.textContent(".nextblk .justsaved")) && /Next: record the ask/.test(await p.textContent(".nextblk .stepnext")), "the Next block does not show the save and the next step");
-  ok(/Record the ask/.test(await p.textContent(".nextblk")) && /To reach Ask Made/.test(await p.textContent(".nextp .ph")), "the Next block has no Record the ask button, or the checklist is not titled To reach Ask Made");
+  ok(/Planned ask saved/.test(await p.textContent(".nextblk .justsaved")), "the record does not show the save");
+  ok(/Record the ask/.test(await p.textContent("main .sbtns")), "the header has no Record the ask button");
   ok(!(await p.$(".whatnext")), "the old What's next card is still there");
-  await p.tap(".nextblk .btn.blue"); await p.waitForTimeout(400);
+  await p.tap("main .sbtns .btn.blue"); await p.waitForTimeout(400);
   ok(/the ask/.test(await p.textContent("#overlay")), "the Next block's button did not open the Record the ask form");
   await p.tap("[data-act=close]"); await p.waitForTimeout(300);
   await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee.park@example.org" });
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
-  ok(/Contact saved/.test(await p.textContent(".nextblk .justsaved")) && !(await p.$(".nextblk .stepnext")) && /Contact/.test(await p.textContent(".track div.on")), "the new contact should show the save and the stage bar, with no Next: line (Dec 11)");
+  ok(/Contact saved/.test(await p.textContent(".nextblk .justsaved")) && !/Next: /.test(await p.textContent("main")) && /Contact/.test(await p.textContent(".track div.on")), "the new contact should show the save and the stage bar, with no Next: line (Dec 11)");
   ok(/To create an opportunity/.test(await p.textContent("main")) && !(await p.isVisible("main [data-form=opportunity]")), "an unrated contact should show the checklist, not Create opportunity");
   await p.tap("main [data-rate]"); await p.waitForTimeout(250); await p.tap("[data-rt=C]"); await p.waitForTimeout(400);
   ok(await p.isVisible("main [data-form=opportunity]"), "after the rating the record does not offer Create opportunity");
@@ -190,7 +189,7 @@ test("Ken's last gift gives its year once, and a defer reason ending in a full s
   const r = await ara(p, "get_giving", { contact_name: "Ken Ito" });
   ok(/^\$12,000 on October 2, 2025 to /.test(r.last_gift), "the last gift's date is wrong: " + r.last_gift);
   await tab(p, "Opportunities"); await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
-  await p.tap(".nextblk button:has-text('Move to Cultivation')"); await p.waitForTimeout(400);
+  await p.tap("main .sbtns button:has-text('Move to Cultivation')"); await p.waitForTimeout(400);
   await p.selectOption("#f_decision", "Defer"); await p.fill("#f_reason", "Wait for his board meeting."); await p.fill("#f_reconsiderOn", "2026-11-07");
   await p.tap("[data-act=save]"); await p.waitForTimeout(500);
   const h = (await state(p)).history.map(x => x.text).find(t => /deferred/.test(t));
@@ -281,20 +280,23 @@ test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Op
   await p.tap("main .card[data-opp] b >> nth=0"); await p.waitForTimeout(300);
   ok(await titleOf(p) === "Opportunity", "the card no longer opens the opportunity");
 });
-test("Opportunity Actions menu (guide v1.13, Dec 8): lists only the forms that fit the stage", async (p) => {
+test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list, greyed when it doesn't fit the stage", async (p) => {
   await signIn(p);
   const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
-    await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); const t = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim())); return t; };
+    await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); return p.$$eval(".cmpop [data-pm]", bs => bs.map(b => (b.disabled ? "-" : "") + b.textContent.trim())); };
+  const ALL = "Add ask|Record pledge|Record gift|Add interaction report|Add task|Add note|Add participant|Move stage back…|Close as lost…|New opportunity from this one";
   let t = await items("Ito");
-  ok(t.join("|") === "Record the response|Record pledge|Record gift|Add interaction report|Add task", "Ask Made awaiting: " + t.join("|"));
+  ok(t.map(x => x.replace(/^-/, "")).join("|") === ALL, "the menu isn't the previous design's list: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|Record pledge|Record gift|Add interaction report|Add task|Add note|Add participant|Move stage back…|Close as lost…|-New opportunity from this one", "Ask Made awaiting: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
   await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
-  t = await items("Abernathy");
-  ok(t.join("|") === "Add ask|Record the ask|Add interaction report|Add task", "Cultivation: " + t.join("|"));
-  await p.tap(".cmscrim", { position: { x: 5, y: 5 } }); await p.waitForTimeout(200);
   t = await items("Okafor");
-  ok(t.join("|") === "Move to Cultivation?|Add interaction report|Add task", "Qualification, ready: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Add interaction report|Add task|Add note|Add participant|-Move stage back…|Close as lost…|-New opportunity from this one", "Qualification: " + t.join("|"));
+  await p.tap('.cmpop [data-pm]:has-text("Close as lost")'); await p.waitForTimeout(250);
+  ok(/Close as lost is not in the proof of concept yet/.test(await p.textContent("body")), "an action the proof of concept lacks didn't say so");
+  await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); await p.tap('.cmpop [data-pm]:has-text("Record gift")', { force: true }); await p.waitForTimeout(200);
+  ok(!(await p.isVisible("#overlay h3")), "a greyed item opened a form");
 });
 test("Create opportunity: a changed name is kept and the opportunity starts in Qualification (Carverhill, Dec 11)", async (p) => {
   await signIn(p);

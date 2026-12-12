@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 8:17 PM",
+      "change": "Opportunity record back to the previous design: opens as its own record with its own tab (no list beside it on a computer), stage button beside Edit and Actions, no Next: line or To reach checklist, four tiles (Potential, Asked, Committed, Received), tabs Fundraising, Activities, Files and History on a computer (one page on a phone), and the previous design's Actions menu with items that don't fit the stage greyed and ones not built yet saying so",
+      "area": "Opportunity record",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill compared the guide's Opportunity page with the Dec 8 design (item 6.1) and chose the previous design in each row"
+    },
+    {
       "date": "Dec 11, 7:43 PM",
       "change": "Preview: the New opportunity form keeps its latest layout with the earlier rules. The contact is shown at the top, marked Investor (they become the opportunity's Investor automatically). The suggested name (Last, First - Year) can now be changed. The Gift officer is greyed out: a Chief Gift Officer chooses. A note at the top says saving starts it in Qualification and that the entity, campaign, potential amount and notes are optional. Save at the bottom, X at the top right to close without saving. Ara's process answers updated.",
       "area": "Opportunities",

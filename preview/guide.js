@@ -106,7 +106,7 @@ function render() {
   applyName();
   const app = document.getElementById("app");
   const s = S.screen;
-  app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? (wide() ? boardScreen(true) : oppScreen()) : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : s === "search" ? searchScreen() : homeScreen();
+  app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? oppScreen() : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : s === "search" ? searchScreen() : homeScreen();
   const tab = (t) => `<button class="tab ${tabOn(t) ? "on" : ""}" data-go="${t[0]}">${ICON(t[2])}<span>${t[1]}</span></button>`;
   document.getElementById("tabs").innerHTML = TABS.slice(0, 2).map(tab).join("") + micBtn() + TABS.slice(2).map(tab).join("");
 }
@@ -134,7 +134,7 @@ document.addEventListener("click", (e) => {
   const cp = e.target.closest("[data-cphone]"); if (cp) { contactPhone(cp); return; }
   const ca = e.target.closest("[data-cactions]"); if (ca) { contactActions(ca); return; }
   const cn = e.target.closest("[data-cnote]"); if (cn) { toast("Notes come with the CRM build: SpiceCRM's Notes module. Use an interaction report for now."); return; }
-  const op = e.target.closest("[data-opp]"); if (op) { S.sel.opp = op.dataset.opp; if (wide() && S.screen === "board" && (S.oppView || "list") === "list" && op.closest(".split-list")) { save(); render(); } else go("opp"); tellPicked("opp"); return; }
+  const op = e.target.closest("[data-opp]"); if (op) { S.sel.opp = op.dataset.opp; go("opp"); tellPicked("opp"); return; }
   const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } go(g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;
   const act = a.dataset.act2;
@@ -144,6 +144,8 @@ document.addEventListener("click", (e) => {
   else if (act === "cfilt") { S.cFilter = a.dataset.v; save(); render(); }
   else if (act === "cfilters") contactFilters(a);
   else if (act === "ctab") { S.cTab = a.dataset.v; save(); render(); }
+  else if (act === "oppedit") notYet("Editing an opportunity");
+  else if (act === "otab") { S.oTab = a.dataset.v; save(); render(); }
   else if (act === "apgfilt") { S.apgFilter = a.dataset.v; save(); render(); }
   else if (act === "cmore") contactMore(a);
   else if (act === "ofilt") { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } } /* a chip, or the review badge from any screen */
@@ -156,7 +158,6 @@ document.addEventListener("click", (e) => {
   else if (act === "namore") { G.naOpen = G.naOpen || {}; G.naOpen[a.dataset.v] = true; render(); }
   else if (act === "flowhome") { S.flowBack = "home"; go("flow"); }
   else if (act === "flowstep") { const i = Number(a.dataset.i); S.flowAt = S.flowAt === i ? -1 : i; save(); render(); }
-  else if (act === "flowat") { S.flowBack = "opp"; highlightStage(Math.max(0, flowIndex(a.dataset.stage))); }
   else if (act === "copylog") { const txt = VLOG.join("\n"); const done = () => toast("Log copied. Paste it to Claude.");
     (navigator.clipboard ? navigator.clipboard.writeText(txt).then(done) : Promise.reject()).catch(() => { const el = document.getElementById("vlogTxt"); el.value = txt; el.select(); try { document.execCommand("copy"); done(); } catch (x) { toast("Select the text and copy it."); } }); }
   else if (act === "copycall") { const txt = CALL_URL(); const done = () => toast("Start-up address copied. Paste it into the Shortcut.");

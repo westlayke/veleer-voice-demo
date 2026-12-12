@@ -309,12 +309,6 @@ function nextStep(o) {
     return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Pledge recorded: ${money(o.pledge.amount)}`, sub: `Confirmed by ${o.pledge.confirmedBy || "the investor"}` }, { st: late ? "no" : "next", need: "Record the first gift on the pledge", sub: `${money(o.pledge.firstAmount)} due ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift closes the opportunity as Closed Won.` }], line: `record the first gift on the pledge (due ${fmtDate(due)})` }; }
   return null;
 }
-function nextPanel(o) {
-  const n = nextStep(o); if (!n) return "";
-  const mark = { yes: "✓", no: "!", next: "→", wait: "·" };
-  return `<section class="panel nextp"><div class="ph"><h2>To reach ${esc(n.to)}</h2></div><ul class="gate inpanel">${n.items.map(x => `<li class="${{ next: "gnext", wait: "gwait" }[x.st] || x.st}"><span class="gk" aria-hidden="true">${mark[x.st]}</span><span>${esc(x.need)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></li>`).join("")}</ul>
-    <span class="flowlink" data-act2="flowat" data-stage="${esc(o.stage)}">How ${esc(o.stage)} works ›</span></section>`;
-}
 // a task's alert: the same pill on Home (Needs attention), the Tasks screen and the record screens
 const taskAlert = (t) => !t.done && t.due && t.due < todayISO() ? { tone: "bad", text: "Overdue" } : null; /* red: overdue (doc 2, Part 1) */
 const alertPill = (al) => al ? `<span class="alert ${al.tone}">${esc(al.text)}</span>` : "";
@@ -559,7 +553,9 @@ function interactionsPanel(list, always, title = "Interactions") {
 }
 // the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
 // on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
+const OTABS = { fundraising: "Fundraising", activities: "Activities", files: "Files", history: "History" }; /* the Opportunity record's tabs (Carverhill, Dec 11: previous design) */
 const CTABS = { activities: "Activities", opportunities: "Opportunities", details: "Details", files: "Files" };
+const tabRow = (T, tk, act) => `<div class="rtabs" role="tablist">${Object.entries(T).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="${act}" data-v="${k}">${l}</button>`).join("")}</div>`;
 const MAIL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
 function contactScreen() {
   const c = contactById(S.sel.contact);
@@ -575,7 +571,7 @@ function contactScreen() {
     <div class="flags">${c.dnc ? '<span class="flag no dnc">✕ Do Not Contact</span>' : flag(c.permEmail, "Email") + flag(c.permCalls, "Calls") + flag(c.permText, "Texts")}${c.ally ? '<span class="flag no">✕ Do not solicit</span>' : ""}</div>
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
-  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock("", false, "")}${givingTiles(c)}</section>`;
+  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock()}${givingTiles(c)}</section>`;
   const addBar = `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="meeting" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
     ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${l}</button>`).join("")}</section>`;
   const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
@@ -592,7 +588,7 @@ function contactScreen() {
   if (wide()) {
     const tk = CTABS[S.cTab] ? S.cTab : "activities";
     const body = tk === "activities" ? addBar + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
-    return topbar("Contact", "contacts") + `<main class="rec">${head}<div class="rtabs" role="tablist">${Object.entries(CTABS).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="ctab" data-v="${k}">${l}</button>`).join("")}</div>${body}</main>`;
+    return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
   return topbar("Contact", "contacts") + `<main>${head}${addBar}${oppsTab}<h3 class="sech">Activities</h3>${actTab}
     <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
@@ -648,10 +644,10 @@ const WN_ACTIONS = ["contact", "interaction", "opportunity", "plan", "ask", "res
 function setWhatNext(action, result, t) {
   G.whatNext = WN_ACTIONS.includes(action) ? { saved: ACTIONS[action].saved, screen: S.screen } : null;
 }
-// the record's one Next block: what was just saved (once), the Next: line and the next-step buttons
-function nextBlock(line, warn, btns) {
+// the record's just-saved line, once, under the stage bar (the Next: line went with the previous design, Carverhill Dec 11)
+function nextBlock() {
   const w = G.whatNext && G.whatNext.screen === S.screen ? G.whatNext : null;
-  return `<div class="nextblk${w ? " flash" : ""}">${w ? `<div class="justsaved" role="status">✓ ${esc(w.saved)}</div>` : ""}${line ? `<div class="stepnext${warn ? " warn" : ""}">Next: ${esc(line)}</div>` : ""}${btns}</div>`;
+  return w ? `<div class="nextblk flash"><div class="justsaved" role="status">✓ ${esc(w.saved)}</div></div>` : "";
 }
 function oppScreen() {
   const o = oppById(S.sel.opp);
@@ -667,25 +663,32 @@ function oppScreen() {
   if (o.stage === "Closed") alert = o.closed === "Lost" ? `<span class="alert warn">Closed Lost${o.lostReason ? ": " + esc(o.lostReason) : ""}</span>` : `<span class="alert ok">Closed Won${o.gift ? " · gift of " + money(o.gift.amount) + " received" : o.pledge && o.pledge.implied ? " · implied commitment, gift received" : o.pledge && o.pledge.outright ? " · agreed gift received" : o.pledge && o.pledge.payments ? " · first gift on the pledge received" : ""}</span>`;
   if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
-  const { outright, label, sayIt } = stageAction(o, a);
-  const btn = (!label ? "" : `<button class="btn blue" data-form="${FORM_FOR[sayIt] || (outright ? "gift" : "")}" data-cid="${c.id}">${label}</button>`)
-    + (o.stage === "Ask Made" && !outright ? `<button class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button>` : ""); // money can arrive before a pledge: an implied commitment
-  return topbar("Opportunity", "board") + `<main>
-  <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(o.name)}</h2>${o.stage === "Closed" ? "" : `<button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button>`}</div><div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
-    ${trackHTML(idx + 1, o.closed)}
-    <div class="tiles"><div class="tile"><div class="k">Potential</div><div class="v">${money(o.potential)}</div></div><div class="tile ${asked ? "hl" : ""}"><div class="k">Asked</div><div class="v">${money(asked)}</div></div>${o.gift ? `<div class="tile hl"><div class="k">Received</div><div class="v">${money(o.gift.amount)}</div></div>` : `<div class="tile ${o.pledge ? "hl" : ""}"><div class="k">${o.pledge && (o.pledge.implied || o.pledge.outright) ? "Committed" : "Pledged"}</div><div class="v">${money(o.pledge ? o.pledge.amount : 0)}</div></div>`}</div>
-    ${nextBlock(nextStep(o) && nextStep(o).line, nextStep(o) && nextStep(o).warn, readyForCultivation(o) ? `<button class="btn blue" data-act2="cultivate">Move to Cultivation?</button>` : btn)}
-  </section>
-  ${nextPanel(o)}
-  ${o.pledge && o.pledge.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Entity</dt><dd>${esc(o.pledge.fund)}</dd><dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd><dt>Status</dt><dd>${esc(o.pledge.status)}</dd></dl></section>`
-  : o.pledge && o.pledge.outright ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Outright gift agreed at the ask</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Entity</dt><dd>${esc(o.pledge.fund)}</dd><dt>Agreed</dt><dd>${fmtDate(o.pledge.confirmedDate)}</dd>${(o.pledge.payments || []).length ? `<dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd>` : ""}<dt>Status</dt><dd>${(o.pledge.payments || []).length ? esc(o.pledge.status) : "Waiting for the gift"}</dd></dl></section>`
-  : o.pledge ? `<section class="panel"><div class="ph"><h2>Pledge</h2></div><dl class="kv"><dt>Type</dt><dd>Pledge, confirmed by the investor</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Schedule</dt><dd>${o.pledge.installments} ${esc(String(o.pledge.frequency || "").toLowerCase())} payment${o.pledge.installments > 1 ? "s" : ""}</dd><dt>First payment</dt><dd>${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</dd><dt>Confirmed</dt><dd>${esc(o.pledge.confirmedBy)}, ${fmtDate(o.pledge.confirmedDate)}</dd><dt>Corrections</dt><dd>Only the Chief Gift Officer or an administrator</dd>${o.pledge.payments ? `<dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd><dt>Status</dt><dd>${esc(o.pledge.status)}</dd>` : ""}</dl></section>` : ""}
-  ${o.gift ? `<section class="panel"><div class="ph"><h2>Gift</h2></div><dl class="kv"><dt>Amount</dt><dd>${money(o.gift.amount)}</dd><dt>Entity</dt><dd>${esc(o.gift.fund)}</dd><dt>Received</dt><dd>${fmtDate(o.gift.date)} · ${esc(o.gift.method)}</dd></dl></section>` : ""}
-  ${o.asks.length ? `<section class="panel"><div class="ph"><h2>Asks</h2></div>${o.asks.map(x => `<div class="row"><div class="t">${x.status === "Planned" ? '<span class="alert info">Planned</span> ' : ""}${money(x.amount)} · ${esc(x.askType)} · ${esc(x.fund)}<div class="s">${esc(x.campaign)} · ${x.status === "Planned" ? "planned for " + fmtDate(x.plannedDate) : x.status === "Made" ? "awaiting response" : esc(x.status)}${x.reason ? ": " + esc(x.reason) : ""}</div></div>${x.status === "Planned" && x === latestAsk(o) && o.stage !== "Closed" ? `<button type="button" class="rowedit" data-form="editPlan" data-cid="${o.contactId}" aria-label="Edit the planned ask">Edit</button>` : x.status === "Made" && x === latestAsk(o) && awaitingAnswer(o, x) ? `<button type="button" class="rowedit" data-form="response" data-cid="${o.contactId}" aria-label="Record the response">Record the response</button>` : ""}</div>`).join("")}</section>` : ""}
-  ${interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)))}
-  ${tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Tasks on this opportunity")}
-  ${historyPanel(x => x.oppId === o.id)}
-  </main>`;
+  const { outright } = stageAction(o, a);
+  const pb = oppPrimary(o), btn = (!pb ? "" : pb.act2 ? `<button class="btn blue" data-act2="${pb.act2}">${pb.label}?</button>` : `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>`)
+    + (o.stage === "Ask Made" && !outright ? `<button class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button>` : ""); /* money can arrive before a pledge: an implied commitment */
+  const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
+  const tile = (k, v) => `<div class="tile ${v ? "hl" : ""}"><div class="k">${k}</div><div class="v">${money(v)}</div></div>`;
+  const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
+      <button type="button" class="editbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
+    <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
+    ${trackHTML(idx + 1, o.closed)}${nextBlock()}
+    <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked)}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0)}${tile("Received", received)}</div></section>`;
+  const paid = (pl) => pl.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>");
+  const commit = (p && p.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd></dl></section>`
+  : p && p.outright ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Outright gift agreed at the ask</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Agreed</dt><dd>${fmtDate(p.confirmedDate)}</dd>${(p.payments || []).length ? `<dt>Received</dt><dd>${paid(p)}</dd>` : ""}<dt>Status</dt><dd>${(p.payments || []).length ? esc(p.status) : "Waiting for the gift"}</dd></dl></section>`
+  : p ? `<section class="panel"><div class="ph"><h2>Pledge and installments</h2></div><dl class="kv"><dt>Type</dt><dd>Pledge, confirmed by the investor</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Schedule</dt><dd>${p.installments} ${esc(String(p.frequency || "").toLowerCase())} payment${p.installments > 1 ? "s" : ""}</dd><dt>First payment</dt><dd>${money(p.firstAmount)} due ${fmtDate(p.firstDue)}</dd><dt>Confirmed</dt><dd>${esc(p.confirmedBy)}, ${fmtDate(p.confirmedDate)}</dd><dt>Corrections</dt><dd>Only the Chief Gift Officer or an administrator</dd>${p.payments ? `<dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd>` : ""}</dl></section>` : "")
+  + (o.gift ? `<section class="panel"><div class="ph"><h2>Gift</h2></div><dl class="kv"><dt>Amount</dt><dd>${money(o.gift.amount)}</dd><dt>Entity</dt><dd>${esc(o.gift.fund)}</dd><dt>Received</dt><dd>${fmtDate(o.gift.date)} · ${esc(o.gift.method)}</dd></dl></section>` : "");
+  const asks = o.asks.length ? `<section class="panel"><div class="ph"><h2>Asks</h2></div>${o.asks.map(x => `<div class="row"><div class="t">${x.status === "Planned" ? '<span class="alert info">Planned</span> ' : ""}${money(x.amount)} · ${esc(x.askType)} · ${esc(x.fund)}<div class="s">${esc(x.campaign)} · ${x.status === "Planned" ? "planned for " + fmtDate(x.plannedDate) : x.status === "Made" ? "awaiting response" : esc(x.status)}${x.reason ? ": " + esc(x.reason) : ""}</div></div>${x.status === "Planned" && x === latestAsk(o) && o.stage !== "Closed" ? `<button type="button" class="rowedit" data-form="editPlan" data-cid="${o.contactId}" aria-label="Edit the planned ask">Edit</button>` : x.status === "Made" && x === latestAsk(o) && awaitingAnswer(o, x) ? `<button type="button" class="rowedit" data-form="response" data-cid="${o.contactId}" aria-label="Record the response">Record the response</button>` : ""}</div>`).join("")}</section>` : "";
+  const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", "None yet")}
+    ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
+  const fund = commit + asks + people;
+  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)), true);
+  const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
+  const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
+  if (wide()) { const tk = OTABS[S.oTab] ? S.oTab : "fundraising", body = { fundraising: fund, activities: acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
+    return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
+  return topbar("Opportunity", "board") + `<main>${head}${fund}<h3 class="sech">Activities</h3>${acts}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
@@ -714,16 +717,10 @@ function oppListHTML() {
 // a computer screen (768 px or wider, doc 2 v10) gets tabs in the top row and side-by-side layouts; a phone keeps the phone layout
 const WIDE_MQ = window.matchMedia("(min-width: 768px)"), wide = () => WIDE_MQ.matches;
 WIDE_MQ.addEventListener("change", () => { try { render(); } catch (e) {} });
-function boardScreen(split) {
-  const view = split ? "list" : S.oppView || "list";
+function boardScreen() {
+  const view = S.oppView || "list";
   const sw = `<div class="seg" role="tablist"><button class="${view === "list" ? "on" : ""}" data-act2="oppview" data-v="list">List</button><button class="${view === "board" ? "on" : ""}" data-act2="oppview" data-v="board">Board</button></div>`;
   const fk = oppFk(), F = OPP_F[fk], top = `<input id="oSearch" class="search" type="search" placeholder="Search opportunities" autocomplete="off">${chipRow(OPP_F, fk, "ofilt", S.opps, "")}`;
-  if (view === "list" && wide()) { // the list on the left, the open opportunity on the right
-    const shown = S.opps.filter(F[1]), sel = oppById(S.sel.opp) && (split || shown.some(o => o.id === S.sel.opp)) ? S.sel.opp : (shown[0] || {}).id;
-    let list = oppListHTML(); if (sel) list = list.replace(`data-opp="${sel}"`, `data-opp="${sel}" aria-current="true"`);
-    let detail = `<div class="empty">Pick an opportunity to see it here.</div>`;
-    if (sel) { const keep = S.sel.opp; S.sel.opp = sel; detail = oppScreen().replace(/^\s*<header[\s\S]*?<\/header>\s*<main[^>]*>/, "").replace(/<\/main>\s*$/, ""); S.sel.opp = keep || sel; }
-    return topbar("Opportunities") + `<main class="split"><div class="split-list">${top}<section class="panel"><div class="ph"><h2>${F[2]}</h2>${sw}</div>${list}</section></div><div class="split-detail">${detail}</div></main>`; }
   if (view === "list") return topbar("Opportunities") + `<main>${top}<section class="panel"><div class="ph"><h2>${F[2]}</h2>${sw}</div>${oppListHTML()}</section></main>`;
   const show = S.opps.filter(F[1]);
   return topbar("Opportunities") + `<main>${top}
@@ -736,12 +733,12 @@ function boardScreen(split) {
   }).join("")}</div></div>
   <div class="empty" style="font-size:12.5px">Cards move only when something is recorded. Swipe sideways to see every stage.</div></section></main>`;
 }
-// a short menu beside its button: the board card ••• menu (guide v1.14) and the opportunity's Actions menu (guide v1.13); items are [label, fn], null draws a line
+// a short menu beside its button: the board card ••• menu (guide v1.14) and the opportunity's Actions menu (guide v1.13); items are [label, fn, greyed], null draws a line
 const POP_W = 220; /* .cmpop width */
 function popMenu(btn, label, items) {
   const h = document.getElementById("modal"), r = btn.getBoundingClientRect();
   h.innerHTML = `<div class="scrim cmscrim" data-helpx="1"><div class="cmpop" role="menu" aria-label="${esc(label)}" style="width:${POP_W}px;top:${Math.round(r.bottom + 4)}px;left:${Math.round(Math.max(8, Math.min(innerWidth - POP_W - 8, r.right - POP_W)))}px">
-    ${items.map((it, i) => it ? `<button type="button" class="mitem" role="menuitem" data-pm="${i}">${esc(it[0])}</button>` : "<hr>").join("")}</div></div>`;
+    ${items.map((it, i) => it ? `<button type="button" class="mitem" role="menuitem" data-pm="${i}"${it[2] ? " disabled" : ""}>${esc(it[0])}</button>` : "<hr>").join("")}</div></div>`;
   h.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { h.innerHTML = ""; items[b.dataset.pm][1](); });
 }
 const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; /* as tapping a board card does (guide.js) */
@@ -750,14 +747,17 @@ function cardMenu(btn) {
   const o = oppById(btn.dataset.cardmenu); if (!o) return;
   popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId)], ["Add task", () => openForm("task", o.contactId)], null, ["Open opportunity", () => openOppFrom(o)]]);
 }
-// the opportunity's Actions menu: every form that applies at this stage (the same rules the voice tools use); not yet here: Add note, Add participant, Move stage back..., Close as lost...
-const OPP_STAGE_ACTIONS = ["cultivate", "plan", "ask", "response", "pledge", "gift"], MENU_LABEL = { plan: "Add ask", ask: "Record the ask", interaction: "Add interaction report", task: "Add task" };
+// the opportunity's Actions menu (Carverhill, Dec 11: the previous design's list, always the same items; one that doesn't fit the stage is greyed,
+// one the proof of concept doesn't have yet says so)
+const notYet = (what) => toast(`${what} is not in the proof of concept yet.`);
 function oppActions(btn) {
   const o = oppById(btn.dataset.oppactions), c = o && contactById(o.contactId); if (!c) return;
-  const fits = (act) => { if (act === "ask" && o.stage === "Ask Made") return false; /* Record the ask is for an ask not yet made (Record the response follows it) */
-    const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
-  const item = (act) => [MENU_LABEL[act] || ACTIONS[act].title, () => openForm(act, c.id)], stage = OPP_STAGE_ACTIONS.filter(fits).map(item);
-  popMenu(btn, `Actions for ${o.name}`, [...stage, ...(stage.length ? [null] : []), item("interaction"), item("task")]);
+  const open = o.stage !== "Closed", fits = (act) => { const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
+  /* the forms work on the contact's open opportunity, so a closed record greys them all */
+  const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
+  popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
+    form("Add interaction report", "interaction", true), form("Add task", "task", true), later("Add note", true), later("Add participant", open), null,
+    later("Move stage back…", open && o.stage !== STAGES[0]), later("Close as lost…", open), later("New opportunity from this one", !open)]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */
