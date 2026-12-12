@@ -69,17 +69,37 @@ test("Ending a conversation with a form open brings back the voice button, keepi
   const start = await p.evaluate(() => __sent.map(s => JSON.parse(s)).filter(e => e.type === "conversation.item.create").map(e => JSON.stringify(e)).join(" "));
   ok(/Coffee with Ken/.test(start), "the new conversation was not told what is already on the form");
 });
-test("An interaction report shows the contact's saved capacity rating", async (p) => {
-  await signIn(p); await tab(p, "Contacts"); await p.tap("main >> text=New contact"); await p.waitForTimeout(300);
-  await p.fill("#f_first", "Lee"); await p.fill("#f_last", "Park"); await p.fill("#f_email", "lee.park@example.org");
-  await p.selectOption("#f_capacity", "B"); await p.tap("text=Save contact"); await p.waitForTimeout(400);
-  await p.tap("header.top .addbtn"); await p.waitForTimeout(250); await p.tap("[data-qa=interaction]"); await p.waitForTimeout(300);
-  ok(await p.inputValue("#f_capacity") === "B", "the interaction report shows no capacity rating for a contact rated B");
-  await p.fill("#f_summary", "Coffee to talk about the year"); await p.selectOption("#f_meetingType", "Phone call");
-  const count = () => p.evaluate(() => ({ rated: (JSON.stringify(window.__demo.state).match(/Capacity rated/g) || []).length, reports: window.__demo.state.interactions.length }));
-  const before = await count(); await p.tap("[data-act=save]"); await p.waitForTimeout(400); const after = await count();
-  ok(after.reports === before.reports + 1, "the interaction report did not save");
-  ok(after.rated === before.rated, "saving the report logged the unchanged rating again");
+test("The Meeting or call form (Dec 11): no capacity rating; the report shows only when Held; Planned hands over to Schedule a meeting; chips fill the next step", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  ok(!(await p.$("#f_capacity")) && await p.inputValue("#f_status") === "Held" && await p.isVisible("#f_substantive") && await p.isVisible(".rephead"), "the form has a capacity rating, or isn't Held with the report showing");
+  await p.tap('.ideas .idea:has-text("Send a proposal")'); ok(await p.inputValue("#f_nextStep") === "Send a proposal", "a suggestion didn't fill the next step");
+  await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250);
+  ok(!(await p.$("#f_substantive")) && !(await p.$(".rephead")), "the report still shows for a meeting not held");
+  await p.selectOption("#f_meetingType", "Phone call"); const before = (await state(p)).interactions.length;
+  await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  const st = await state(p), i = st.interactions[0];
+  ok(st.interactions.length === before + 1 && i.held === false && !i.substantive && !st.tasks.some(t => t.text === "Send a proposal"), "a meeting not held saved wrong: " + JSON.stringify(i));
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.fill("#f_subject", "Coffee at the club"); await p.selectOption("#f_status", "Planned"); await p.waitForTimeout(300);
+  ok(await p.isVisible('#overlay h3:has-text("Schedule a meeting")') && await p.inputValue("#f_title") === "Coffee at the club", "Planned didn't hand over to Schedule a meeting with the subject");
+});
+test("On a computer the Meeting or call form opens inside Activities: Ara's fills show, Held -> Not held -> Held keeps the report, Not held saves without Notes, another tab turns it into a pop-up", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#app .inlineform #f_status") && !(await p.$("#overlay .sheet")), "the form didn't open inline");
+  await p.fill("#f_subject", "Lunch"); await p.fill("#f_nextStep", "Send the plan");
+  await p.evaluate(() => { V.data = Object.assign(readDraft(), { outcome: "Interested" }); V.fromVoice.add("outcome"); renderOverlay(); });
+  ok(await p.inputValue("#f_outcome") === "Interested" && await p.inputValue("#f_subject") === "Lunch", "a voice fill was lost on the inline form");
+  await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250); await p.selectOption("#f_status", "Held"); await p.waitForTimeout(250);
+  ok(await p.inputValue("#f_nextStep") === "Send the plan", "switching back to Held lost the next step");
+  await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250); await p.selectOption("#f_meetingType", "Phone call"); const before = (await state(p)).interactions.length;
+  await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  ok((await state(p)).interactions.length === before + 1, "a meeting not held wouldn't save without Notes");
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300); await p.fill("#f_subject", "Kept");
+  await p.tap('.rtabs button:has-text("Details")'); await p.waitForTimeout(400);
+  ok(await p.isVisible("#overlay .sheet #f_subject") && await p.inputValue("#f_subject") === "Kept", "leaving Activities lost the open form");
 });
 test("Adding a task from a contact puts it on the Tasks list", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
@@ -91,8 +111,7 @@ test("Adding a task from a contact puts it on the Tasks list", async (p) => {
 test("Log a meeting will not save without its required fields", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   const before = (await state(p)).interactions.length;
-  await p.tap("[data-form=interaction]"); await p.waitForTimeout(300);
-  await p.evaluate(() => { const s = document.getElementById("f_summary"); if (s) s.value = ""; });
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300); /* Interaction report: no Type yet (Meeting fills In person) */
   await p.tap("[data-act=save]"); await p.waitForTimeout(300);
   ok((await state(p)).interactions.length === before, "an empty interaction report was saved");
 });

@@ -475,3 +475,8 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
   main.rec { max-width: 1100px; } .otop .sbtns { order: 0; width: auto; } .tiles.t5 { grid-template-columns: repeat(5, 1fr); } .tiles.t4 { grid-template-columns: repeat(4, 1fr); }
   .addbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; } .addbar .lab { display: inline; color: var(--muted); font-size: 13px; margin-right: 4px; } .addbar .btn { padding: 6px 12px; font-size: 13px; }
 }
+/* the Meeting or call form (Carverhill, Dec 11): the interaction report part, next-step suggestions, and the form inside a record's Activities tab on a computer */
+.rephead { font-size: 12.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; } .rephead small { font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: -4px; } .ideas span { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
+.ideas .idea { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer; } .ideas .idea:hover { border-color: var(--brand); color: var(--brand); }
+.inlineform { border: 1.5px solid var(--brand-line); } .inlineform .grab { display: none; } .inlineform .sh { position: static; } .inlineform .savebar { position: static; box-shadow: none; flex-direction: row; align-items: center; gap: 10px; } .inlineform .savebar .btn { width: auto; min-width: 96px; }

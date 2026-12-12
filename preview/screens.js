@@ -321,6 +321,8 @@ function attentionItems() {
     if (al && al.act) items.push({ kind: "opp", overdue: late(al), rank: rank(al), name: o.name, say: alertSay(o, al),
       html: `<div class="row tap" data-opp="${o.id}"><div class="t">${alertPill(al)}<div class="na-do">${esc(alertTodo(o, al))}</div><div class="s">${esc(o.name)}</div></div><span class="chev">${CHEV}</span></div>` });
   });
+  (S.meetings || []).filter(needsNotes).forEach(m => { const c = contactById(m.contactId); if (c) items.push({ kind: "task", overdue: false, rank: 1, name: m.title, say: `How did ${m.title.charAt(0).toLowerCase() + m.title.slice(1)} go?`,
+    html: `<div class="row tap" ${notesBtn(m, "Add notes for " + m.title)}><div class="t"><span class="alert warn">Needs notes</span><div class="na-do">How did ${esc(m.title.charAt(0).toLowerCase() + m.title.slice(1))} go?</div><div class="s">${fmtDate(m.date)} · ${esc(nameOf(c))}</div></div><span class="chev">${CHEV}</span></div>` }); });
   S.contacts.filter(oppReady).forEach(c => items.push({ kind: "contact", overdue: false, rank: 2, name: `${c.last}, ${c.first}`, say: `${nameOf(c)} is ready for an opportunity.`,
     html: `<div class="row tap" data-contact="${c.id}"><div class="t"><span class="alert ok">Ready for opportunity</span><div class="na-do">${esc(c.first)} meets every requirement. Create an opportunity?</div><div class="s">${esc(nameOf(c))} · capacity ${c.capacity}</div></div><span class="chev">${CHEV}</span></div>` }));
   S.tasks.filter(t => !t.done && t.due && t.due <= addDays(todayISO(), 7)).forEach(t => { const al = taskAlert(t);
@@ -485,10 +487,14 @@ function apgPanel(c) {
 /* ---------- phone calls: the phone app places the call; on return the app offers the call report ---------- */
 const PHONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>';
 const telOf = (c) => "tel:" + String(c.mobile || "").replace(/[^0-9+]/g, "");
+// a meeting whose time has passed with no report: Needs notes (the proof of concept's stand-in for the guide's push and email ten minutes after it ends)
+const needsNotes = (m) => !m.reported && (m.date < todayISO() || (m.date === todayISO() && (m.time || "23:59") < new Date().toTimeString().slice(0, 5)));
+const notesBtn = (m, label) => `data-mnotes="${m.id}" aria-label="${esc(label)}"`;
 function meetingsPanel(c) {
-  const m = (S.meetings || []).filter(x => x.contactId === c.id && x.date >= todayISO()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  if (!m.length) return "";
-  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">${m.length}</span></div>${m.map(x => `<div class="row"><div class="t">${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.duration || "")} · ${esc(x.type || "")}${x.location ? " · " + esc(x.location) : ""}</div></div><a class="chev" href="${esc(gcalLink(Object.assign({}, x, { meetingType: x.type }), c))}" target="_blank" aria-label="Open in Google Calendar">›</a></div>`).join("")}</section>`;
+  const mine = (S.meetings || []).filter(x => x.contactId === c.id), late = mine.filter(needsNotes);
+  const m = mine.filter(x => x.date >= todayISO() && !late.includes(x)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!m.length && !late.length) return "";
+  return `<section class="panel"><div class="ph"><h2>${late.length ? "Meetings" : "Upcoming meetings"}</h2><span class="meta">${m.length + late.length}</span></div>${late.map(x => `<div class="row"><div class="t"><span class="alert warn">Needs notes</span> ${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div></div><button type="button" class="rowedit" ${notesBtn(x, "Add notes for " + x.title)}>Add notes</button></div>`).join("")}${m.map(x => `<div class="row"><div class="t">${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.duration || "")} · ${esc(x.type || "")}${x.location ? " · " + esc(x.location) : ""}</div></div><a class="chev" href="${esc(gcalLink(Object.assign({}, x, { meetingType: x.type }), c))}" target="_blank" aria-label="Open in Google Calendar">›</a></div>`).join("")}</section>`;
 }
 const onPhone = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 function placeCall(id) {
@@ -572,8 +578,7 @@ function contactScreen() {
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
   ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock()}${givingTiles(c)}</section>`;
-  const addBar = `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="meeting" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
-    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${l}</button>`).join("")}</section>`;
+  const addBar = addBarHTML(c);
   const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
     : `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">None open</span></div>${firstTodo < 0 ? `<div class="row"><div class="t">No open opportunity<div class="s">Create one to begin Qualification. You give it a name and an owning officer; the entity, campaign and amount are filled in later.</div></div><button class="btn blue" data-form="opportunity" data-cid="${c.id}">Create opportunity</button></div>`
       : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
@@ -587,12 +592,17 @@ function contactScreen() {
   const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
   if (wide()) {
     const tk = CTABS[S.cTab] ? S.cTab : "activities";
-    const body = tk === "activities" ? addBar + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
+    const body = tk === "activities" ? addBar + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
     return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
   return topbar("Contact", "contacts") + `<main>${head}${addBar}${oppsTab}<h3 class="sech">Activities</h3>${actTab}
     <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
+// the Add bar of the Contact and the Opportunity (guide): Meeting and Interaction report open the Meeting or call form, Call places the call first
+const addBarHTML = (c) => `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="interaction" data-type="In person" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
+    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${l}</button>`).join("")}</section>`;
+/* a typed Meeting or call form on a computer, inside the record's Activities tab (drafts.js inlineForm) */
+const inlineFormHTML = () => V && V.inline ? `<section class="panel inlineform" aria-label="${esc(ACTIONS[V.action].heading || ACTIONS[V.action].title)}">${draftHTML()}</section>` : "";
 // the record header's menus: email (Write in Gmail or Copy, guide), phone (call), Actions (every record action)
 function contactMail(btn) {
   const c = contactById(btn.dataset.cmail); if (!c) return;
@@ -683,12 +693,12 @@ function oppScreen() {
   const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", "None yet")}
     ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
   const fund = commit + asks + people;
-  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)), true);
+  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)), true);
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
   const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
-  if (wide()) { const tk = OTABS[S.oTab] ? S.oTab : "fundraising", body = { fundraising: fund, activities: acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
+  if (wide()) { const tk = OTABS[S.oTab] ? S.oTab : "fundraising", body = { fundraising: fund, activities: addBarHTML(c) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
     return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
-  return topbar("Opportunity", "board") + `<main>${head}${fund}<h3 class="sech">Activities</h3>${acts}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
+  return topbar("Opportunity", "board") + `<main>${head}${fund}<h3 class="sech">Activities</h3>${addBarHTML(c)}${acts}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge

@@ -404,7 +404,7 @@ function planSpoken(d) {
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
   A.fields.filter(f => !f.fixed && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
-    if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k))) return;
+    if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k)) || (f.k === "status" && v === "Held")) return; /* Held is the report's default: not said */
     if (f.k === R.alwaysAsk) { out.push(v ? "substantive" : "not substantive"); return; } // always said: it decides whether the opportunity can move on
     if (f.type === "bool") { if (v && !dflt.includes(f.k)) out.push(f.label); return; }
     if (f.type === "area") { out.push(`${optLabel(f)} noted`); return; } // long text is on the form; reading it out made the read-back about 13 s (Oct 24)

@@ -61,7 +61,7 @@ test("Home: Needs attention has filter chips and urgency groups; the overview pa
   ok(["All", "Overdue", "Opportunities", "Tasks", "Contacts"].every((k, i) => chips[i] && chips[i].startsWith(k)), "Needs attention chips missing: " + chips.join(" | "));
   ok(await p.evaluate(() => { const ps = [...document.querySelectorAll("main > section.panel")]; return /From first contact to Closed Won/.test(ps[ps.length - 1].textContent); }), "the overview panel is not last on Home");
   await p.tap(".na-chips button >> text=Tasks"); await p.waitForTimeout(250);
-  ok(await p.evaluate(() => [...document.querySelectorAll(".na-chips ~ .row")].every(r => r.dataset.go === "tasks" || r.dataset.form === "response")), "the Tasks chip shows more than tasks"); // a Check on the answer task links to the response form (Oct 28)
+  ok(await p.evaluate(() => [...document.querySelectorAll(".na-chips ~ .row")].every(r => r.dataset.go === "tasks" || r.dataset.form === "response" || r.dataset.mnotes)), "the Tasks chip shows more than tasks"); /* a meeting that needs notes is a to-do too (Dec 11) */ // a Check on the answer task links to the response form (Oct 28)
   ok((await state(p)).naFilter === "tasks", "the chip choice is not remembered");
   const r = await ara(p, "show_needs_attention", { filter: "overdue" });
   ok(r.ok && r.filter === "Overdue" && (await state(p)).naFilter === "overdue", "Ara cannot filter Needs attention");

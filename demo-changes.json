@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 11, 9:01 PM",
+      "change": "Logging an interaction back to the previous design: one Meeting or call form (Subject, Status, Type, Date) whose Interaction report part shows only when Status is Held; on a computer it opens inside the record's Activities tab with Save and Cancel, on a phone and for voice drafts it stays a full-screen form. Fields: Substantive, Outcome (same six), Next step with suggestion chips, Due date, Notes (optional when typed). Capacity rating taken off this form. Status Planned hands over to Schedule a meeting (Google Calendar). A past meeting with no report shows Needs notes and a How did ... go? item in Needs attention, opening the form with Held.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "Guide item 6.2 compared with the proof of concept: go with the previous design in all four rows."
+    },
+    {
       "date": "Dec 11, 8:17 PM",
       "change": "Opportunity record back to the previous design: opens as its own record with its own tab (no list beside it on a computer), stage button beside Edit and Actions, no Next: line or To reach checklist, four tiles (Potential, Asked, Committed, Received), tabs Fundraising, Activities, Files and History on a computer (one page on a phone), and the previous design's Actions menu with items that don't fit the stage greyed and ones not built yet saying so",
       "area": "Opportunity record",

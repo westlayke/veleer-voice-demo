@@ -10,7 +10,7 @@
 // The capacity rating, a $0 amount, and the interaction report's substantive flag, next step and outcome are judged below too
 // (moved here from aratools.js on Oct 28, unchanged): one place for everything the app refuses to take on the voice model's word.
 const EVIDENCE_SKIP = new Set(["first", "last", "email", "mobile", "summary", "notes", "howMet", "reason", "lostReason", "text", "title", "forName", "officer", "participants",
-  "permEmail", "permCalls", "onOpp", "time", "duration", "source", "installments", "potential"]);
+  "permEmail", "permCalls", "onOpp", "time", "duration", "source", "installments", "potential", "subject", "status"]); /* subject and status are typed on screen: the voice tool sends neither (a voice report is a held meeting) */
 const INTERACTION_ONLY = new Set(["substantive", "nextStep", "outcome"]); // judged on the interaction report only, as before; a recorded ask's next step is not
 const SHORT_LABEL = { substantive: "substantive", nextStep: "next step", outcome: "outcome" }; // how the "left out" note names them
 // the officer talked about a rating in their last three lines ("rate him a C", "she gives about $10,000 a year", "C." after hearing the choices)

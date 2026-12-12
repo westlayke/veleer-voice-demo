@@ -104,6 +104,7 @@ function settingsScreen() {
 setTimeout(() => { if (S.pendingCall) callDoneModal(); }, 600);
 function render() {
   applyName();
+  if (V && V.inline) { if (document.getElementById("draftForm")) V.data = readDraft(); if (!inlineForm()) { V.inline = false; setTimeout(renderOverlay); } } /* left the record (or the window narrowed): the form carries on as a pop-up */
   const app = document.getElementById("app");
   const s = S.screen;
   app.innerHTML = s === "contacts" ? contactsScreen() : s === "contact" ? contactScreen() : s === "opp" ? oppScreen() : s === "board" ? boardScreen() : s === "tasks" ? tasksScreen() : s === "settings" ? settingsScreen() : s === "flow" ? flowScreen() : s === "search" ? searchScreen() : homeScreen();
@@ -119,7 +120,8 @@ document.addEventListener("click", (e) => {
   const cl = e.target.closest("[data-call]"); if (cl) { placeCall(cl.dataset.call); return; }
   if (e.target.closest("#overlay") || e.target.closest("#modal")) return;
   const oi = e.target.closest("[data-oppid]"); if (oi) S.sel.opp = oi.dataset.oppid;
-  const fm = e.target.closest("[data-form]"); if (fm && fm.dataset.form) { openForm(fm.dataset.form, fm.dataset.cid, fm.dataset.item); return; }
+  const mn = e.target.closest("[data-mnotes]"); if (mn) { const m = (S.meetings || []).find(x => x.id === mn.dataset.mnotes); if (m) { if (S.screen === "home") { S.sel.contact = m.contactId; go("contact"); } openForm("interaction", m.contactId, null, { meetingId: m.id, date: m.date, meetingType: m.type, subject: m.title, status: "Held" }); } return; }
+  const fm = e.target.closest("[data-form]"); if (fm && fm.dataset.form) { openForm(fm.dataset.form, fm.dataset.cid, fm.dataset.item, fm.dataset.type && { meetingType: fm.dataset.type }); return; }
   const say = e.target.closest("[data-say]");
   if (say) { const line = say.dataset.say;
     if (line === "Walk me through the process" && !S.heardOverview) { S.heardOverview = true; save(); }
@@ -188,6 +190,7 @@ function saveVoice() { const was = S.settings.voice + "|" + botName(); S.setting
 document.addEventListener("change", (e) => { const id = e.target.id;
   if (id === "f_permText" && V && ACTIONS[V.action].fields.some(f => f.when === "permText")) { V.data = readDraft(); const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
   if (id === "f_fund" && V && ACTIONS[V.action].fields.some(f => f.k === "campaign")) { V.data = prefill(V.action, readDraft(), V.target); delete V.data.badCampaign; const y = (document.querySelector(".sheet .sb") || {}).scrollTop; renderOverlay(); const sb = document.querySelector(".sheet .sb"); if (sb && y) sb.scrollTop = y; return; }
+  if (id === "f_status" && V && V.action === "interaction") { statusChanged(); return; }
   if (id === "cView") { S.cFilter = e.target.value; save(); render(); }
   else if (id === "userName") saveName();
   else if (id === "provSel") saveProvider(e.target.value);

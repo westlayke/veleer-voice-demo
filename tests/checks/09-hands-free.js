@@ -334,7 +334,7 @@ test("Hands-free: an interaction report is never read back without the substanti
   const today = await p.evaluate(() => todayISO());
   await said(p, "Make the ask, today."); // the officer answers the next-step question (Oct 25: a next step the officer never said is dropped)
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", nextStep: "Make the ask", nextDue: today });
-  ok(/due [A-Z][a-z]+ \d+, today\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the read-back doesn't say the due date is today: " + JSON.stringify(r));
+  ok(/due [A-Z][a-z]+ \d+, today(, summary noted)?\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the read-back doesn't say the due date is today: " + JSON.stringify(r));
   ok(await p.evaluate((d) => dateSaid(d).endsWith("(today)"), today), "dateSaid has no day word");
   // a no to the next-step question: the report goes to the read-back without one (Oct 30)
   await p.evaluate(() => { V = null; G.recent = []; renderOverlay(); });

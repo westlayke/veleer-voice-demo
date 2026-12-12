@@ -66,16 +66,18 @@ const ACTIONS = {
       { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "No rating set", opp: true } ],
     pairs: [["first", "last"]],
     left: "A contact needs an email or a mobile number (at least one). A capacity rating is needed before you can create an opportunity. Voice ticks Ally - Do Not Solicit or Do Not Contact only when you say so." },
-  interaction: { title: "Interaction report", saved: "Interaction report saved", saveLabel: "Save",
+  /* the Meeting or call form (Carverhill, Dec 11: the previous design): the interaction report part shows only when Status is Held.
+     title and label are what Ara and the read-back say; heading and shown are what the screen says */
+  interaction: { title: "Interaction report", heading: "Meeting or call", saved: "Interaction report saved", saveLabel: "Save",
     fields: [
-      { k: "forName", label: "Contact", fixed: true },
-      ...F_WHEN(),
-      { k: "summary", label: "Summary", type: "area", req: true }, { k: "substantive", label: "Substantive interaction", type: "bool" },
-      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES] },
-      { k: "capacity", label: "Capacity rating", type: "select", opts: ["", ...Object.keys(CAPACITY)], fmt: (v) => v ? `${v} · ${CAPACITY[v]}` : "Not rated" },
-      ...F_NEXT() ],
-    pairs: [["date", "meetingType"]],
-    left: "A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere." },
+      { k: "forName", label: "Contact", fixed: true }, { k: "subject", label: "Subject" },
+      { k: "status", label: "Status", type: "select", opts: MEET_STATUS, req: true }, ...F_WHEN(),
+      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", report: true },
+      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true },
+      ...F_NEXT().map(f => Object.assign(f, { report: true }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })),
+      { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
+    pairs: [["status", "meetingType"]],
+    left: "A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere. Saving creates the next step as a task on the opportunity." },
   meeting: { title: "Schedule a meeting", saved: "Meeting added. Finish in Google Calendar", saveLabel: "Add to Google Calendar",
     fields: [
       { k: "forName", label: "Contact", fixed: true },
@@ -224,6 +226,7 @@ function seedActivity(st) {
   K(ru, "Send Ruth the Pennsylvania update", addDays(T, 6), false);
   st.meetings = st.meetings || [];
   if (ru) st.meetings.push({ id: uid(), contactId: ru.id, title: "Coffee with Ruth Abernathy", date: addDays(T, 5), time: "10:00", duration: "1 hour", type: "In person", location: "Blue Door Cafe", notes: "", ...EX_MTG.Ruth, example: true });
+  if (el) st.meetings.push({ id: uid(), contactId: el.id, title: "Lunch with Elena Vasquez", date: addDays(T, -2), time: "12:30", duration: "1 hour", type: "In person", location: "Harbor Grill", notes: "", example: true }); /* held, no report yet: Needs notes */
   if (pr) st.meetings.push({ id: uid(), contactId: pr.id, title: "Budget walk-through with Priya Sandaruwan", date: addDays(T, 6), time: "15:00", duration: "45 minutes", type: "Video call", location: "", notes: "", ...EX_MTG.Priya, example: true });
 }
 const SEED_MOBILES = { "Ruth Abernathy": "(555) 010-0141", "Ken Ito": "(555) 010-0142", "James Okafor": "(555) 010-0143", "Priya Sandaruwan": "(555) 010-0144", "Elena Vasquez": "(555) 010-0145" };

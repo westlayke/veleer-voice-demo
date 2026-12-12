@@ -90,6 +90,8 @@ const FREQUENCIES = ["Annual", "Quarterly", "Monthly", "One payment"];
 const DECISIONS = ["Move to Cultivation", "Defer"];
 const ANSWERS = RESPONSES.filter(r => r !== "Awaiting"); /* the ask's later answer: accepted, countered or declined */
 const MEETING_FORM_TYPES = MEET_TYPES.slice(0, 3); /* a meeting to schedule: in person, phone or video */
+const MEET_STATUS = ["Held", "Not held", "Planned"]; /* the Meeting or call form: the interaction report shows when Held; Planned hands over to Schedule a meeting (Carverhill, Dec 11) */
+const NEXT_STEP_IDEAS = ["Schedule a visit", "Send a proposal", "Follow-up call", "Invite to event", "Introduce to leadership", "Thank-you note"]; /* the guide's suggestions; any text is accepted */
 const TASK_STATUS = { todo: "To do", doing: "In progress", waiting: "Waiting", done: "Done" };
 
 const listText = (t) => String(t || "").toLowerCase().replace(/[’‘]/g, "'").replace(/-/g, " ").replace(/\s+/g, " ").trim(); /* words as the lists compare them: lower case, no dashes */
