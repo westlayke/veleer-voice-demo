@@ -311,7 +311,7 @@ function nextStep(o) {
     const rated = !!(c && c.capacity), talked = !!(c && subCount(c)), d = o.defer && deferActive(o);
     const items = [
       { st: rated ? "yes" : "no", need: "A capacity rating", sub: rated ? `Rated ${c.capacity} · ${CAPACITY[c.capacity]}` : `To do: rate ${first} on their record, or when you log a meeting.` },
-      { st: talked ? "yes" : "no", need: "A substantive interaction", sub: talked ? `${subCount(c)} logged` : "To do: log a real conversation with them about the relationship or the gift." },
+      { st: talked ? "yes" : "no", need: "A substantive interaction", sub: talked ? `${subCount(c)} logged` : "To do: log an interaction with them that advanced the relationship." },
       { st: rated && talked ? (d ? "no" : "next") : "wait", need: "You confirm the move", sub: !(rated && talked) ? "Once the two above are done." : d ? `Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${o.defer.reason}` : "Tap Move to Cultivation, or defer with a reason." } ];
     const line = !rated ? `rate ${first}` : !talked ? "log a substantive interaction" : d ? `deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}` : "confirm the move to Cultivation";
     return { to: "Cultivation", items, line, warn: false };

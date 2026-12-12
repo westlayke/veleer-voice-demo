@@ -80,6 +80,7 @@ const RESPONSES = ["Awaiting", "Accepted", "Countered", "Declined"];
 const PAY_METHODS = ["Check", "Credit card", "Bank transfer", "Wire", "Stock", "Other"];
 
 const MEET_TYPES = ["In person", "Phone call", "Video call", "Event", "Email"];
+const SUBJECT_WORD = { "In person": "Meeting", "Phone call": "Call", "Video call": "Video call", Event: "Event", Email: "Email" }; /* the subject the app writes on a voice draft */
 
 const DURATIONS = ["30 minutes", "45 minutes", "1 hour", "90 minutes", "2 hours"];
 

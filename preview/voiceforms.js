@@ -11,7 +11,7 @@ const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is i
 const followAnswer = (last) => { if (!last) return null; const t = String(last).toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); if (/^(no|nope|nah)\b/.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return "no"; return appYes(last) ? "yes" : null; };
 const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
-const SUBST_Q = "Was it a substantive interaction, one that moved the relationship forward, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
+const SUBST_Q = "Was it a substantive interaction, one that advanced the relationship, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
 const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = `What's the next step: ${NEXT_KINDS_SAID}? And when is it due?`; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
 // the officer's yes or no to the substantive question, from their last line (Grok sometimes doesn't pass it on): only a line said after the question
 // was heard, the line before theirs in the transcript (Carverhill's 12:53 PM call, Nov 1: "We had a good meeting", said to "What happened?", was taken as

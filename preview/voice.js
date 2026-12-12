@@ -143,7 +143,7 @@ const TOOLS = [
     fund: { type: "string", enum: FUNDS }, campaign: { type: "string" }, plannedDate: S_DATE, amount: { type: "number" }, askType: { type: "string", enum: ASK_TYPES }, participants: { type: "string" } }) },
   { action: "interaction", name: "show_interaction_draft", description: "Show an Interaction report draft for a held meeting or call with a contact, with one next step. The summary goes in the form's Notes.", req: ["contact_name", "date", "meetingType", "summary"], props: Object.assign({}, FOR, {
     date: S_DATE, meetingType: { type: "string", enum: MEET_TYPES, description: "How it happened: In person, Phone call or Video call (Event or Email if the officer says so)" }, summary: { type: "string", description: "1-3 sentences, past tense" },
-    substantive: { type: "boolean", description: "True when it was a real conversation with the person about the relationship or the gift; emails and research notes are not substantive" },
+    substantive: { type: "boolean", description: "True when the interaction advanced the relationship with the person; emails and research notes are not substantive" },
     outcome: { type: "string", enum: OUTCOMES, description: "Pick from this list only; leave out if the officer didn't say" },
     nextStep: { type: "string" }, nextDue: S_DATE }) },
   { action: "meeting", name: "show_meeting_draft", description: "Show a Schedule a meeting draft for a FUTURE meeting with a contact. Its button opens the officer's Google Calendar with the meeting filled in. (A meeting that already happened is show_interaction_draft.)", req: ["contact_name", "date", "time"], props: Object.assign({}, FOR, {

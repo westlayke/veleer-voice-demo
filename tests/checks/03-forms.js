@@ -76,13 +76,34 @@ test("The Meeting or call form (Dec 11): no capacity rating; the report shows on
   await p.tap('.ideas .idea:has-text("Send a proposal")'); ok(await p.inputValue("#f_nextStep") === "Send a proposal", "a suggestion didn't fill the next step");
   await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250);
   ok(!(await p.$("#f_substantive")) && !(await p.$(".rephead")), "the report still shows for a meeting not held");
-  await p.selectOption("#f_meetingType", "Phone call"); const before = (await state(p)).interactions.length;
+  await p.selectOption("#f_meetingType", "Phone call"); await p.fill("#f_subject", "Call about the year-end ask"); const before = (await state(p)).interactions.length;
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   const st = await state(p), i = st.interactions[0];
   ok(st.interactions.length === before + 1 && i.held === false && !i.substantive && !st.tasks.some(t => t.text === "Send a proposal"), "a meeting not held saved wrong: " + JSON.stringify(i));
   await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
   await p.fill("#f_subject", "Coffee at the club"); await p.selectOption("#f_status", "Planned"); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("Schedule a meeting")') && await p.inputValue("#f_title") === "Coffee at the club", "Planned didn't hand over to Schedule a meeting with the subject");
+});
+test("The Meeting or call form (Dec 12): Subject and Outcome required, a calendar icon in both dates, the substantive rule in an ⓘ, next step starred only while substantive, a voice draft gets its subject from the app", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
+  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  const star = (k) => p.evaluate((k) => !!document.querySelector(`#f_${k}`).closest(".fld").querySelector(".req"), k);
+  ok(await star("subject") && await star("outcome") && !(await star("nextStep")) && !(await star("nextDue")), "Subject and Outcome aren't starred, or the next step is starred before Substantive is ticked");
+  ok(await p.locator("#overlay .dpick").count() === 2, "the two date fields don't both have a calendar icon");
+  ok(await p.isVisible('#overlay label.tg:has-text("Substantive: advanced the relationship")') && await p.locator("#overlay #info_substantive").count() === 1, "the substantive label or its ⓘ is missing");
+  ok(!/needs a next step and its due date, unless/.test(await p.evaluate(() => [...document.querySelectorAll("#overlay .sb > .left")].map(x => x.textContent).join(" "))), "the substantive paragraph is still under the form");
+  await p.tap('#overlay .finfo[data-for="substantive"]'); ok(await p.isVisible("#info_substantive") && /advanced the relationship/.test(await p.textContent("#info_substantive")), "the ⓘ didn't open its note");
+  await p.check("#f_substantive"); await p.waitForTimeout(300);
+  ok(await star("nextStep") && await star("nextDue"), "the next step and its due date aren't starred once Substantive is ticked");
+  await p.selectOption("#f_outcome", "Not interested"); await p.waitForTimeout(300);
+  ok(!(await star("nextStep")), "Not interested still stars the next step");
+  await p.selectOption("#f_outcome", ""); await p.waitForTimeout(300);
+  await p.selectOption("#f_meetingType", "Phone call"); await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok(/Subject/.test(await p.textContent("#draftErr")) && /Outcome/.test(await p.textContent("#draftErr")), "saving without Subject and Outcome wasn't refused: " + await p.textContent("#draftErr"));
+  /* a voice draft: no star on Subject, the app writes it from the type and the contact */
+  const subj = await p.evaluate(() => { V.typed = false; V.data = Object.assign(readDraft(), { meetingType: "Phone call" }); renderOverlay(); return document.getElementById("f_subject").value; });
+  const name = await p.evaluate(() => nameOf(V.target.contact));
+  ok(subj === "Call with " + name && !(await star("subject")), "a voice draft didn't get its subject from the app: " + subj);
 });
 test("On a computer the Meeting or call form opens inside Activities: Ara's fills show, Held -> Not held -> Held keeps the report, Not held saves without Notes, another tab turns it into a pop-up", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);

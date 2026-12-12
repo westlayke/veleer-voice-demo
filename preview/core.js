@@ -51,6 +51,9 @@ const YEAR = new Date().getFullYear();
 /* ---------- actions: what the officer can do by voice, in any order ---------- */
 // fields that several forms share, defined once
 const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true }, { k: "meetingType", label: "Type", type: "select", opts: ["", ...MEET_TYPES], req: true }];
+/* Subject is required on the typed form; once voice fills any of it the app writes it from the type and the contact, "Call with Maria Chen", instead of Ara asking (Carverhill, Dec 12) */
+const subjectFor = (d, c) => d.meetingType && c ? `${SUBJECT_WORD[d.meetingType] || "Meeting"} with ${nameOf(c)}` : "";
+const F_SUBJECT = () => ({ k: "subject", label: "Subject", reqWhen: () => !!V && !viaVoice(), place: "For example: Call with Maria Chen", dflt: (d) => V && viaVoice() ? subjectFor(d, V.target.contact) : "" });
 const F_NEXT = () => [{ k: "nextStep", label: "Next step (creates one Task)" }, { k: "nextDue", label: "Next step due", type: "date" }];
 /* a field's when: the switch it follows (a key), or a condition on the draft (the counter) */
 const shownWhen = (f, d) => !f.when || (typeof f.when === "function" ? f.when(d) : !!d[f.when]);
@@ -66,6 +69,9 @@ const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: 
 const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Close">×</button>'; // the close button on help popups
 /* the ⓘ notes beside the two flags that stop an opportunity (Carverhill, Dec 12: in place of "Must be off") */
 const ALLY_INFO = "While this is on, no opportunity can be created and no ask planned or recorded for this person. The person who set it, or the Chief Gift Officer, can turn it off.";
+const CAL_ICON = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
+const SUBST_SHOWN = "Substantive: advanced the relationship"; /* was "a real conversation" (Carverhill, Dec 12); Ara's question uses the same words */
+const SUBST_INFO = "Tick it when the call or meeting advanced the relationship with the investor or a participant. A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere. Saving creates the next step as a task on the opportunity.";
 const CAP_INFO = "Your estimate of what this person could give, from A (the most) to E. It's optional here, but an opportunity can't be created until it's set.";
 const OWNER_INFO = "The gift officer who owns this contact. A Chief Gift Officer chooses; anyone else owns the contacts they add.";
 const DNC_INFO = "While this is on, this person can't be contacted or asked, and no opportunity can be created. Only the Chief Gift Officer can turn it off.";
@@ -86,15 +92,14 @@ const ACTIONS = {
      title and label are what Ara and the read-back say; heading and shown are what the screen says */
   interaction: { title: "Interaction report", heading: "Meeting or call", saved: "Interaction report saved", saveLabel: "Save",
     fields: [
-      { k: "forName", label: "Contact", fixed: true }, { k: "subject", label: "Subject" },
+      { k: "forName", label: "Contact", fixed: true }, F_SUBJECT(),
       { k: "status", label: "Status", type: "select", opts: MEET_STATUS, req: true }, ...F_WHEN(),
-      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", report: true, head: "Interaction report <small>appears when Status is Held</small>" },
-      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true },
+      { k: "substantive", label: "Substantive interaction", shown: SUBST_SHOWN, type: "bool", report: true, info: SUBST_INFO, head: "Interaction report <small>appears when Status is Held</small>" },
+      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true, reqWhen: () => !!V && !viaVoice() && V.action === "interaction" }, /* required on a typed held meeting or call (Carverhill, Dec 12); an older report's edit and anything voice filled keep it optional */
       { k: "includesAsk", label: "This meeting included the ask", type: "bool", report: true, when: () => askable() }, /* ticking it turns this into the ask form (drafts.js askSwitch) */
-      ...F_NEXT().map(f => Object.assign(f, { report: true }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })),
+      ...F_NEXT().map(f => Object.assign(f, { report: true, reqWhen: (d) => !!V && needsNextStep(V.action, d, V.target) && !V.nextSkipped }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })), /* starred while the report is substantive (Carverhill, Dec 12) */
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
-    pairs: [["status", "meetingType"]],
-    left: "A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere. Saving creates the next step as a task on the opportunity." },
+    pairs: [["status", "meetingType"]] }, /* the substantive rule is in the ⓘ beside the tick, not a paragraph under the form (Carverhill, Dec 12) */
   meeting: { title: "Schedule a meeting", saved: "Meeting added. Finish in Google Calendar", saveLabel: "Add to Google Calendar",
     fields: [
       { k: "forName", label: "Contact", fixed: true },
@@ -131,9 +136,9 @@ const ACTIONS = {
      title is what Ara says; heading is the screen's. Unticking goes back to the plain Meeting or call form (drafts.js askSwitch) */
   ask: { title: "Interaction report · the ask", heading: "Record the ask", saved: "Ask recorded", saveLabel: "Save",
     fields: [
-      { k: "forName", label: "Opportunity", fixed: true }, { k: "subject", label: "Subject" },
+      { k: "forName", label: "Opportunity", fixed: true }, F_SUBJECT(),
       { k: "status", label: "Status", fixed: true }, ...F_WHEN(),
-      { k: "substantive", label: "Substantive interaction", shown: "Substantive: a real conversation", type: "bool", fixed: true, head: "Interaction report" },
+      { k: "substantive", label: "Substantive interaction", shown: SUBST_SHOWN, type: "bool", fixed: true, head: "Interaction report" },
       { k: "outcome", label: "Outcome", fixed: true },
       { k: "includesAsk", label: "This meeting included the ask", type: "bool", when: () => !!(V && V.typed) }, { k: "askLine", label: "Planned ask on this opportunity", fixed: true },
       { k: "amount", label: "Amount asked", type: "money", req: true }, { k: "response", label: "Response", type: "select", opts: ["", ...RESPONSES], req: true, fmt: (v) => v || "Choose a response" },

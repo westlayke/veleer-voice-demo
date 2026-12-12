@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 6:56 PM",
+        "change": "Preview: Meeting or call form. Subject is required on the typed form (once voice fills the form, the app writes it from the type and the contact, e.g. \"Call with Maria Chen\"); Date and Next step due have a calendar icon that opens the date picker; the paragraph about substantive interactions under the form is now an ⓘ note beside the Substantive tick; the tick reads \"Substantive: advanced the relationship\" (was \"a real conversation\"), and Ara's substantive question uses the same words; Outcome is required on the typed form; Next step and its due date are starred while the report is substantive (not for Not interested or Referred elsewhere).",
+        "area": "Meeting or call form",
+        "requestedBy": "Carverhill",
+        "why": "Make it clear what is required and that the dates have a picker, replace the substantive paragraph with an ⓘ, and describe a substantive interaction as one that advanced the relationship"
+      },
+      {
         "date": "2026-12-12",
         "change": "Preview: small buttons and links get a 44 px tap area; Santa's (or the owl's) Tap me hint stays off open forms, pop-ups and the keyboard; New contact checks for duplicates as the name and email are typed and asks once more on Save (Save anyway, or open the match); forms opened from a record use that record, never a name lookup (two Maria Chens); Details shows Do Not Contact and Not given for an empty How we met.",
         "area": "Keyboard trial",
