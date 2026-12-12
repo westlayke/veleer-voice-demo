@@ -14,7 +14,8 @@ const OUT = path.join(__dirname, "out", ENGINE), BASE = path.join(__dirname, `ba
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
-const STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
+/* the seasonal visitors (snow, elves, Santa's "Tap me" hint) move at random: hidden so pictures compare; they are judged by eye, not here */
+const STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} .spk,.owlhint,.party{display:none!important}";
 
 // in the page: the layout problems on screen now (keyboard down)
 const layoutProblems = () => {
@@ -55,6 +56,7 @@ const keyboardProblems = async ([vvh]) => {
     if (r.top < 0 || r.bottom > (s ? s.top : vvh) + 1) out.push({ kind: "field hidden by keyboard", what: name, note: `field at ${Math.round(r.top)}-${Math.round(r.bottom)}, Save top ${s ? Math.round(s.top) : "-"}, ${vvh} px above the keyboard` });
     else if (!hit || !(f === hit || f.contains(hit) || hit.contains(f))) out.push({ kind: "field covered", what: name, note: `covered by ${hit ? (hit.className || hit.tagName) : "nothing"}` });
     if (s && s.bottom > vvh + 1) out.push({ kind: "Save under keyboard", what: name, note: `Save bottom ${Math.round(s.bottom)} of ${vvh}` });
+    else if (s) { const h = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2); if (!h || !save.contains(h)) out.push({ kind: "Save covered", what: name, note: `covered by ${h ? (h.getAttribute("aria-label") || h.className || h.tagName) : "nothing"}` }); }
   }
   if (fields[0]) { fields[0].focus(); await wait(150); }
   return { out, fields: fields.length };
@@ -82,11 +84,17 @@ const keyboardDown = () => { delete visualViewport.height; delete visualViewport
       await p.evaluate(([src, arg]) => { V = null; renderOverlay(); (0, eval)("(" + src + ")")(arg); }, [fn.toString(), arg]); await p.waitForTimeout(300);
       note(name, await p.evaluate(layoutProblems)); await shot("screen-" + name);
     }
+    // example data for the two forms no example contact opens: a new rated contact (Create opportunity) or a pledge (Record payment), saved through the app's own forms
+    const setup = (which) => p.evaluate(async (which) => { const wait = () => new Promise(r => setTimeout(r, 400)), fill = (vals) => Object.entries(vals).forEach(([k, v]) => { const e = document.getElementById("f_" + k); if (e) { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } });
+      if (which === "opportunity") { openForm("contact"); fill({ first: "Vera", last: "Visual", email: "vera@example.org", capacity: "B" }); saveDraft(); await wait(); }
+      if (which === "payment") for (const c of S.contacts) { V = null; renderOverlay(); try { openForm("pledge", c.id); } catch (e) {} if (V && V.action === "pledge") { const d = readDraft(); fill({ firstDue: d.firstDue || "2026-12-19", date: d.date || "2026-12-12", installments: d.installments || "1", frequency: d.frequency || "One time", confirmedBy: d.confirmedBy || "Email" }); if (saveDraft()) { await wait(); break; } } }
+      V = null; renderOverlay(); const m = document.getElementById("modal"); if (m) m.innerHTML = ""; document.querySelectorAll(".party").forEach(x => x.remove()); }, which);
     // forms: every form the app has, opened by tapping (openForm) for the first contact it suits
     const actions = await p.evaluate(() => Object.keys(ACTIONS));
     for (const a of actions) {
-      const ok = await p.evaluate((a) => { const clear = () => { V = null; renderOverlay(); const m = document.getElementById("modal"); if (m) m.innerHTML = ""; document.querySelectorAll("#toastHost > *").forEach(t => t.remove()); };
+      const open = () => p.evaluate((a) => { const clear = () => { V = null; renderOverlay(); const m = document.getElementById("modal"); if (m) m.innerHTML = ""; document.querySelectorAll("#toastHost > *").forEach(t => t.remove()); };
         for (const c of S.contacts) { clear(); try { openForm(a, c.id); } catch (e) {} if (V && document.querySelector("#overlay [data-act=save]")) return nameOf(c); } clear(); return ""; }, a);
+      let ok = await open(); if (!ok && (a === "opportunity" || a === "payment")) { await setup(a); ok = await open(); }
       if (!ok) { report.problems.push({ size, where: "form " + a, kind: "not checked", what: a, note: "no contact in the example data opens this form by tapping" }); continue; }
       await p.waitForTimeout(250);
       note("form " + a, await p.evaluate(layoutProblems)); await shot("form-" + a);
