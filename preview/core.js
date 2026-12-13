@@ -121,16 +121,17 @@ const ACTIONS = {
       { k: "notes", label: "Notes", type: "area" } ],
     top: "Saving starts it in Qualification, with the contact as its Investor. The entity, campaign, potential amount and notes are optional: fill them in now if you know them, or during Cultivation." }, // moving to Cultivation is always its own step (Move to Cultivation?, or defer with a reason)
   /* Plan the ask (Carverhill, Dec 11: the previous design, Screen Mockups Figure 16): heading is the screen's, title what Ara says */
-  plan: { title: "Add planned ask", heading: "Plan the ask", saved: "Planned ask saved", saveLabel: "Save planned ask", top: "Saving moves this opportunity to Ask Planning.",
+  /* plain (Carverhill, Dec 12): no "Fill in and save" line, no "Fields marked *" box, no "Check before you save" band, no "filled in" tags; only a value Ara worked out gets a Check this */
+  plan: { title: "Add planned ask", heading: "Plan the ask", saved: "Planned ask saved", saveLabel: "Save planned ask", plain: true,
     fields: [
       { k: "forName", label: "Opportunity", fixed: true },
       { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true }, { k: "campaign", label: "Campaign", type: "select", opts: (d) => { const c = campaignsFor(d.fund); return c.length > 1 ? ["", ...c] : c; }, req: true },
       { k: "plannedDate", label: "Planned ask date", type: "date", req: true }, { k: "amount", label: "Amount", type: "money", req: true, hint: (t) => askHint(t.contact) },
       { k: "askType", label: "Ask type", type: "select", opts: ASK_TYPES, head: "Optional · can be filled in later" },
-      { k: "officer", label: "Gift officer", fixed: true }, { k: "participants", label: "Participants in the ask", ideas: () => [OFFICER, "Luis Ortega"], ideasLabel: "+ add from participants or staff", ideasAdd: true },
+      { k: "officer", label: "Gift officer", fixed: true, when: () => !!V && V.action === "editPlan" }, /* hidden when planning: saved as the opportunity's officer, shown on Edit planned ask (Carverhill, Dec 12) */
+      { k: "participants", label: "Participants in the ask", type: "people", place: "Search staff or contacts" }, /* picked from staff and contacts, up to PEOPLE_MAX (Carverhill, Dec 12) */
       { k: "review", label: "Request manager review", shown: "Request manager review (optional for this organization)", type: "bool" } ],
-    pairs: [["fund", "campaign", "plannedDate", "amount"], ["askType", "officer", "participants"]],
-    check: (t) => askCheck(t.contact, t.opp),
+    pairs: [["fund", "campaign", "plannedDate", "amount"], ["askType", "officer"]],
     left: "A reminder task will be created 7 days before the planned ask date." },
   /* Recording the ask (Carverhill, Dec 11: the previous design, guide item 6.5): the Meeting or call form with "This meeting included the ask" ticked.
      title is what Ara says; heading is the screen's. Unticking goes back to the plain Meeting or call form (drafts.js askSwitch) */
@@ -254,17 +255,11 @@ const SEED_GIFTS = {
   "Ken Ito": [g("2025-10-02", 12000, "National C4", "Bank transfer"), g("2024-09-18", 10000, "National C4", "Bank transfer")],
   "Elena Vasquez": [g("2026-02-10", 2500, "National Federal PAC", "Credit card"), g("2025-06-04", 8000, "National C3", "Check"), g("2023-05-22", 5000, "National C3", "Check")]
 };
-/* Plan the ask's helps (Screen Mockups Figure 16): the amount's hint, and what to check before saving */
+/* Plan the ask's amount hint (Screen Mockups Figure 16) */
 function askHint(c) {
   if (!c) return "";
   const v = givingOf(c);
   return [c.capacity && `capacity rating ${c.capacity} (${CAPACITY[c.capacity]})`, `lifetime giving ${money(v.lifetime)}`, v.largest && `largest gift ${money(v.largest)}`, v.last && `last gift ${money(v.last.amount)} (${fmtDate(v.last.date)})`].filter(Boolean).join(" · ");
-}
-function askCheck(c, o) {
-  if (!c) return "";
-  const pref = c.permCalls === false ? `${nameOf(c)}'s communication preference is no phone calls, so plan the ask in person.` : c.permEmail === false ? `${nameOf(c)}'s communication preference is no email.` : `${nameOf(c)} has no communication limits on file.`;
-  const left = openPledges(c.id).filter(x => x !== o).reduce((n, x) => n + pledgeLeft(x), 0);
-  return `${pref} Open pledge balance on other opportunities: ${left ? money(left) : "none"}.`;
 }
 /* a pledge's installments (guide item 6.7): equal parts with the odd cents on the last, due dates stepping by the frequency from the first due date;
    a first payment that voice heard is kept and the rest split */

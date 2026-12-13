@@ -223,23 +223,29 @@ test("Move to Cultivation? (Dec 11, guide Figure 26): a panel under the stage ba
   st = await state(p); o = st.opps.find(x => x.id === st.sel.opp);
   ok(o.stage === "Cultivation" && !(await p.$(".cultp")) && await p.isVisible("text=Moved to Cultivation"), "one click didn't move it to Cultivation: " + o.stage);
 });
-test("Plan the ask (Dec 11, Screen Mockups Figure 16): on a computer it opens inside Fundraising with the check band and the amount's hint; the optional row, attachments and manager review; saving moves to Ask Planning with a reminder", async (p) => {
+test("Plan the ask (Dec 11, Screen Mockups Figure 16; plain Dec 12): on a computer it opens inside Fundraising with no top notes, no check band, no Gift officer field and the amount's hint; participants picked from staff and contacts as chips; attachments and manager review; saving moves to Ask Planning with a reminder and the officer on the ask", async (p) => {
   await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ruth Abernathy >> nth=0"); await p.waitForTimeout(400);
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
   ok(await p.isVisible(".askempty") && !(await p.$(".askempty [data-form=plan]")) && await p.isVisible("main .btn.blue[data-form=plan]"), "a Cultivation opportunity with no ask doesn't show No ask yet with + Add planned ask only as the stage button (Carverhill, Dec 12: one button, not two)");
   await p.tap("main .btn.blue[data-form=plan]"); await p.waitForTimeout(300);
-  ok(await p.isVisible("#app .inlineform .checkband") && !(await p.$("#overlay .sheet")), "Plan the ask didn't open inline with the check band");
-  ok(/Plan the ask/.test(await p.textContent("#app .inlineform")) && /Ask Planning/.test(await p.textContent("#app .inlineform")) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")), "the heading, the Ask Planning line or the amount's hint is missing");
-  ok(/Open pledge balance on other opportunities: none/.test(await p.textContent(".checkband")) && /Optional · can be filled in later/.test(await p.textContent("#app .inlineform")) && /7 days before the planned ask date/.test(await p.textContent("#app .inlineform")), "the check band, optional heading or reminder line is wrong");
+  ok(await p.isVisible("#app .inlineform") && !(await p.$("#overlay .sheet")), "Plan the ask didn't open inline");
+  const txt = await p.textContent("#app .inlineform");
+  ok(!(await p.$("#app .inlineform .checkband")) && !(await p.$("#app .inlineform .vh")) && !/Fields marked|Check before you save/.test(txt) && !(await p.$("#app .inlineform .via")) && !(await p.$("#f_officer")), "the plain Plan the ask still shows a top note, the check band, a filled in tag or the Gift officer field (Carverhill, Dec 12)");
+  ok(/Plan the ask/.test(txt) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")) && /Optional · can be filled in later/.test(txt) && /7 days before the planned ask date/.test(txt), "the heading, the amount's hint, the optional heading or the reminder line is missing");
   await p.tap("#app .inlineform [data-act=attach]"); await p.waitForTimeout(200);
   ok(await p.isVisible("text=Attachments are not in the proof of concept yet"), "Attachments didn't say it isn't built");
-  await p.tap("#app .inlineform .idea:has-text('Luis Ortega')"); await p.waitForTimeout(150);
-  ok(/Luis Ortega/.test(await p.inputValue("#f_participants")), "the participant chip didn't add Luis Ortega");
+  await p.click("#f_participants"); await p.keyboard.type("lu"); await p.waitForTimeout(150);
+  ok(await p.isVisible("#pp_participants .ppopt:has-text('Luis Ortega')") && !(await p.$("#pp_participants .ppopt:has-text('Ruth Abernathy')")), "typing lu didn't list Luis Ortega (staff), or the list offers the investor");
+  await p.tap("#pp_participants .ppopt:has-text('Luis Ortega')"); await p.waitForTimeout(150);
+  await p.keyboard.type("oka"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); /* Enter adds the first match, a contact */
+  ok(await p.isVisible("#app .inlineform .scchip:has-text('Luis Ortega')") && await p.isVisible("#app .inlineform .scchip:has-text('James Okafor')"), "the picker didn't add Luis Ortega and James Okafor as chips");
+  await p.tap("#app .inlineform .scchip:has-text('James Okafor') button"); await p.waitForTimeout(150);
+  ok(!(await p.$("#app .inlineform .scchip:has-text('James Okafor')")), "the chip's x didn't remove James Okafor");
   await p.selectOption("#f_fund", "National C3"); await p.waitForTimeout(200);
   await p.fill("#f_plannedDate", "2027-01-20"); await p.fill("#f_amount", "50000"); await p.check("#f_review");
   await p.tap("#app .inlineform [data-act=save]"); await p.waitForTimeout(500);
   const st = await state(p), c = st.contacts.find(x => x.first === "Ruth"), o = st.opps.find(x => x.contactId === c.id);
-  ok(o.stage === "Ask Planning" && o.asks[0].review === "Requested" && st.tasks.some(t => t.oppId === o.id && /2027-01-13/.test(t.due)), "the save didn't move to Ask Planning with review and a reminder 7 days before: " + JSON.stringify([o.stage, o.asks[0], st.tasks.filter(t => t.oppId === o.id)]));
+  ok(o.stage === "Ask Planning" && o.asks[0].review === "Requested" && o.asks[0].participants === "Luis Ortega" && !!o.asks[0].officer && st.tasks.some(t => t.oppId === o.id && /2027-01-13/.test(t.due)), "the save didn't move to Ask Planning with review and a reminder 7 days before: " + JSON.stringify([o.stage, o.asks[0], st.tasks.filter(t => t.oppId === o.id)]));
   ok(await p.isVisible("text=Review requested") && st.history.some(h => /Manager review requested/.test(h.text)), "no Review requested pill or History line");
 });
 test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeting or call form with the ask ticked; Countered shows the counter section and adds the agreed ask with its terms; unticking goes back; an unplanned ask is ticked from a meeting", async (p) => {

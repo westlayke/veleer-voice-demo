@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 10:31 PM",
+        "change": "Preview: Plan the ask is simpler. The \"Fill in and save\" line, the \"Fields marked * are required\" box and the yellow \"Check before you save\" band are gone, and so is the \"filled in\" tag beside the opportunity name. The Gift officer field is hidden: the planned ask still saves the opportunity's gift officer, shown on Edit planned ask. Participants in the ask is now a picker: type a few letters, tap a staff member or contact to add them as a chip (up to 4), tap x to remove. A voice draft keeps its Check this notes on values Ara worked out, such as dates.",
+        "area": "Plan the ask",
+        "requestedBy": "Carverhill",
+        "why": "Get rid of the fill in and save text, the fields marked box and the check before you save box, and the filled in text; we don't need the gift officer field here; participants should let us select 1 or 2 names from contacts and not just be a free form field"
+      },
+      {
         "date": "Dec 12, 9:10 PM",
         "change": "Preview: on the Contact (phone), the Opportunities panel and the Asks, pledges and gifts panel now come before the Activities panel. History and past activities (Interactions on the Opportunity) show the 5 latest; a Show all (N) button under the list opens the rest in place, and Show the latest 5 folds it again.",
         "area": "Contact and Opportunity records",

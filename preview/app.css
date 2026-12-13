@@ -537,6 +537,9 @@ main .actpanel > .panel { border: 0; border-top: 1px solid var(--line); border-r
 .scchip { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); border: 1px solid var(--brand-line); font-size: 12.5px; }
 .scchip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; }
 .chips .idea { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer; }
+.ppick { margin-top: 4px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); overflow: hidden; } /* Participants in the ask: the staff and contacts to tap */
+.ppopt { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; } .ppopt:first-child { border-top: 0; }
+.ppopt:hover, .ppopt:focus-visible { background: var(--brand-soft); } .ppopt small { color: var(--muted); font-size: 12px; } .ppnone { padding: 10px 12px; color: var(--muted); font-size: 13px; }
 /* keyboard-only trial (Dec 12): voice controls stay in place, greyed; a tap says voice is off (class vc; screens.js VOICE_CTRLS) */
 body.voiceoff .vc { filter: grayscale(1); opacity: .45; cursor: not-allowed; animation: none; box-shadow: none; }
 .vgrp { display: flex; flex-direction: column; gap: 12px; }
