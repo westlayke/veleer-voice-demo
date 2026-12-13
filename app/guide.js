@@ -151,7 +151,7 @@ document.addEventListener("click", (e) => {
     if (/^Show me a list of contacts/.test(line)) { go("contacts"); return; }
     if (/^(Show me )?my opportunities/i.test(line)) { go("board"); return; }
     hintCard(say); return; }
-  const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`, true); return; } // the Prepare button sits inside the meeting row
+  const mp = e.target.closest("[data-act2=mtgprep]"); if (mp) { ask(`"Prepare me for my meeting with ${mp.dataset.who}"`); return; } // the Prepare button sits inside the meeting row
   const ct = e.target.closest("[data-contact]"); if (ct) { afterNet(ct, () => { S.sel.contact = ct.dataset.contact; go("contact"); tellPicked("contact"); }); return; }
   const cm = e.target.closest("[data-cardmenu]"); if (cm) { cardMenu(cm); return; } /* the card's ••• menu, not the card */
   const am = e.target.closest("[data-oppactions]"); if (am) { oppActions(am); return; }

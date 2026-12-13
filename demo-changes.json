@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 8:10 AM",
+        "change": "Live: the Dec 13, 7:27 AM ET preview: with voice turned off, the Prepare buttons on Home's Upcoming meetings are greyed and a tap starts no briefing.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "Make it live please"
+      },
+      {
         "date": "Dec 13, 7:27 AM",
         "change": "Preview: with voice turned off (keyboard-only trial), the Prepare buttons on Home's Upcoming meetings are greyed like the mic and the other voice controls; a tap says voice is turned off and starts no briefing. With voice on, Prepare works as before.",
         "area": "Home",
