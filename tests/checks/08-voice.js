@@ -292,7 +292,7 @@ test("Ara: the phone checks whether each line could be heard, and \"Are you ther
   await ara(p, "show_contact_draft", { first: "Pauline", last: "Smith" });
   ok(/The "New contact" form is still open on screen, not saved yet\. Filled in so far: First name: Pauline; Last name: Smith[^\n]*If the officer asks about it, carry on with it/.test(await p.evaluate(() => ctxNow())), "the open form isn't in Right now: " + await p.evaluate(() => ctxNow().replace(/\n/g, " / ").slice(0, 400)));
   // a line with words and no sound, once a line has been heard in the call: "Ara's taking a moment", then the line is asked for again; a second silent copy reconnects (Carverhill, Oct 28)
-  const nS = await p.evaluate(() => { G.audioEver = true; __sent.length = 0; SILENT_STILL_MS = 1200; SILENT_RESEND_MS = 3000; return __sent.length; }); /* the real waits are 6 and 13 s past the judgement (Oct 30) */
+  const nS = await p.evaluate(() => { G.audioEver = true; __sent.length = 0; SILENT_STILL_MS = 1200; SILENT_RESEND_MS = 3000; G.lastLine = null; return __sent.length; }); /* lastLine: the app's earlier soundless line is done with, so it holds no floor over this one (Dec 13) */ /* the real waits are 6 and 13 s past the judgement (Oct 30) */
   await p.evaluate(() => { [{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Which campaign: National, or Idaho?" }, { type: "response.done", response: { status: "completed" } }].forEach(e => __ws.onmessage({ data: JSON.stringify(e) })); });
   await p.waitForTimeout(6500);
   ok(/came without sound: the phone says she's taking a moment and waits for the sound; it asks for the line again only after \d+ s/.test(await p.log()) && /No sound for Ara's line in \d+ s: asked for it again, once/.test(await p.log()) && await p.evaluate(() => __sent.some(s => /Say it again now, word for word: \\"Which campaign: National, or Idaho\?\\"/.test(s))), "a silent line wasn't asked for again after the wait: " + (await p.log()).slice(-300));
@@ -411,14 +411,32 @@ test("Carverhill's 1:17 PM call (Dec 13): one voice at a time: Ara's unasked rep
   ok(/Collision: the voice service cut the app's line off after [\d.]+ s of sound: the app says it again, once/.test(await p.log()) && await p.evaluate((cut) => G.forced && G.forced.text === cut, cut), "the cut line wasn't said again in full: " + (await p.log()).slice(-300));
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: cut }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "cancelled" } }]); await p.waitForTimeout(3000);
   ok(/Collision: the app's line was cut off again: left for Ara to carry on/.test(await p.log()) && await p.evaluate(() => !G.forced), "a line cut twice was said a third time: " + (await p.log()).slice(-300));
-  // 5. the app's line came as words only: it holds no floor (the soundless-line repair covers it), so Ara's reply plays as before
-  const mute = "Which entity: Idaho C4, or Idaho PAC?";
-  await p.evaluate((mute) => { __sent.length = 0; G.asked = false; forceSay(mute, undefined, undefined, 0, true); }, mute);
+  // 5. the app's line came as words only (1:47 PM call, Dec 13): it holds the floor until it is judged; Ara's "Saving that." is dropped and can't take its
+  // place, so the phone's no-sound repair still asks for the line again
+  const mute = "Opportunity created for Jerry. Say undo if that's wrong. The next step in the process to move Jerry to Cultivation is to log a substantive interaction. Do you want to do that now, yes or no?";
+  await p.evaluate((mute) => { __sent.length = 0; G.asked = false; G.silentAgain = null; G.silentWait = null; SILENT_STILL_MS = 1200; SILENT_RESEND_MS = 3000; forceSay(mute, undefined, undefined, 0, true); }, mute);
   await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
   await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: mute }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
-  await p.fire([{ type: "response.created" }]);
-  ok(await p.evaluate(() => !floorHeld() && G.overResp !== G.respSeq), "a soundless app line held the floor");
-  await p.fire([{ type: "response.done", response: { status: "completed" } }]);
+  ok(await p.evaluate(() => floorHeld()), "a soundless app line didn't hold the floor");
+  await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Saving that." }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  ok(await p.evaluate((mute) => G.lastLine.text === mute, mute) && /Collision: Ara's "Saving that\." came while the app's line held the floor/.test(await p.log()), "Ara's filler took the soundless app line's place: " + (await p.log()).slice(-300));
+  await p.waitForFunction(() => __sent.filter(s => /force_message/.test(s)).length >= 2, null, { timeout: 30000 }).catch(() => {});
+  ok(/No sound for Ara's line in \d+ s: asked for it again, once/.test(await p.log()), "the soundless app line wasn't asked for again: " + (await p.log()).slice(-400));
+  // its sounded copy, late and unasked, is the line itself: not a collision, it plays
+  await p.waitForTimeout(300); await p.evaluate(() => { G.forced = null; G.pendingForce = null; }); /* the copy comes unasked, with no line of the app's in flight */
+  await p.fire([{ type: "response.created" }]); ok(await p.evaluate(() => G.overResp === G.respSeq), "an unasked reply over the app's soundless line wasn't held as a possible collision");
+  await p.fire([audio, { type: "response.output_audio_transcript.delta", delta: "Opportunity created for Jerry." }]);
+  ok(await p.evaluate(() => G.overResp !== G.respSeq && G.appResp === G.respSeq) && /Not a collision after all: the reply is the app's own line/.test(await p.log()), "the app line's own late copy was dropped as a collision");
+  await p.fire([audio, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  // 6. a short reply of Ara's taken for the scripted line by order ("Confirmed.", 1:46 PM call, Dec 13) is not the app's line: it holds no floor, the real line plays
+  const save = "Contact saved for Jerry. Say undo if that's wrong. The next step in the process to move Jerry to Qualification is to create an opportunity. Do you want to do that now, yes or no?";
+  await p.evaluate((save) => { __sent.length = 0; G.asked = false; G.forced = null; G.pendingForce = null; G.lateForced = null; G.resend = null; G.silentWait = null; forceSay(save, undefined, undefined, 0, true); }, save);
+  await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
+  await p.fire([{ type: "response.created" }, audio, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: "Confirmed." }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => !floorHeld()), "Ara's \"Confirmed.\" held the floor as if it were the app's line");
+  await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: save }]);
+  ok(await p.evaluate(() => G.overResp !== G.respSeq), "the app's real save line was dropped as a collision: " + (await p.log()).slice(-300));
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
 });
 test("Said means heard (Oct 30): the A to E ranges count as read only once heard with sound; a late copy of an earlier answer doesn't stand the resend down", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);

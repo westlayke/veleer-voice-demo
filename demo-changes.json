@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 3:07 PM",
+        "change": "Preview: the one-voice rule no longer silences the app's own next-step question. A short reply of Ara's (\"Confirmed.\") is no longer taken for the app's line; a reply that starts over the app's line is held until its words decide (the app's own line plays from its start, Ara's filler is dropped); an app line that came without sound holds the floor until its no-sound repair has run, so \"Saving that.\" can't take its place.",
+        "area": "Voice",
+        "requestedBy": "Carverhill",
+        "why": "Look at last log, it is as if Ara has stopped proposing we take the next step in the process (2:45 PM call: the 2:03 PM floor rule dropped the app's next-step question twice). \"Go ahead and fix it on preview\""
+      },
+      {
         "date": "Dec 13, 2:25 PM",
         "change": "Preview: when the phone keeps the mic muted for 5 s with the app in view and its sound back (a headset glitch), the screen shows \"Mic reconnecting…\" with a toast, the phone says \"Mic reconnecting. One moment.\" (new recording, same phone voice as the other status lines) and starts the mic afresh, once per call, instead of waiting 45 s. Under an iOS system alert (no focus) the 45 s wait stands.",
         "area": "Voice",

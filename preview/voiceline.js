@@ -795,7 +795,7 @@ function forcedEvent(t, e) {
     clearTimeout(G.forceTimer); G.forceTimer = setTimeout(() => { const g = G.forced; if (g && !g.started) { G.forced = null; G.lateForced = { text: g.text, said: 0, at: Date.now() }; act("step", `Scripted line didn't play in ${FORCE_WAIT_MS / 1000} s: Ara says it instead (${forcedTrace(g)})`); guide(g.fallback); } }, FORCE_WAIT_MS); forceTick(true); }
   else if (t === "response.done" && f.started) {
     const said = sameWords(G.bot || ""), want = sameWords(f.text);
-    if (!f.byId && said.length >= 12 && !want.startsWith(said.slice(0, 40)) && !said.startsWith(want.slice(0, 40))) {
+    if (!f.byId && (said.length >= 12 || (said && want.length >= 24)) && !lineStart(said, want)) { /* a short reply of Ara's ("Confirmed.", 1:46 PM call, Dec 13) taken by order is hers too: the line is still to come */
       // Ara answered on her own (to the tool result) and the app took that for the scripted line starting (Oct 25 6:04 PM: a read-back heard twice, 8 s apart)
       if (f.viaReply && saidLine(said, want, f.text)) { G.forced = null; G.lastForcedText = f.text; act("step", `${PROV().name} said the scripted line in its own words`); if (f.then) setTimeout(() => guide(f.then), 0); return; } /* no late copy is coming on this engine */
       if (saidLine(said, want, f.text)) { G.forced = null; G.lateForced = { text: f.text, said: 0, at: Date.now(), resp: G.respSeq, firstAudio: G.audioSamples || 0 }; act("step", "Ara said the scripted line in her own words before it played: its late copy will be cut"); if (f.then) setTimeout(() => guide(f.then), 0); }
@@ -812,7 +812,7 @@ function forcedEvent(t, e) {
             act("step", `Scripted line didn't play in ${FORCE_WAIT_MS / 1000} s: Ara says it instead (${forcedTrace(g)})`);
             guide(g.fallback); } }, FORCE_WAIT_MS); }
       return; }
-    G.forced = null; G.lastForcedText = f.text; G.appResp = G.respSeq; /* this reply is the app's own line: it holds the floor (heard.js floorHeld) */ if (!G.bot) G.bot = f.text; { const st = (f.events || []).find(x => x.t === "response.created"); G.traceN = (G.traceN || 0) + 1; if (G.traceN <= 2 || !st || st.dt > 2500) act("step", `Scripted line played (${forcedTrace(f)})`); }
+    G.forced = null; G.lastForcedText = f.text; G.appResp = G.respSeq; /* the app's own line: it holds the floor (heard.js floorHeld) */ if (!G.bot) G.bot = f.text; { const st = (f.events || []).find(x => x.t === "response.created"); G.traceN = (G.traceN || 0) + 1; if (G.traceN <= 2 || !st || st.dt > 2500) act("step", `Scripted line played (${forcedTrace(f)})`); }
     if (G.traceN <= 3) { const i = f.ids || {};
       act("step", `Scripted line ids: the service gave the line item ${f.itemId || "none"}; reply ${i.resp || "none"}, item ${i.item || "none"}, audio item ${i.audio || "none"}; matched by id: ${f.byId ? "yes" : f.byWords ? "no (by its words)" : "no (no id, by order)"}`); } /* the first three per call: enough to see the pairing without flooding the log */
     if (f.then) setTimeout(() => guide(f.then), 0); }

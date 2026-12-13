@@ -67,10 +67,13 @@ function lineHeard(text, status) {
 }
 // One voice at a time (Carverhill, Dec 13 1:17 PM call: three times Ara's "Great." or "Saving." came on top of the app's next-step question and he heard
 // neither, then 20 s of silence). The app's own line holds the floor while its sound is still playing on the phone; a reply Ara starts in that time, unasked, is
-// dropped unheard (voice.js). A line that came without sound holds no floor: the soundless-line repair (silentLine) covers it. The officer speaking frees
-// the floor at once.
+// dropped unheard (voice.js), unless its words turn out to be the app's line itself (its late or sounded copy). The officer speaking frees the floor at once.
 // G.appResp (set when the line's reply is done and confirmed as the app's) differs from G.respForcedSeq (set when a reply is first taken for it).
-const floorHeld = () => { const r = G.lastLine; return !!(r && r.app && r.audioS >= AUDIO_MIN_S && G.live && !(speechAt() > r.from) && playingLeft() > 0); }; /* the line is still playing on the phone */
+const floorHeld = () => { const r = G.lastLine; if (!r || !r.app || !G.live || speechAt() > r.from) return false;
+  if (r.audioS >= AUDIO_MIN_S || r.text.trim().split(/\s+/).length < 2 || !(G.audioEver || G.soundEver)) return playingLeft() > 0; /* still playing on the phone; a soundless line holds it only where the no-sound repair runs (silentLine) */
+  return Date.now() < r.at + (r.sayS || 0) * 1000 + SILENT_JUDGE_MS || !!(G.silentWait && G.silentWait.rec === r); }; /* came without sound: held until it is judged and its repair is done (1:47 PM call, Dec 13) */
+// the words so far are the start of the line (or the line the start of them): the same line, however much of it has come
+const lineStart = (said, want) => !!said && !!want && (want.startsWith(said.slice(0, 40)) || said.startsWith(want.slice(0, 40)));
 // the voice service cut the app's line off and the officer didn't: the app says it again, once
 function cutLine(rec) {
   if (answeredAfter(rec) || speechAt() > rec.from || officerSpeaking() || G.forced || G.pendingForce || G.respSeq !== rec.resp) { act("step", "Collision: the app's line was cut off, but the officer spoke or the app has moved on: not said again"); return; }
@@ -102,7 +105,7 @@ function silentLine(rec) {
   const w = { rec, at: Date.now() }; G.silentWait = w;
   w.resend = setTimeout(() => { if (!G.live || G.silentWait !== w) return; G.silentWait = null; if (answeredAfter(rec)) { act("step", "Ara's line came without sound, but the officer answered after it: the resend stands down"); return; }
     const same = (t) => typeof sameWords === "function" && t && sameWords(t) === sameWords(rec.text);
-    if (G.respSeq !== rec.resp || playingLeft() > 0 || araSounding() || same(G.forced && G.forced.text) || same(G.pendingForce)) { act("step", "Ara's line is being said again already: the phone's resend stands down"); return; } /* 10:05 AM call: the app's own copy was already on its way */
+    if ((G.respSeq !== rec.resp && G.overResp !== G.respSeq) || G.lastLine !== rec || playingLeft() > 0 || araSounding() || G.forced || same(G.pendingForce)) { /* a reply dropped over the line (one voice at a time) leaves the resend armed */ act("step", "Ara's line is being said again already: the phone's resend stands down"); return; } /* 10:05 AM call: the app's own copy was already on its way */
     const own = typeof sameWords === "function" ? sameWords(rec.text) === sameWords(G.lastForcedText || "") : rec.text === G.lastForcedText; G.lastBot = ""; /* else the resend is cut as a doubled reply */ /* the transcript's trailing space made every app line "not own" (diagnostic run, Oct 30): the resend went as a reply request the service never answered, and the line reconnected */
     act("step", `No sound for Ara's line in ${Math.round((Date.now() - rec.at) / 1000)} s: asked for it again, once (a late copy of either telling is cut)`); G.resend = { text: rec.text, at: Date.now(), seq: G.respSeq, resp: 0, firstAudio: 0, viaForce: own };
     if (own) forceSay(rec.text, undefined, undefined, 0, true); else askReply(`Your last line reached the officer as text only, with no sound. Say it again now, word for word: "${rec.text}"`); }, SILENT_RESEND_MS);
