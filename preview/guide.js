@@ -172,6 +172,7 @@ document.addEventListener("click", (e) => {
   else if (act === "oppedit") notYet("Editing an opportunity");
   else if (act === "otab") { S.oTab = a.dataset.v; save(); render(); }
   else if (act === "apgfilt") { S.apgFilter = a.dataset.v; save(); render(); }
+  else if (act === "showall") { const k = a.dataset.v; SHOW_ALL.has(k) ? SHOW_ALL.delete(k) : SHOW_ALL.add(k); render(); }
   else if (act === "cmore") contactMore(a);
   else if (act === "ofilt") afterNet(a, () => { S.oFilter = a.dataset.v; save(); if (S.screen === "board") render(); else { S.oppView = S.oppView || "list"; go("board"); } }); /* a chip, or the review badge from any screen */
   else if (act === "tfilt") afterNet(a, () => { S.tFilter = a.dataset.v; save(); render(); });

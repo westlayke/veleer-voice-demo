@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 9:10 PM",
+        "change": "Preview: on the Contact (phone), the Opportunities panel and the Asks, pledges and gifts panel now come before the Activities panel. History and past activities (Interactions on the Opportunity) show the 5 latest; a Show all (N) button under the list opens the rest in place, and Show the latest 5 folds it again.",
+        "area": "Contact and Opportunity records",
+        "requestedBy": "Carverhill",
+        "why": "On contacts, let's move the opportunities and asks pledges and gifts panels above the activities panel, and let's only show 5 history records but give the user the ability to scroll the list"
+      },
+      {
         "date": "Dec 12, 8:50 PM",
         "change": "Preview: the Interaction report button and the \"Add interaction report\" menu item are gone from the Contact, the Opportunity and the board card menu (they opened the same Meeting or call form as Meeting). The Add buttons are now Call, Meeting, Task, Note, Email; Note opens the note form. Both records' Actions menus now list the same items: Log call (the form with Phone call), Log meeting, Add task, Add note, Send email; the Contact keeps Schedule a meeting. The Log interaction stage button stays.",
         "area": "Opportunity and Contact records",

@@ -477,9 +477,15 @@ function contactsCsv() {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.map(l => l.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "contacts.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const contactMore = (btn) => popMenu(btn, "More", [...Object.entries(CSORTS).map(([k, f]) => ["Sort by " + f[0], () => { S.cSort = k; save(); render(); }]), null, ["Export to CSV", contactsCsv]]);
+/* a long list shows its 5 latest and a Show all (N) button that opens the rest in place (Carverhill, Dec 12: a scroll box inside a
+   scrolling phone page is easy to get stuck in); the choice holds per record and list until the page reloads */
+const SHOW_ALL = new Set(), LIST_MAX = 5;
+const listKey = (title) => `${S.screen}:${S.sel[S.screen]}:${title}`;
+const firstFew = (rows, title) => SHOW_ALL.has(listKey(title)) ? rows : rows.slice(0, LIST_MAX);
+const showAllBtn = (rows, title) => rows.length <= LIST_MAX ? "" : `<button type="button" class="showall" data-act2="showall" data-v="${esc(listKey(title))}">${SHOW_ALL.has(listKey(title)) ? `Show the latest ${LIST_MAX}` : `Show all (${rows.length})`}</button>`;
 function historyPanel(filter) {
   const h = S.history.filter(filter); if (!h.length) return "";
-  return `<section class="panel"><div class="ph"><h2>History</h2></div>${h.slice(0, 8).map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}</section>`;
+  return `<section class="panel"><div class="ph"><h2>History</h2><span class="meta">${h.length}</span></div>${firstFew(h, "History").map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}${showAllBtn(h, "History")}</section>`;
 }
 // the giving tiles (Carverhill, Dec 11: the guide's tiles plus This year, calendar year to date)
 function givingTiles(c) {
@@ -578,7 +584,7 @@ function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
   return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
-  ${l.length ? l.map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" || i.kind === "note" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}</section>`;
+  ${l.length ? firstFew(l, title).map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" || i.kind === "note" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
 }
 // the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
 // on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
@@ -622,7 +628,7 @@ function contactScreen() {
     const body = tk === "activities" ? addBarHTML(c) + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
     return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
-  return topbar("Contact", "contacts") + `<main>${head}${activitiesPanel(c, actTab)}${oppsTab}
+  return topbar("Contact", "contacts") + `<main>${head}${oppsTab}${activitiesPanel(c, actTab)}
     <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
 // the Add bar of the Contact and the Opportunity (guide): Call places the call first, Meeting opens the Meeting or call form, Note the note form.

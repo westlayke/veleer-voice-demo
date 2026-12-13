@@ -468,6 +468,7 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .addbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .addbar .lab { display: none; } .addbar .btn { width: auto; margin: 0; padding: 10px 6px; font-size: 14px; }
 .addbar .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; } .addbar .btn svg { flex: none; }
 /* the phone's Activities panel (Carverhill, Dec 12): a bold heading over the Add bar; Next steps, meetings and past activities sit inside it as plain sub-lists */
+.showall { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--brand); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .actpanel > .ph h2 { font-size: 18px; } .actpanel > .addbar { padding: 12px 14px; }
 main .actpanel > .panel { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; } .actpanel > .panel > .ph { background: none; border-bottom: 0; padding-bottom: 2px; } .actpanel > .panel > .ph h2 { font-size: 14.5px; }
 .secfold summary { list-style: none; cursor: pointer; padding: 12px 14px; } .secfold summary::-webkit-details-marker { display: none; } .secfold summary h2 { display: inline; font-size: 16px; margin: 0; } .secfold summary::after { content: " ▾"; color: var(--muted); }

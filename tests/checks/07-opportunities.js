@@ -405,6 +405,20 @@ test("No Interaction report button or menu item (Carverhill, Dec 12): the Contac
   await p.tap('main .addbar [data-form=note]'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("Add note")'), "the Note button did not open the note form");
 });
+test("Contact (Carverhill, Dec 12): Opportunities and Asks, pledges and gifts come before Activities on a phone; History and past activities show the 5 latest and Show all (N) opens the rest", async (p) => {
+  await signIn(p);
+  const r = await p.evaluate(() => { const d = window.__demo.state, c = d.contacts.find(x => x.last === "Abernathy");
+    for (let i = 0; i < 9; i++) { d.history.unshift({ at: Date.now() - i * 1000, text: "Bot history " + i, contactId: c.id }); d.interactions.push({ id: "bi" + i, contactId: c.id, type: "Phone call", date: "2026-0" + (i + 1) + "-02", summary: "Bot call " + i }); }
+    d.sel.contact = c.id; go("contact");
+    const hs = [...document.querySelectorAll("main > .panel > .ph h2, main > .panel > summary h2")].map(h => h.textContent);
+    const rows = (t) => { const h = [...document.querySelectorAll("main .ph h2")].find(x => x.textContent === t); return h ? h.closest(".panel").querySelectorAll(":scope > .row").length : -1; };
+    return { hs, hist: rows("History"), past: rows("Past activities"), btns: [...document.querySelectorAll("main .showall")].map(b => b.textContent) }; });
+  ok(r.hs.indexOf("Opportunities") < r.hs.indexOf("Asks, pledges and gifts") && r.hs.indexOf("Asks, pledges and gifts") < r.hs.indexOf("Activities"), "order: " + r.hs.join(", "));
+  ok(r.hist === 5 && r.past === 5 && r.btns.length === 2 && r.btns.every(b => /^Show all \(\d+\)$/.test(b)), "not 5 rows with Show all: " + JSON.stringify(r));
+  await p.tap("main .showall >> nth=0"); await p.waitForTimeout(250);
+  const n = await p.evaluate(() => { const b = document.querySelector("main .showall"); return { rows: b.closest(".panel").querySelectorAll(":scope > .row").length, label: b.textContent }; });
+  ok(n.rows >= 10 && n.label === "Show the latest 5", "Show all didn't open the rest: " + JSON.stringify(n));
+});
 test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list, greyed when it doesn't fit the stage", async (p) => {
   await signIn(p);
   const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
