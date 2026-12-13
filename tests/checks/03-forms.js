@@ -308,9 +308,10 @@ test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, em
   ok(!(await state(p)).contacts.some(c => c.first === "Ana" && c.last === "Ruiz"), "a contact with no email was saved");
   await p.fill("#f_email", "ana@example.org"); await p.waitForTimeout(100);
   ok(!(await p.$(".fmsg")), "the field error stayed after typing");
-  // the bug icon reports a bug from inside the form without losing it
-  await p.tap(".bugx"); await p.waitForTimeout(300);
-  ok(await p.isVisible("#bugNote") && await p.evaluate(() => V && V.action === "contact"), "the bug icon didn't open the bug report over the form");
+  // bug reports only from the + menu (Carverhill, Dec 13: no bug icon at the top of forms); a report opened over the form keeps it
+  ok(!(await p.$(".bugx, [data-act=bug]")), "the form still has a bug icon at the top");
+  await p.evaluate(() => bugForm()); await p.waitForTimeout(300);
+  ok(await p.isVisible("#bugNote") && await p.evaluate(() => V && V.action === "contact"), "the bug report didn't open over the form");
   await p.tap("#modal .hm-x"); await p.waitForTimeout(200);
   ok((await p.inputValue("#f_email")) === "ana@example.org", "closing the bug report lost what was typed");
   // the keyboard: the form fits the visible part of the screen, so Save stays above it

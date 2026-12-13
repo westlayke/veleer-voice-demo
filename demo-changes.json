@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 12:29 PM",
+        "change": "Preview: the bug icon is gone from the top right of every form; Bug report stays under the + menu (Something wrong? > Bug report).",
+        "area": "Look",
+        "requestedBy": "Carverhill",
+        "why": "Can you remove bug icon from top right of each screen, let's just leave it under the + sign icon"
+      },
+      {
         "date": "Dec 13, 12:10 PM",
         "change": "Live: the Dec 13, 11:43 AM ET preview: Save pale until a form has what it needs; Move to Cultivation as the stage button when ready; Next step and due starred on Record the ask unless Declined; no Outcome list reopening and no red from a next-step suggestion on Meeting or call; the next stage dashed wherever the blue button moves the record.",
         "area": "Go live",
