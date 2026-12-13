@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 12:14 AM",
+        "change": "Live: the Dec 12, 11:58 PM ET preview: Opportunity Edit in People and details and interaction rows that open on tap (with Edit inside), and the New contact form without the text boxes at the top.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "If the tests pass put all the remaining changes on the live/production site"
+      },
+      {
         "date": "Dec 12, 11:58 PM",
         "change": "Preview: the New contact form opens straight on the fields. The \"Fill in and save\" line, the \"Fields marked * are required / For opportunity\" box and the \"Duplicates are checked as you type\" box are gone. The possible-match warning still appears as soon as a typed name or email matches an existing contact.",
         "area": "New contact",

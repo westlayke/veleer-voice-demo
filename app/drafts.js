@@ -114,9 +114,9 @@ function formErr(msg, id) {
 const dupeMatches = (d) => { const n = norm(`${d.first || ""} ${d.last || ""}`), e = String(d.email || "").trim().toLowerCase();
   return S.contacts.filter(c => (n.includes(" ") && norm(nameOf(c)) === n) || (e && String(c.email || "").trim().toLowerCase() === e)); };
 function dupeInner(d) {
-  const m = dupeMatches(d), who = `${d.first || ""} ${d.last || ""}`.trim();
+  const m = dupeMatches(d);
   if (m.length) return `<div class="note">Possible match: ${m.map(c => `<button type="button" class="linkbtn" data-act="dupeopen" data-id="${c.id}">${esc(nameOf(c))}${c.email ? " (" + esc(c.email) + ")" : ""}</button>`).join(", ")} is already a contact. Save only if this is someone new.</div>`;
-  return `<div class="left">${who || d.email ? `Checked for duplicates: no existing contact matches ${esc(who || d.email)}.` : "Duplicates are checked as you type the name and email."}</div>`;
+  return ""; /* no note until a match (Carverhill, Dec 12: no text boxes at the top) */
 }
 /* "Save anyway" after one warned tap; typing the name or email again asks again */
 function setDupeOk(on) { V.dupeOk = on; const b = document.querySelector("#overlay [data-act=save]"); if (b) b.textContent = on ? "Save anyway" : ACTIONS.contact.saveLabel; }
@@ -309,7 +309,7 @@ function draftHTML() {
   <div class="sh"><div style="min-width:0">${typed && A.plain ? "" : typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button type="button" class="x bugx" data-act="bug" aria-label="Report a bug" title="Report a bug">${ICON(BUG_ICON, 18)}</button><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
     ${G.live || typed ? "" : `<button type="button" class="vfill vc" data-act="voicefill">${mic(16)} Continue by voice</button>`}
-    ${A.plain ? "" : `<div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}${V.action === "contact" ? ` Fields marked <span class="opptag">${OPP_MARK} For opportunity</span> are optional now but needed before you can create an opportunity.` : ""}</div>`}
+    ${A.plain ? "" : `<div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}</div>`}
     ${dupe}${band ? `<div class="note checkband"><b>Check before you save:</b> ${esc(band)}</div>` : ""}
     <form id="draftForm" novalidate>${body}</form>
     ${left ? `<div class="left">${esc(left)}</div>` : ""}

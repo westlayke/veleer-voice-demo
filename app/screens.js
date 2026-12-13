@@ -584,8 +584,21 @@ function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
   return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
-  ${l.length ? firstFew(l, title).map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" || i.kind === "note" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
+  ${l.length ? firstFew(l, title).map(i => `<div class="row tap" data-iopen="${i.id}" role="button" tabindex="0" aria-label="Open the ${esc(i.type)} of ${fmtDate(i.date)}"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div><span class="chev">${CHEV}</span></div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
 }
+/* an interaction row opens on tap, with Edit inside (Carverhill, Dec 12: no Edit button on every row); a note or an ask made shows without Edit */
+function interactionCard(id) {
+  const i = S.interactions.find(x => x.id === id) || notesOf(n => n.id === id)[0]; if (!i) return;
+  const c = contactById(i.contactId), kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "", canEdit = i.kind !== "ask" && i.kind !== "note";
+  document.getElementById("modal").innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal" role="dialog" aria-modal="true" aria-labelledby="icTitle">
+    ${HELP_X}<h2 id="icTitle">${esc(i.subject || `${i.type} with ${c ? nameOf(c) : ""}`)}</h2>
+    <dl class="kv">${kv("Type", esc(i.type))}${kv("Date", fmtDate(i.date))}${i.kind === "meeting" ? kv("Status", i.held === false ? "Not held" : "Held") : ""}${i.kind === "meeting" && i.held !== false ? kv("Substantive", i.substantive ? "Yes, advanced the relationship" : "No") : ""}${kv("Outcome", esc(i.outcome || ""))}${kv(i.kind === "note" ? "Note" : "Notes", esc(i.summary || ""))}${kv("Entered", (i.via ?? !i.example) ? "By voice" : "")}</dl>
+    ${canEdit ? `<button type="button" class="btn blue" id="icEdit">Edit</button>` : ""}
+    <button type="button" class="btn quiet" data-helpx="1">Close</button></div></div>`;
+  const ed = document.getElementById("icEdit"); if (ed) ed.onclick = () => { document.getElementById("modal").innerHTML = ""; openForm("editInteraction", i.contactId, i.id); };
+}
+document.addEventListener("click", (e) => { const r = e.target.closest("[data-iopen]"); if (r) interactionCard(r.dataset.iopen); });
+document.addEventListener("keydown", (e) => { const r = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-iopen]"); if (r) { e.preventDefault(); interactionCard(r.dataset.iopen); } });
 // the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
 // on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
 const OTABS = { fundraising: "Fundraising", activities: "Activities", files: "Files", history: "History" }; /* the Opportunity record's tabs (Carverhill, Dec 11: previous design) */
@@ -772,7 +785,7 @@ function oppScreen() {
   /* the tiles' notes (guide item 6.6, previous design): the first ask once countered, and the verbal amount until the pledge is recorded */
   const first = o.asks.findLast(x => x.status === "Countered"), verbal = o.stage === "Ask Made" && agreed(a) && !outright ? a.amount : 0;
   const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
-      <button type="button" class="editbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
+      <button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
     <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
     ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${assignPanel(o)}${cultPanel(o, c, met)}
     <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked, first ? `first ask ${money(first.amount)} · countered` : "")}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0, verbal ? `${money(verbal)} verbal` : "")}${tile("Received", received)}</div></section>`;
@@ -785,7 +798,7 @@ function oppScreen() {
   const nopledge = o.stage === "Ask Made" && !p && !(V && V.inline && V.action === "pledge") ? `<section class="panel"><div class="ph"><h2>Pledges and installments</h2><span class="meta">None yet</span></div>
     <div class="empty askempty">Recording the pledge moves the opportunity to Commitment.${[["pledge", "Record pledge"], ["gift", "Record gift"]].filter(([f]) => f !== (pb && pb.form)).map(([f, l]) => `<button type="button" class="btn out" data-form="${f}" data-cid="${c.id}">${l}</button>`).join("")}</div></section>` : ""; /* the header's stage button isn't repeated here (Carverhill, Dec 12) */
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-  const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
+  const people = `<section class="panel"><div class="ph"><h2>People and details</h2><button type="button" class="linkbtn phbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
     ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
   const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet</div>` /* + Add planned ask is the header's stage button; one button, not two (Carverhill, Dec 12) */ : "";
   const giving = commit + noAsk + asks + nopledge, fund = giving + people;
