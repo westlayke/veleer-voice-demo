@@ -711,8 +711,8 @@ async function restartAudio(why, o = {}) {
     return false;
   }
 }
-async function startCall(opening, allowVoiceOff) {
-  if (voiceOff() && !allowVoiceOff) return; /* keyboard trial: no conversation starts (taps on voice controls get the note; Prepare passes allowVoiceOff) */
+async function startCall(opening) {
+  if (voiceOff()) return; /* keyboard trial: no conversation starts (taps on voice controls get the note) */
   try { if (spkCtx && spkCtx.state === "running") spkCtx.suspend(); } catch (e) {} // the Halloween sound engine rests during a conversation
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
@@ -970,8 +970,8 @@ function hintCard(el) {
   document.getElementById("hcX").onclick = () => { off(); h.innerHTML = ""; };
   const ty = document.getElementById("hcType"); if (ty) ty.onclick = () => { off(); h.innerHTML = ""; pickFor(FORM_FOR[line]); };
 }
-function ask(request, allowVoiceOff) {
-  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null, allowVoiceOff); return; }
+function ask(request) {
+  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null); return; }
   if (request) notice(`The officer tapped: ${request}`);
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply

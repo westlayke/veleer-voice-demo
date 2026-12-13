@@ -49,7 +49,7 @@ const ICON = (p, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"
 const TABS = [["home", "Home", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'], ["contacts", "Contacts", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', "contact"],
   ["board", "Opportunities", '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>', "opp"], ["tasks", "Tasks", '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>']];
 const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
-/* keyboard-only trial (Carverhill, Dec 12): a tap on a greyed voice control says so instead of starting a conversation; Prepare on meetings stays active, and its call can be ended from the mic */
+/* keyboard-only trial (Carverhill, Dec 12): a tap on a greyed voice control says so instead of starting a conversation; Prepare on meetings is greyed too (Carverhill, Dec 13) */
 const VOICE_CTRLS = ".vc, .vsec"; /* .vc marks every voice control (app.css greys them) */
 window.addEventListener("click", (e) => { if (voiceOff() && !G.live && e.target.closest(VOICE_CTRLS)) { e.preventDefault(); e.stopImmediatePropagation(); toast(VOICE_OFF_NOTE); } }, true);
 const micBtn = () => `<button class="micbtn vc ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
@@ -376,7 +376,7 @@ function dayLabel(iso) { const d = new Date(iso + "T12:00:00"), n = Math.round((
 function upcomingPanel() {
   const today = todayISO(), end = addDays(today, 7), m = (S.meetings || []).filter(x => x.date >= today && x.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const row = (x) => { const c = contactById(x.contactId), o = c && openOpp(c.id), acc = x.invited ? `<span class="${x.accepted >= x.invited ? "st-ok" : "st-warn"}">${x.accepted} of ${x.invited} accepted</span>` : "Invitation sent";
-    return `<div class="row tap mtg" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div><div class="s">${acc}${o ? " · " + esc(o.stage) : ""}</div></div>${c ? `<button type="button" class="mtg-prep" data-act2="mtgprep" data-who="${esc(nameOf(c))}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; };
+    return `<div class="row tap mtg" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div><div class="s">${acc}${o ? " · " + esc(o.stage) : ""}</div></div>${c ? `<button type="button" class="mtg-prep vc" data-act2="mtgprep" data-who="${esc(nameOf(c))}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; };
   return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">this week · from Google Calendar</span></div>${m.length ? m.map(row).join("") : `<div class="empty">No meetings this week. Say “Schedule a meeting with Ruth”.</div>`}</section>`;
 }
 // My pipeline (guide, Fig 4): the officer's open opportunities by stage, with the potential total

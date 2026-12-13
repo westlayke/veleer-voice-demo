@@ -96,7 +96,7 @@ test("Many record tabs on a computer (Carverhill, Dec 12): the search box keeps 
   }
   ok((await p.evaluate(() => document.querySelectorAll(".gtabs .rtab[hidden]").length)) > 0, "at 1024 wide no tab went into More");
 });
-test("Keyboard-only trial (Carverhill, Dec 12): #keyboard turns voice off; the mic, the welcome's mic and the voice settings stay on screen greyed, a tap says so and starts nothing; a Try it opens the form; Prepare still works; the setting survives a restart", async (p) => {
+test("Keyboard-only trial (Carverhill, Dec 12): #keyboard turns voice off; the mic, the welcome's mic and the voice settings stay on screen greyed, a tap says so and starts nothing; a Try it opens the form; Prepare on a meeting is greyed and starts nothing (Dec 13); the setting survives a restart", async (p) => {
   await p.goto(p.url().split("#")[0] + "#keyboard"); await p.reload(); await p.waitForTimeout(700);
   ok(await p.isVisible("#wlName") && await p.evaluate(() => voiceOff() && document.body.classList.contains("voiceoff")), "the trial link didn't turn voice off and open on the typed name");
   await p.fill("#wlName", "Sam"); await p.tap("text=Start"); await p.waitForTimeout(500);
@@ -108,10 +108,10 @@ test("Keyboard-only trial (Carverhill, Dec 12): #keyboard turns voice off; the m
   ok(await p.evaluate(() => document.querySelectorAll(".vsec [inert]").length === 2 && !document.querySelector("#xmasMode").closest("[inert]") && !document.querySelector("#voiceOffTgl").closest("[inert]")), "the voice settings aren't greyed, or the other settings are");
   await p.evaluate(() => { document.getElementById("modal").innerHTML = ""; const b = document.createElement("button"); b.dataset.say = "Log a meeting"; hintCard(b); }); await p.waitForTimeout(300);
   ok(await p.evaluate(() => !G.live && !!document.querySelector("#modal [data-pick]")), "a Try it didn't offer the form to type (pick who it's for)");
-  await p.evaluate(() => { document.getElementById("modal").innerHTML = ""; ask('"Prepare me for my meeting with Ruth"', true); }); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => G.live), "Prepare on a meeting didn't start its briefing");
-  await p.tap(".micbtn"); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => !G.live), "the Prepare call couldn't be ended from the mic");
+  await p.evaluate(() => { document.getElementById("modal").innerHTML = ""; go("home"); }); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".mtg-prep")).opacity < 0.6), "Prepare on a meeting isn't greyed");
+  await p.tap(".mtg-prep"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !G.live) && /Voice is turned off for this trial/.test(await p.textContent("#toastHost")), "a tap on the greyed Prepare didn't say voice is off, or started its briefing");
   await p.evaluate(() => doRestart()); await p.waitForTimeout(300);
   ok(await p.evaluate(() => voiceOff()), "a restart turned voice back on");
 });
