@@ -1,6 +1,13 @@
 {
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
+    {
+      "date": "Dec 12, 10:40 PM",
+      "change": "Live: every preview change since Dec 9 (Dec 11 and 12 previews up to the Dec 12, 10:31 PM ET build): Home, Contacts list, Contact and Opportunity records back to the earlier design, the review badge, search field, keyboard-trial fixes and the Turn voice off switch, bug reports, the email-required rule, duplicate contact check, 44 px tap targets, the Meeting or call form tightening and Outcome by voice, Ara's next-step choices, the calendar icon fix, contact tasks moving onto a new opportunity, single stage buttons, the Activities panel, Interaction report button removed, Actions menus matching the Add bar, Opportunities first on the Contact with Show all, and the simpler Plan the ask form.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "\"Build all of the changes from the preview on the live/production site\" (Dec 12, 10:32 PM ET)."
+    },
       {
         "date": "Dec 12, 10:31 PM",
         "change": "Preview: Plan the ask is simpler. The \"Fill in and save\" line, the \"Fields marked * are required\" box and the yellow \"Check before you save\" band are gone, and so is the \"filled in\" tag beside the opportunity name. The Gift officer field is hidden: the planned ask still saves the opportunity's gift officer, shown on Edit planned ask. Participants in the ask is now a picker: type a few letters, tap a staff member or contact to add them as a chip (up to 4), tap x to remove. A voice draft keeps its Check this notes on values Ara worked out, such as dates.",

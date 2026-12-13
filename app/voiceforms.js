@@ -6,13 +6,13 @@
 const followUpSuggestion = (t, own) => { const first = t && t.contact ? t.contact.first : "them", d = (V && V.data && V.data.date) || todayISO(), said = normDate(own || (V && V.data && V.data.nextDue) || ""); return { text: `Follow up with ${first} to get an answer on the ask`, due: said || addDays(d, ASK_CHECK_DAYS), own: !!said }; };
 const dueSaid = (s) => s.own ? `due on ${fmtDate(s.due)} as you said` : `due in ${ASK_CHECK_DAYS} days, on ${fmtDate(s.due)}`;
 const FOLLOW_Q = (t) => { const s = followUpSuggestion(t); return `An ask that's still waiting for an answer needs a follow-up task, which becomes a Task for you. I suggest "${s.text}", ${dueSaid(s)}. Shall I use that, yes or no?`; }; /* a yes-or-no decision like every other app question (Carverhill, Oct 30: "Use that" wasn't taken as a yes) */
-const FOLLOW_OWN_Q = "What should the task say, and when is it due?"; /* after a no to the suggestion: the officer's own words and date */
+const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is it due?`; /* after a no to the suggestion: the officer's own words and date */
 // the officer's answer to the suggested follow-up task: "yes" when a short answer that isn't a no (the rule every yes-or-no question uses), "no" on a no, else null (not answered yet)
 const followAnswer = (last) => { if (!last) return null; const t = String(last).toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); if (/^(no|nope|nah)\b/.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return "no"; return appYes(last) ? "yes" : null; };
 const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
-const SUBST_Q = "Was it a substantive interaction, one that moved the relationship forward, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
-const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = "What's the next step, and when is it due?"; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
+const SUBST_Q = "Was it a substantive interaction, one that advanced the relationship, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
+const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = `What's the next step: ${NEXT_KINDS_SAID}? And when is it due?`; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
 // the officer's yes or no to the substantive question, from their last line (Grok sometimes doesn't pass it on): only a line said after the question
 // was heard, the line before theirs in the transcript (Carverhill's 12:53 PM call, Nov 1: "We had a good meeting", said to "What happened?", was taken as
 // a no to a question a slow line never played)
@@ -22,6 +22,7 @@ function officerSubstantive() { const r = G.recent || []; let j = r.length - 1; 
   const t = r.slice(i + 1, j + 1).map(l => l.slice(9)).join(" ").trim(); /* the whole block: "Yes." then "She's keen." */
   if (/\b(not|no|wasn't|isn't)\b/i.test(t) && !/\bbut yes\b/i.test(t)) return false; return hfYes(t) || /\bsubstantive\b/i.test(t) || appYes(t) ? true : null; } /* "It was." / "Very much so" to the question */
 /* Ara asks the substantive question herself, with the say-check (Carverhill, Nov 1: the app always makes Ara ask); the app says nothing */
+const OUTCOME_Q = `What was the outcome: ${OUTCOMES.map(o => o.toLowerCase()).join("; ").replace(/; ([^;]*)$/, "; or $1")}?`; /* Ara asks it after the substantive question (Carverhill, Dec 12) */
 function askSubstantive(lead) { V.askedSubst = true; act("step", "Ara is asked whether the interaction was substantive herself"); sayWatch(SUBST_Q, `Ask exactly: "${SUBST_Q}"`); return `${lead ? `First say: "${lead.replace(/"/g, "'")}" ` : ""}Ask exactly: "${SUBST_Q}"`; }
 const OPT_OFFER = `The required details are in. Before anything else, ask exactly this: "Would you like to add more details? I can take you through them one at a time." If yes, call optional_fields with step start. If no, ask them to check the draft and tap the button.`;
 // the A to E ranges are read out once per call; after that the question is short, so it can be cut in on (Oct 28: the long line was said twice and couldn't be interrupted)
@@ -64,7 +65,7 @@ function optSteps(action = V && V.action) {
   A.fields.forEach(f => {
     if (f.req || f.fixed || pre.has(f.k) || (R.defaultOn || []).includes(f.k) || f.k === R.alwaysAsk || f.k === "nextStep" || f.k === "nextDue") return;
     if (grouped.has(f.k)) { const g = Object.keys(R.groups).find(k => R.groups[k].includes(f.k)); if (!seen.has(g)) { seen.add(g); out.push({ k: g, group: R.groups[g], f }); } return; }
-    out.push({ k: f.k, f, when: OPT_WHEN[f.k] || (f.when ? (d) => !!d[f.when] : null) }); });
+    out.push({ k: f.k, f, when: OPT_WHEN[f.k] || (f.when ? (d) => shownWhen(f, d) : null) }); });
   if (R.optional) { const order = R.optional; return order.map(k => out.find(st => st.k === k)).filter(Boolean); } /* the declared list, in its order */
   const first = R.askFirst; if (first) out.sort((a, b) => (a.k === first ? 0 : 1) - (b.k === first ? 0 : 1));
   return out;
@@ -361,7 +362,7 @@ function hfAnnounce() {
   const on = G.hands, line = on ? "Hands-free is on. I'll read back all the information on the form and save it when you say yes." : "Hands-free is off. You'll tap Save yourself again.";
   const q = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ") && !l.startsWith("App: ") && /\?$/.test(l.trim()));
   // the follow-up is in the same scripted line: the form's last question, or what they'd like to do (Oct 25: a second turn after the line never came)
-  const askedFor = /\b(contact|opportunity|interaction|meeting|task|ask|pledge|gift|payment|report|log|record|create|add|plan|new)\b/i.test(((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "")); // "hands-free, then a new contact": no "what would you like to do?" (Oct 25)
+  const askedFor = /\b(contact|opportunity|interaction|meeting|task|ask|pledge|gift|payment|report|log|record|create|add|plan|new)\b/i.test(officerLines(1)[0] || ""); // "hands-free, then a new contact": no "what would you like to do?" (Oct 25)
   const text = `${line} ${V && ACTIONS[V.action] ? (q ? (q.replace(/^[^:]+: /, "").trim().match(/[^.!?]*\?$/) || [""])[0].trim() : "") : askedFor ? "" : "What would you like to do?"}`.trim();
   const go = hfSwitchLine(on).replace(/^Say "[^"]*"\.?\s*Then,?\s*/, "");
   const said = SCRIPTED() === "fewer" ? "Then" : `The app just said "${text}" in your voice; don't say it again.`; /* the middle path: Ara says the line herself, then carries on */
@@ -396,15 +397,15 @@ function ownWordsReadback(action, d, who) { const first = who.split(" ")[0];
 const PLAN_KEYS = ["installments", "frequency", "firstAmount", "firstDue"];
 function planSpoken(d) {
   const n = Math.max(1, Math.round(toNum(d.installments) || 1)), total = toNum(d.amount), fa = toNum(d.firstAmount), due = d.firstDue ? dateSpoken(d.firstDue) : "";
-  const first = n > 1 && (!fa || fa === total) ? Math.round(total / n) : fa || total; /* a first payment equal to the total is the one-payment prefill, not this plan */
-  if (n === 1) return `one payment${first ? " of " + money(first) : ""}${due ? ", due " + due : ""}`;
+  const rows = scheduleOf(d), first = rows.length ? rows[0].amount : fa || total; /* the first installment as the schedule preview lays it out (guide item 6.7) */
+  if (n === 1) return `one payment${first ? " of " + moneyC(first) : ""}${due ? ", due " + due : ""}`;
   const fq = d.frequency && d.frequency !== "One payment" ? String(d.frequency).toLowerCase() + " " : "";
-  return `${n} ${fq}payments${first ? " of " + money(first) : ""}${due ? `, the first due ${due}` : ""}`;
+  return `${n} ${fq}payments${first ? " of " + moneyC(first) : ""}${due ? `, the first due ${due}` : ""}`;
 }
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
-  A.fields.filter(f => !f.fixed && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
-    if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k))) return;
+  A.fields.filter(f => !f.fixed && shownWhen(f, d) && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
+    if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k)) || (f.k === "status" && v === "Held")) return; /* Held is the report's default: not said */
     if (f.k === R.alwaysAsk) { out.push(v ? "substantive" : "not substantive"); return; } // always said: it decides whether the opportunity can move on
     if (f.type === "bool") { if (v && !dflt.includes(f.k)) out.push(f.label); return; }
     if (f.type === "area") { out.push(`${optLabel(f)} noted`); return; } // long text is on the form; reading it out made the read-back about 13 s (Oct 24)
@@ -429,7 +430,7 @@ const formName = (A) => A.title.toLowerCase().replace(/ · /, ", ").replace(/\?$
 const REQ_Q = {
   "contact.first": (w) => "What's their first and last name?", "contact.last": (w) => "And their last name?",
   "interaction.date": () => "When was it, and was it in person, a phone call, a video call, an email, or an event?", "ask.date": () => "When was the ask made, and was it in person, a phone call, a video call, an email, or an event?",
-  "interaction.summary": () => "What happened? A sentence or two.", "ask.summary": () => "How did it go? A sentence or two.",
+  "interaction.summary": () => "What happened? A sentence or two.", "interaction.outcome": () => OUTCOME_Q, "ask.summary": () => "How did it go? A sentence or two.",
   "plan.fund": () => entityListHeard() ? "Which entity?" : `The entities: ${ENTITY_LIST_SPOKEN()} Which entity?`, /* the list is read every time the question is asked afresh (Oct 30), the campaign follows on its own */ "plan.plannedDate": () => "When is the planned ask date, and for how much?",
   "ask.amount": (w, d) => d.fund ? "How much was the ask?" : "How much was the ask, and for which entity?", "ask.response": () => "What was the response: accepted, countered, declined, or still waiting?",
   "response.response": () => "What was the answer: accepted, countered, or declined?", "response.date": () => "When did you hear?",
@@ -441,12 +442,6 @@ const REQ_Q = {
   lostReason: () => "What was the reason?", reason: () => "What's the reason?", campaign: (w, d) => campaignQ(d), fund: () => { const hits = typeof matchEntity === "function" ? matchEntity(officerLines(1)[0] || "").hits : [];
     return hits.length > 1 && hits.length <= 6 ? `Which one: ${hits.join(", ")}?` : "Which entity?"; }, email: (w) => `What's ${w}'s email address?`, mobile: (w) => `What's ${w}'s mobile number?`
 };
-// a contact with neither an email nor a mobile: the app's own question for the one it needs (6:58 PM call, Oct 29: after a reconnect the app said "that's everything the form needs" with no email or mobile on the form, and Ara had asked for them in her own words)
-function oneOfQuestion(action, d) {
-  const one = voiceRule(action).needsOneOf; if (!one || !one.every(k => optEmpty(d[k]))) return "";
-  const who = (d && d.first) || "them", noEmail = typeof officerSaidNone === "function" && officerSaidNone("email"), noMobile = typeof officerSaidNone === "function" && officerSaidNone("mobile");
-  return noEmail && !noMobile ? `What's ${who}'s mobile number?` : noMobile && !noEmail ? `What's ${who}'s email address?` : `What's ${who}'s email address or mobile number?`;
-}
 /* the amount alone, once the entity of its pair is on the form: Ara asks it, the app checks (Pat's Pennsylvania C4 loop, Oct 31: the pair question went out
    again and again after only the entity was given; Carverhill, Nov 1: no new app lines) */
 const HALF_PAIR_Q = /^How much (was the ask|is the pledge|is the gift)\?$/;
@@ -491,7 +486,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
       return; }
   const A = ACTIONS[V.action];
   // the optional questions are still going (Oct 24: Ara jumped to the read-back before the amount and notes)
-  const lastSaid = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
+  const lastSaid = (officerLines(1)[0] || "");
   if (V.opt && V.opt.cur && optNext() && !(lastSaid && (hfYes(lastSaid) || /\bsave\b/i.test(lastSaid)))) { const st = optNext(); /* the officer can save at any optional question (the policy); Ara jumping ahead on her own still waits */
     V.opt.cur = st.k;
     toolReply(callId, { ok: false, saved: false, field: st.k, ask_exactly: `Not yet, a couple of questions first. ${optQuestion(st, optWho())}`, error: "The optional questions aren't finished; the app asked the next one. After the answer, call optional_fields with step answer (or skip or stop)." });
@@ -505,8 +500,16 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
     if (v === null) { toolReply(callId, { ok: false, saved: false, field: "substantive", error: "Not read back yet: whether it was substantive is still unanswered.", status: `Not read back yet. ${askSubstantive(lead)}`, next: "After the answer, call show_interaction_draft with substantive true or false." }); return; }
     const cur = readDraft(); cur.substantive = v; V.fromVoice.add("substantive"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `substantive ${v}, from the officer's words`);
   }
+  if (outcomeDue(V.action, readDraft())) { const lines = officerLines(1), hit = OUTCOMES.find(o => optionAnswered(o, lines.map(l => wordsForList("outcome", l)), askedBefore(1))); /* Ara answered the outcome question with save_form (like the next step, Dec 11) */
+    if (hit) { const cur = readDraft(); cur.outcome = hit; V.fromVoice.add("outcome"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `outcome ${hit}, from the officer's words`); } }
+  if (outcomeDue(V.action, readDraft())) { act("step", "Not read back yet: the outcome is still unanswered; Ara asks it"); sayWatch(OUTCOME_Q, `Ask exactly: "${OUTCOME_Q}"`);
+    toolReply(callId, { ok: false, saved: false, field: "outcome", error: "Not read back yet: the outcome is still unanswered.", status: `Not read back yet. ${lead ? `First say: "${lead.replace(/"/g, "'")}" ` : ""}Ask exactly: "${OUTCOME_Q}"`, next: "After the answer, call show_interaction_draft with the outcome." }); return; }
+  // a yes to "Is the next step X?" counts when Ara answers it with save_form instead of the draft tool (Brad, Dec 11: the step was dropped and asked for again)
+  const nc = takeNextConfirm(V.action);
+  if (nc) { const cur = readDraft(); cur.nextStep = nc.nextStep; if (normDate(nc.nextDue)) cur.nextDue = normDate(nc.nextDue);
+    ["nextStep", "nextDue"].forEach(k => V.fromVoice.add(k)); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `next step "${nc.nextStep}": the officer said yes to it`); }
   { const d = readDraft(); if (wantsNextStep(V.action, d, V.target) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)) && !V.nextSkipped) {
-    if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9);
+    if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = (officerLines(1)[0] || "");
       const fa = V.askedFollow ? followAnswer(last) : null;
       if (V.askedFollow && fa === "yes") { const cur = readDraft(); cur.nextStep = s.text; cur.nextDue = s.due; V.fromVoice.add("nextStep"); V.fromVoice.add("nextDue"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `follow-up task "${s.text}" by ${fmtDate(s.due)}, the officer said yes to the suggestion`); }
       else if (V.askedFollow === "own" || fa === "no") { V.askedFollow = "own";
@@ -516,7 +519,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
       else { V.askedFollow = true;
         toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${FOLLOW_Q(V.target)}`, error: `Not read back yet: the app asked the officer whether to use the suggested follow-up task "${s.text}" due ${s.due}, yes or no. If they say yes (any short answer that isn't a no), call the draft tool with exactly that nextStep and nextDue ${s.due}; if they say no, the app asks for their own words and date, use those.` });
         return; } }
-    else { nextAnswerByAra(); const last = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9), na = V.askedNext ? followAnswer(last) : null; /* the same yes-or-no rule as the follow-up suggestion */
+    else { nextAnswerByAra(); const last = (officerLines(1)[0] || ""), na = V.askedNext ? followAnswer(last) : null; /* the same yes-or-no rule as the follow-up suggestion */
       if (V.askedNext && na === "no") { V.nextSkipped = true; act("step", "The officer said no to setting a next step now: the report goes on without one"); }
       else if (V.askedNext === "own" || na === "yes") { V.askedNext = "own";
         toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${NEXT_OWN_Q}`, error: "Not read back yet: the officer said yes to setting the next step, so the app asked what the step is and when it's due. After the answer, call the draft tool with nextStep and nextDue in their words." });
@@ -643,10 +646,8 @@ function formPosition() {
   if (V.opt && V.opt.cur) { const st = optSteps().find(x => x.k === V.opt.cur); if (st) return { where: `The optional questions for the "${A.title}" form are at "${label(st.k)}" (the earlier ones are done); the app asks it again itself.`, ask: optQuestion(st, optWho(), V.opt.only === st.k) }; }
   if (V.choice === "saveOrOpt") return { where: `Every required field of the "${A.title}" form is in; the app asked whether to save it or add the optional details first, and asks again itself.`, ask: `That's everything the ${formName(A)} form needs. Save it, or add the optional details first?` };
   if (voiceRule(V.action).alwaysAsk === "substantive" && V.askedSubst && !V.fromVoice.has("substantive")) return { where: "Whether the interaction was substantive is still unanswered.", ask: SUBST_Q };
-  const needF = (A.fields || []).filter(f => f.req && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
+  const needF = (A.fields || []).filter(f => ((f.req && shownWhen(f, d)) || (voiceRule(V.action).requiredWhen || (() => []))(d).includes(f.k)) && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
   if (need.length) return { where: `The "${A.title}" form still needs: ${need.join(", ")}; the app asks for the first of those itself.`, ask: reqQuestion(V.action, needF, d) };
-  { const q = oneOfQuestion(V.action, d); if (q) return { where: `The "${A.title}" form still needs an email or a mobile; the app asks for it itself.`, ask: q }; }
-  { const one = voiceRule(V.action).needsOneOf; if (one && !V.askedOther && one.some(k => optEmpty(d[k]))) { const who = d.first || "them", e = optEmpty(d.email); return { where: `The "${A.title}" form has one of email and mobile; the app asks once for the other itself.`, ask: `Do you have ${e ? "an email address" : "a mobile number"} for ${who} too?`, arm: () => { V.askedOther = true; } }; } }
   // every required field is in: the form still has a question, the same one the form flow would ask next (1:14 PM call, Oct 29: an empty question here
   // made the reconnect say "Could you say that again?", and Ara guessed "that" from two forms earlier). One rule for every form.
   // (arm() puts the form in the state that question implies; only the caller that actually asks it calls arm, the status readers don't)
@@ -676,9 +677,8 @@ const lastQuestionOf = (s) => { const q = (String(s || "").match(/[^.?!]*\?/g) |
 function formIntro() { if (!V || !ACTIONS[V.action]) return ""; const A = ACTIONS[V.action], who = V.target && V.target.contact ? V.target.contact.first : V.action === "contact" ? (readDraft().first || "") : ""; return `We're on the ${formName(A)}${who ? " for " + who : ""}.`; }
 // "What fields are left?": the app answers with the list itself, in one scripted line (Jacqueline's call, Oct 27: Ara's answer was vague)
 function fieldsLeft() {
-  const A = ACTIONS[V.action], d = readDraft(), fields = (A.fields || []).filter(f => !f.fixed && f.type !== "bool" && !(f.when && !d[f.when]));
+  const A = ACTIONS[V.action], d = readDraft(), fields = (A.fields || []).filter(f => !f.fixed && f.type !== "bool" && shownWhen(f, d));
   const req = fields.filter(f => f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase()), opt = fields.filter(f => !f.req && fieldBlank(f, d[f.k])).map(f => f.label.toLowerCase());
-  { const one = voiceRule(V.action).needsOneOf; if (one && one.every(k => optEmpty(d[k]))) req.push("an email or a mobile"); }
   if (oppNeedsCampaign(V.action, d)) req.push("the campaign");
   if (voiceRule(V.action).alwaysAsk === "substantive" && !V.fromVoice.has("substantive")) req.push("whether it was substantive");
   const list = (xs) => xs.join(", ").replace(/, ([^,]*)$/, " and $1"), title = formName(A);

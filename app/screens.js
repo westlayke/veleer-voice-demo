@@ -1,9 +1,32 @@
 "use strict";
 // Citizens VCRM demo: screens, phone calls and task statuses. Loaded in order by the page; all files share one scope.
 /* ---------- screens ---------- */
-const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; S.screen = s; save(); render(); window.scrollTo(0, 0); };
+const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; G.fromSearch = s !== "contact" && s !== "opp" ? null : S.screen === "search" ? S.sel[s] : G.fromSearch; /* the record opened from the search results */ if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
+// the computer top row's tabs (Carverhill, Dec 11): Home, then a tab for each record opened, which goes when its × is clicked, as SpiceCRM's own tabbed navigation works
+const REC_TABS_MAX = 6;
+const dropRecTab = (s, id) => (S.recTabs = (S.recTabs || []).filter(x => !(x.s === s && x.id === id)));
+function addRecTab(s, id) { const t = dropRecTab(s, id); t.push({ s, id }); if (t.length > REC_TABS_MAX) t.shift(); }
+const recTabName = (t) => { if (t.s === "contact") { const c = contactById(t.id); return c && `${c.last}, ${c.first}`; } const o = S.opps.find(x => x.id === t.id); return o && o.name; };
+function recTabs() {
+  return (S.recTabs || []).map(t => { const name = recTabName(t); if (!name) return ""; const on = S.screen === t.s && S.sel[t.s] === t.id;
+    return `<span class="gtab rtab${on ? " on" : ""}" data-s="${t.s}" data-id="${t.id}"><button type="button" data-act2="rtab" data-s="${t.s}" data-id="${t.id}" title="${esc(name)}"${on ? ' aria-current="page"' : ""}>${esc(name)}</button><button type="button" class="rtx" data-act2="rtabx" data-s="${t.s}" data-id="${t.id}" aria-label="Close ${esc(name)}">×</button></span>`; }).join("") + `<button type="button" class="gtab gmore" data-act2="rtabmore" aria-haspopup="menu" hidden>More (<b></b>) ▾</button>`;
+}
+/* tabs that don't fit (Carverhill, Dec 12): names shorten with "…" first (CSS), then the oldest move into More (N) ▾; the search box keeps
+   its width. Opening one from More makes it the newest, so it comes back into the row */
+function fitRecTabs() {
+  const nav = document.querySelector(".gtabs"), more = nav && nav.querySelector(".gmore"); if (!more) return;
+  const tabs = [...nav.querySelectorAll(".rtab")]; tabs.forEach(t => { t.hidden = false; }); more.hidden = true;
+  for (const t of tabs) { if (nav.scrollWidth - nav.clientWidth <= 1) break; /* widths round: 1 px is not an overflow */ if (!t.classList.contains("on")) { t.hidden = true; more.hidden = false; } } /* More shows first, so its own width counts */
+  more.querySelector("b").textContent = tabs.filter(t => t.hidden).length;
+}
+let fitFrame = 0; window.addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(fitRecTabs); }); /* once a frame while a window is dragged */
+if (document.fonts) document.fonts.ready.then(fitRecTabs); /* names measured in the real font, not the fallback */
+const openRecTab = (s, id) => { S.sel[s] = id; go(s); };
+function moreTabs(btn) {
+  popMenu(btn, "More open records", [...document.querySelectorAll(".gtabs .rtab[hidden]")].map(t => [recTabName(t.dataset), () => afterNet(null, () => openRecTab(t.dataset.s, t.dataset.id))]));
+}
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
-const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings" }; // iPhone-style back button shows where it goes
+const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // iPhone-style back button shows where it goes
 // Christmas mode: a wreath in the top row on Home, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
 const WREATH = '<span class="wreath" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="19" r="12" fill="none" stroke="#1f6b39" stroke-width="7"/><circle cx="20" cy="19" r="12" fill="none" stroke="#3f9a55" stroke-width="3" stroke-dasharray="2 4"/><g fill="#d4202f"><circle cx="11" cy="13" r="1.8"/><circle cx="29" cy="12" r="1.8"/><circle cx="31" cy="24" r="1.8"/><circle cx="9" cy="25" r="1.8"/></g><path d="M20 31l-6 6 2-8zM20 31l6 6-2-8z" fill="#c62f3b"/><circle cx="20" cy="30.5" r="2.6" fill="#e0303e"/></svg></span>';
 // Spooky mode's skeleton visitor: an original drawing (a tall, thin skeleton in a pinstripe suit with a bat bow tie), not a licensed character (Carverhill asked for a Jack Skellington picture on Oct 26; the retailer's product photo can't go in a public app)
@@ -26,15 +49,19 @@ const ICON = (p, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"
 const TABS = [["home", "Home", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'], ["contacts", "Contacts", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', "contact"],
   ["board", "Opportunities", '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>', "opp"], ["tasks", "Tasks", '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>']];
 const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
-const micBtn = () => `<button class="micbtn ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
+/* keyboard-only trial (Carverhill, Dec 12): a tap on a greyed voice control says so instead of starting a conversation; Prepare on meetings stays active, and its call can be ended from the mic */
+const VOICE_CTRLS = ".vc, .vsec"; /* .vc marks every voice control (app.css greys them) */
+window.addEventListener("click", (e) => { if (voiceOff() && !G.live && e.target.closest(VOICE_CTRLS)) { e.preventDefault(); e.stopImmediatePropagation(); toast(VOICE_OFF_NOTE); } }, true);
+const micBtn = () => `<button class="micbtn vc ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
 function topbar(title, back, home) {
   if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
-  const w = wide(), n = w ? attentionItems().length : 0;
+  else if (G.fromSearch && G.fromSearch === S.sel[S.screen]) back = "search"; /* opened from the search results: Back returns to them */
+  const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
-    ${w ? `<nav class="gtabs" aria-label="Modules">${TABS.map(t => { const on = tabOn(t); return `<button type="button" class="gtab${on ? " on" : ""}" data-go="${t[0]}"${on ? ' aria-current="page"' : ""}>${t[1]}</button>`; }).join("")}</nav>` : ""}
-    <button type="button" class="gsearch" data-act2="gsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<span>${w ? "Search everything" : "Search"}</span></button>
-    ${w ? micBtn() + `<button type="button" class="gbadge" data-go="home" aria-label="Needs attention: ${n}">!${n ? `<i>${n}</i>` : ""}</button>` : ""}
+    ${w ? `<nav class="gtabs" aria-label="Home and open records"><button type="button" class="gtab${S.screen === "home" ? " on" : ""}" data-go="home"${S.screen === "home" ? ' aria-current="page"' : ""}>Home</button>${recTabs()}</nav>` : ""}
+    <form class="gsearch" role="search">${ICON('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 16)}<input id="gsIn" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="${w ? "Search everything" : "Search"}" value="${S.screen === "search" ? esc(S.q || "") : ""}"></form>
+    ${w ? micBtn() : ""}<button type="button" class="gbadge" data-act2="ofilt" data-v="review" aria-label="Awaiting my review: ${n}">${ICON('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 16)}${n ? `<i>${n}</i>` : ""}</button>
     ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
     <button type="button" class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>${add}</div>`;
   const backBtn = back ? `<button class="back" data-go="${back}" aria-label="Back to ${BACK_NAMES[back] || "previous screen"}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>${(BACK_NAMES[back] || "").length > 9 ? "Back" : (BACK_NAMES[back] || "Back")}</span></button>` : "";
@@ -52,40 +79,23 @@ function menuModal() {
     ${item('data-mfn="flow"', "How the process works", '<path d="M4 6h10M4 12h16M4 18h7"/>')}
     ${item('data-mfn="share"', "Share this proof of concept", '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/>')}</aside></div>`;
   const close = () => { h.innerHTML = ""; };
-  h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); go(b.dataset.mgo); });
+  h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); goNet(null, b.dataset.mgo); });
   const fns = { help: helpModal, flow: () => { S.flowBack = BACK_NAMES[S.screen] ? S.screen : "home"; go("flow"); }, share: shareDemo };
   h.querySelectorAll("[data-mfn]").forEach(b => b.onclick = () => { close(); fns[b.dataset.mfn](); });
 }
-// the top row's search: contacts and opportunities by name, every word typed must match
-function searchModal() {
-  const h = document.getElementById("modal");
-  h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal gsmodal" role="dialog" aria-modal="true" aria-label="Search">${HELP_X}
-    <input id="gsIn" class="search" type="search" placeholder="Search contacts and opportunities" autocomplete="off"><div id="gsOut"></div></div></div>`;
-  const inp = document.getElementById("gsIn"), out = document.getElementById("gsOut");
-  const show = () => { const ws = inp.value.trim().toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.toLowerCase().includes(x));
-    const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
-    const grp = (head, list, row) => list.length ? `<div class="qa-h">${head}</div>${list.map(row).join("")}` : "";
-    out.innerHTML = !ws.length ? `<div class="empty">Type a name.</div>` : (grp("Contacts", cs, c => `<button type="button" class="gsrow" data-gc="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
-      + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-go2="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`)) || `<div class="empty">Nothing matches.</div>`; };
-  inp.oninput = show; show(); inp.focus();
-  out.onclick = (e) => { const c = e.target.closest("[data-gc]"), o = e.target.closest("[data-go2]"); if (!c && !o) return; h.innerHTML = "";
-    if (c) { S.sel.contact = c.dataset.gc; go("contact"); tellPicked("contact"); } else { S.sel.opp = o.dataset.go2; go("opp"); tellPicked("opp"); } };
-}
-const SAY_GROUPS = [
-  { tone: "look", lines: ["What are my open tasks?"] },
-  { tone: "people", lines: ["Add a contact", "Log a meeting"] },
-  { tone: "pipe", lines: ["Plan an ask", "Record an ask"] },
-  { tone: "money", lines: ["Record a pledge", "Record a gift"] },
-  { tone: "giving", lines: ["What has Ruth given?", "Elena's last gift?"] },
-  { tone: "look", lines: ["Explain the process", "Review FAQ", "My opportunities"] }
-];
-// Home shows the first few options; "More ideas" opens the rest
-const SAY_FIRST = ["What are my open tasks?", "Add a contact", "Log a meeting", "Plan an ask", "Record a pledge", "What has Ruth given?"];
-function sayList() {
-  const pill = (g, line) => `<button type="button" class="sp t-${g.tone}" data-say="${esc(line)}"><span class="spm">${mic(12)}</span>${esc(line)}</button>`;
-  const all = SAY_GROUPS.flatMap(g => g.lines.map(line => ({ g, line })));
-  const first = SAY_FIRST.map(l => all.find(x => x.line === l)).filter(Boolean), rest = all.filter(x => !SAY_FIRST.includes(x.line));
-  return `<div class="saypills">${first.map(x => pill(x.g, x.line)).join("")}${S.sayMore ? rest.map(x => pill(x.g, x.line)).join("") : ""}<button type="button" class="sp more" data-act2="saymore" aria-expanded="${S.sayMore ? "true" : "false"}">${S.sayMore ? "Fewer ideas" : `More ideas (${rest.length})`}</button></div>`;
+// the top row's search, as in SpiceCRM (Carverhill, Dec 11): type in the field, press Enter or the keyboard's Search key, and the screen below
+// becomes the results list. Contacts and opportunities by name; every word typed must match.
+document.addEventListener("submit", (e) => { if (!e.target.matches(".gsearch")) return; e.preventDefault();
+  const q = e.target.querySelector("input").value.trim(); if (!q) return;
+  if (S.screen !== "search") S.searchBack = BACK_NAMES[S.screen] ? S.screen : "home";
+  document.activeElement.blur(); afterNet(e.target, () => { S.q = q; go("search"); }); });
+function searchScreen() {
+  const ws = (S.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.includes(x));
+  const cs = S.contacts.filter(c => hit(contactSearchText(c))), os = S.opps.filter(o => hit(oppSearchText(o)));
+  const grp = (head, list, row) => list.length ? `<div class="qa-h">${head} (${list.length})</div>${list.map(row).join("")}` : "";
+  const body = grp("Contacts", cs, c => `<button type="button" class="gsrow" data-contact="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
+    + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-opp="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`);
+  return `${topbar("Search results", S.searchBack || "home")}<main class="gsres"><p class="gsfor">Results for <b>${esc(S.q || "")}</b></p>${body || `<div class="empty">Nothing matches. Search finds contacts and opportunities by name.</div>`}</main>`;
 }
 const APP_BTN = (px) => `<img src="apple-touch-icon-v5.png" alt="" class="appbtn" style="width:${px}px;height:${px}px">`;
 const SAVE_TITLE = `Add Citizens VCRM to your Home Screen`;
@@ -185,7 +195,7 @@ function showQR(copyFailed) {
   const sc = document.createElement("script"); sc.src = "qrcode.js"; sc.onload = draw;
   sc.onerror = () => toast("Couldn't load the QR code. Check the connection."); document.head.appendChild(sc);
 }
-// the ? next to "Say things like…": a short how-to with a clear way out (× at the top, Close at the bottom, tap outside, or Esc)
+// How to talk to the assistant (menu): a short how-to with a clear way out (× at the top, Close at the bottom, tap outside, or Esc)
 function helpModal() {
   const h = document.getElementById("modal");
   h.innerHTML = `<div class="scrim center" data-helpx="1"><div class="wmodal hmodal" role="dialog" aria-modal="true" aria-labelledby="hmTitle">
@@ -195,7 +205,6 @@ function helpModal() {
       <li>Say what you want, like <b>“Log a meeting with Ruth”</b> or <b>“What are my open tasks?”</b> You can interrupt at any time.</li>
       <li>${esc(botName())} fills in the form on screen. Check it, then tap <b>Save</b>.</li>
       <li>Tap the mic again to hang up. After ${(IDLE_MS - IDLE_ASK_BEFORE_MS) / 1000} seconds of quiet ${esc(botName())} asks whether to hang up; say no to carry on. With no answer the call ends at ${IDLE_MS / 1000} seconds (${IDLE_FORM_MS / 1000} with a form open).</li></ol>
-    <p class="wl-hint">Tap any option under “Say things like…” to get started with that request.</p>
     <button type="button" class="btn blue" data-helpx="1">Close</button></div></div>`;
 }
 document.addEventListener("click", (e) => { const x = e.target.closest("[data-helpx]"); if (!x) return; if (x.classList.contains("scrim") && e.target !== x) return; document.getElementById("modal").innerHTML = ""; });
@@ -205,12 +214,12 @@ function welcomeModal() {
   const h = document.getElementById("modal");
   if (S.seenWelcome && S.settings.seenPrivacy && S.settings.userName) { h.innerHTML = ""; return; } // phones that saw the welcome before activity logging see it once more, for the notice
   // first visit: one big mic, so the first tap starts the assistant, which asks for the first name (phones need a tap before sound or the mic)
-  if (!S.settings.userName && !WELCOME_FULL) {
+  if (!S.settings.userName && !WELCOME_FULL && !voiceOff()) { /* the keyboard trial starts on the typed name */
     h.innerHTML = `<div class="scrim center"><div class="wmodal wl-start" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
       <img src="logo-v6.png" alt="Citizens Alliance" class="wl-logo">
       <h2 id="wmTitle">Meet your new voice assistant!</h2>
       <p>You're a gift officer at Citizens Alliance. Tap the mic and ${esc(botName())} will introduce itself and ask your first name.</p>
-      <button type="button" class="wl-mic big" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
+      <button type="button" class="wl-mic big vc" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
       <div class="wl-tap">Tap to start</div>
       <p class="wl-priv">Conversations and taps are saved to improve the proof of concept. Details in Settings.</p>
       <button type="button" class="btn quiet" data-act5="typename">I'd rather type my name</button></div></div>`;
@@ -224,7 +233,7 @@ function welcomeModal() {
     <div class="wl-err" id="wlErr" hidden>Please enter your first name.</div>
     <button class="btn blue" data-act4="welcome-ok">Start</button>
     <p class="wl-priv">This proof of concept saves when you open the app, what you say to the assistant and its replies, what you tap, and what is in each form when you tap Save, how well your connection to the voice service holds up during a conversation, with your first name, a random ID for this phone and your rough location (city), to improve the proof of concept. Your exact location is added to the notes about the voice line only if you turn that on in Settings. No audio is kept. Kept for 90 days.</p>
-    <div class="wl-links"><button type="button" class="linkbtn" data-act4="voice">${mic(14)} Say it instead</button><button type="button" class="linkbtn" data-act2="share">Share this proof of concept</button></div></div></div>`;
+    <div class="wl-links"><button type="button" class="linkbtn vc" data-act4="voice">${mic(14)} Say it instead</button><button type="button" class="linkbtn" data-act2="share">Share this proof of concept</button></div></div></div>`;
   setTimeout(() => { const el = document.getElementById("wlName"); if (el && el.value !== (S.settings.userName || "")) el.value = S.settings.userName || ""; }, 300); // browsers may autofill an old name
 }
 /* "Hey Ara" start-up address (Carverhill, Oct 25): the app's address ending in #call, for an iPhone Shortcut run by a Vocal Shortcut ("Hey Ara").
@@ -233,13 +242,13 @@ const CALL_URL = () => location.origin + location.pathname + "#call";
 function callLink() {
   if (!/[#&]call\b/.test(location.hash || "")) return false;
   history.replaceState(null, "", location.pathname + location.search); // a reload or Back doesn't ask again
-  if (G.live || !S.settings.userName) return false; // already talking, or the first visit (its welcome has the big mic already)
+  if (G.live || !S.settings.userName || voiceOff()) return false; // already talking, or the first visit (its welcome has the big mic already)
   act("open", "Opened with the Hey Ara start-up address (#call)");
   document.getElementById("modal").innerHTML = `<div class="scrim center"><div class="wmodal wl-start" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
       <img src="logo-v6.png" alt="Citizens Alliance" class="wl-logo">
       <h2 id="wmTitle">Talk to ${esc(botName())}</h2>
       <p>Tap the mic and ${esc(botName())} is listening.</p>
-      <button type="button" class="wl-mic big" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
+      <button type="button" class="wl-mic big vc" data-act4="voice" aria-label="Tap to start talking">${mic(40)}</button>
       <div class="wl-tap">Tap to start</div>
       <button type="button" class="btn quiet" data-act5="notnow">Not now</button></div></div>`;
   return true;
@@ -272,11 +281,13 @@ const ALERT_LINES = {
   pledge: { todo: (x) => `${x.first} agreed to give. Record the pledge.`, say: (x) => `${x.who} agreed to give${x.amt ? " " + x.amt.trim() : ""}: record the pledge.` },
   awaiting: { todo: (x) => `No reply to your ${x.amt}ask for ${x.days} days. Follow up with ${x.first}?`, say: (x) => `No reply from ${x.who} to your ${x.amt}ask for ${x.days} days: follow up.` },
   passed: { todo: (x) => `The planned date for your ${x.amt}ask has passed. Make the ask or set a new date.`, say: (x) => `${x.who}'s ${x.amt}planned ask was due ${x.date}: make the ask or set a new date.` },
+  review: { todo: (x) => `${x.by} assigned ${x.first}'s opportunity to you. Accept or decline?`, say: (x) => `${x.by} assigned ${x.who}'s opportunity to you: accept or decline it.` },
   planned: { todo: (x) => `Your ${x.amt}ask to ${x.first} is coming up. Get ready.`, say: (x) => `Your ${x.amt}ask to ${x.who} is planned for ${x.date}.` }
 };
 function oppAlert(o) {
   const a = latestAsk(o), c = contactById(o.contactId);
   if (o.stage === "Closed") return o.closed === "Lost" ? { tone: "warn", text: "Closed Lost" } : { tone: "ok", text: "Closed Won" };
+  if (awaitingReview(o)) return { tone: "warn", text: "Awaiting review", act: true, kind: "review" };
   if (readyForCultivation(o)) return { tone: "ok", text: "Ready for Cultivation", act: true, kind: "ready" };
   if (o.stage === "Ask Made" && agreed(a)) return { tone: "warn", text: "Pledge to record", act: true, kind: "pledge" };
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) return { tone: "ok", text: "Gift to follow" };
@@ -287,7 +298,7 @@ function oppAlert(o) {
 // the alert's to-do line (Home) or spoken line (the next-step offer, Needs attention read out), from the table
 function alertLine(o, al, which) {
   if (!al) return ""; const a = latestAsk(o), c = contactById(o.contactId), row = ALERT_LINES[al.kind]; if (!row) return which === "say" ? `${o.name}: ${al.text.replace(/\.$/, "")}.` : "";
-  return row[which]({ first: c ? c.first : "them", who: c ? nameOf(c) : o.name, amt: a ? money(a.amount) + " " : "", days: al.days, date: a ? fmtDate(a.plannedDate) : "" });
+  return row[which]({ first: c ? c.first : "them", who: c ? nameOf(c) : o.name, amt: a ? money(a.amount) + " " : "", days: al.days, date: a ? fmtDate(a.plannedDate) : "", by: o.assignedBy });
 }
 const alertTodo = (o, al) => alertLine(o, al, "todo"), alertSay = (o, al) => alertLine(o, al, "say");
 // what moves an opportunity to its next stage: a checklist on the record, one "Next:" line in the list, and the assistant's summary
@@ -295,11 +306,12 @@ function nextStep(o) {
   if (!o || o.stage === "Closed") return null;
   const c = contactById(o.contactId), a = latestAsk(o), first = c ? c.first : "them", today = todayISO();
   const days = (iso) => Math.round((new Date(iso) - new Date(today)) / 864e5);
+  if (awaitingReview(o)) return { to: "Cultivation", items: [{ st: "next", need: "Accept or decline the assignment", sub: `${o.assignedBy} assigned it to you. Nothing else happens on it until you accept.` }], line: "accept or decline it" };
   if (o.stage === "Qualification") {
     const rated = !!(c && c.capacity), talked = !!(c && subCount(c)), d = o.defer && deferActive(o);
     const items = [
       { st: rated ? "yes" : "no", need: "A capacity rating", sub: rated ? `Rated ${c.capacity} · ${CAPACITY[c.capacity]}` : `To do: rate ${first} on their record, or when you log a meeting.` },
-      { st: talked ? "yes" : "no", need: "A substantive interaction", sub: talked ? `${subCount(c)} logged` : "To do: log a real conversation with them about the relationship or the gift." },
+      { st: talked ? "yes" : "no", need: "A substantive interaction", sub: talked ? `${subCount(c)} logged` : "To do: log an interaction with them that advanced the relationship." },
       { st: rated && talked ? (d ? "no" : "next") : "wait", need: "You confirm the move", sub: !(rated && talked) ? "Once the two above are done." : d ? `Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${o.defer.reason}` : "Tap Move to Cultivation, or defer with a reason." } ];
     const line = !rated ? `rate ${first}` : !talked ? "log a substantive interaction" : d ? `deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}` : "confirm the move to Cultivation";
     return { to: "Cultivation", items, line, warn: false };
@@ -315,14 +327,8 @@ function nextStep(o) {
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) { const due = o.pledge.firstDue, late = due && due < today;
     return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Outright gift agreed: ${money(o.pledge.amount)}`, sub: `At the ask on ${fmtDate(o.pledge.confirmedDate)}` }, { st: late ? "no" : "next", need: "Record the gift", sub: `Follow up by ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift when it arrives; it closes the opportunity as Closed Won.` }], line: `record the gift (${money(o.pledge.amount)} agreed)` }; }
   if (o.stage === "Commitment" && o.pledge) { const due = o.pledge.firstDue, late = due && due < today;
-    return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Pledge recorded: ${money(o.pledge.amount)}`, sub: `Confirmed by ${o.pledge.confirmedBy || "the investor"}` }, { st: late ? "no" : "next", need: "Record the first gift on the pledge", sub: `${money(o.pledge.firstAmount)} due ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift closes the opportunity as Closed Won.` }], line: `record the first gift on the pledge (due ${fmtDate(due)})` }; }
+    return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Pledge recorded: ${money(o.pledge.amount)}`, sub: `Confirmed by ${o.pledge.confirmedBy || "the investor"}` }, { st: late ? "no" : "next", need: "Record the first gift on the pledge", sub: `${moneyC(o.pledge.firstAmount)} due ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift closes the opportunity as Closed Won.` }], line: `record the first gift on the pledge (due ${fmtDate(due)})` }; }
   return null;
-}
-function nextPanel(o) {
-  const n = nextStep(o); if (!n) return "";
-  const mark = { yes: "✓", no: "!", next: "→", wait: "·" };
-  return `<section class="panel nextp"><div class="ph"><h2>To reach ${esc(n.to)}</h2></div><ul class="gate inpanel">${n.items.map(x => `<li class="${{ next: "gnext", wait: "gwait" }[x.st] || x.st}"><span class="gk" aria-hidden="true">${mark[x.st]}</span><span>${esc(x.need)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></li>`).join("")}</ul>
-    <span class="flowlink" data-act2="flowat" data-stage="${esc(o.stage)}">How ${esc(o.stage)} works ›</span></section>`;
 }
 // a task's alert: the same pill on Home (Needs attention), the Tasks screen and the record screens
 const taskAlert = (t) => !t.done && t.due && t.due < todayISO() ? { tone: "bad", text: "Overdue" } : null; /* red: overdue (doc 2, Part 1) */
@@ -336,6 +342,8 @@ function attentionItems() {
     if (al && al.act) items.push({ kind: "opp", overdue: late(al), rank: rank(al), name: o.name, say: alertSay(o, al),
       html: `<div class="row tap" data-opp="${o.id}"><div class="t">${alertPill(al)}<div class="na-do">${esc(alertTodo(o, al))}</div><div class="s">${esc(o.name)}</div></div><span class="chev">${CHEV}</span></div>` });
   });
+  (S.meetings || []).filter(needsNotes).forEach(m => { const c = contactById(m.contactId); if (c) items.push({ kind: "task", overdue: false, rank: 1, name: m.title, say: `How did ${m.title.charAt(0).toLowerCase() + m.title.slice(1)} go?`,
+    html: `<div class="row tap" ${notesBtn(m, "Add notes for " + m.title)}><div class="t"><span class="alert warn">Needs notes</span><div class="na-do">How did ${esc(m.title.charAt(0).toLowerCase() + m.title.slice(1))} go?</div><div class="s">${fmtDate(m.date)} · ${esc(nameOf(c))}</div></div><span class="chev">${CHEV}</span></div>` }); });
   S.contacts.filter(oppReady).forEach(c => items.push({ kind: "contact", overdue: false, rank: 2, name: `${c.last}, ${c.first}`, say: `${nameOf(c)} is ready for an opportunity.`,
     html: `<div class="row tap" data-contact="${c.id}"><div class="t"><span class="alert ok">Ready for opportunity</span><div class="na-do">${esc(c.first)} meets every requirement. Create an opportunity?</div><div class="s">${esc(nameOf(c))} · capacity ${c.capacity}</div></div><span class="chev">${CHEV}</span></div>` }));
   S.tasks.filter(t => !t.done && t.due && t.due <= addDays(todayISO(), 7)).forEach(t => { const al = taskAlert(t);
@@ -364,20 +372,36 @@ function needsAttention() {
 // "Sun, Oct 25 · in 5 days"
 function dayLabel(iso) { const d = new Date(iso + "T12:00:00"), n = Math.round((new Date(iso) - new Date(todayISO())) / 864e5);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${fmtDate(iso)} · ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }
+// Upcoming meetings (guide, Fig 4): this week's meetings from Google Calendar, with how many invitees have accepted and the opportunity's stage, and Prepare (the meeting briefing)
 function upcomingPanel() {
-  const m = (S.meetings || []).filter(x => x.date >= todayISO()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3);
-  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">${m.length ? "next " + m.length : ""}</span></div>${m.length ? m.map(x => { const who = nameOf(contactById(x.contactId));
-    return `<div class="row tap" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div></div>${who ? `<button type="button" class="mtg-prep" data-act2="mtgprep" data-who="${esc(who)}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; }).join("") : `<div class="empty">No meetings booked. Say “Schedule a meeting with Ruth”.</div>`}</section>`;
+  const today = todayISO(), end = addDays(today, 7), m = (S.meetings || []).filter(x => x.date >= today && x.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const row = (x) => { const c = contactById(x.contactId), o = c && openOpp(c.id), acc = x.invited ? `<span class="${x.accepted >= x.invited ? "st-ok" : "st-warn"}">${x.accepted} of ${x.invited} accepted</span>` : "Invitation sent";
+    return `<div class="row tap mtg" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div><div class="s">${acc}${o ? " · " + esc(o.stage) : ""}</div></div>${c ? `<button type="button" class="mtg-prep" data-act2="mtgprep" data-who="${esc(nameOf(c))}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; };
+  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">this week · from Google Calendar</span></div>${m.length ? m.map(row).join("") : `<div class="empty">No meetings this week. Say “Schedule a meeting with Ruth”.</div>`}</section>`;
 }
-// example goals until the customer gives real ones
-const GOALS = { raised: 300000, asks: 12 };
+// My pipeline (guide, Fig 4): the officer's open opportunities by stage, with the potential total
+const PIPE_STAGES = STAGES.filter(st => st !== "Closed");
+function pipelinePanel() {
+  const open = myOpen(), n = PIPE_STAGES.map(st => open.filter(o => o.stage === st).length), top = Math.max(1, ...n), pot = open.reduce((t, o) => t + (o.potential || 0), 0);
+  return `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">${open.length} open · ${money(pot)} potential</span></div>
+    <div class="pipe">${PIPE_STAGES.map((st, k) => `<div class="prow tap" data-act2="ofilt" data-v="open"><span>${st}</span>${goalBar(n[k], top)}<b>${n[k]}</b></div>`).join("")}</div>
+    <button type="button" class="linkbtn pmore" data-act2="ofilt" data-v="open">Open the pipeline list</button></section>`;
+}
+const goalBar = (v, g) => `<div class="gbar"><span style="width:${Math.min(100, Math.round(v / g * 100))}%"></span></div>`;
+// My goals (guide, Fig 4): the quarter and the year to date, counted on what has been committed (pledges and commitments made in the period, and gifts that
+// came without one), and the pace: on track when the total is at least the goal's share of the time gone. Example goals until the customer gives real ones.
+const GOALS = { quarter: 150000, year: 600000 };
 function goalsPanel() {
-  const y = todayISO().slice(0, 4), raised = S.contacts.reduce((n, c) => n + givingOf(c).ytd, 0);
-  const asks = S.opps.reduce((n, o) => n + o.asks.filter(a => a.status !== "Planned" && String(a.askedOn || "").slice(0, 4) === y).length, 0);
-  const bar = (v, g) => `<div class="gbar"><span style="width:${Math.min(100, Math.round(v / g * 100))}%"></span></div>`;
-  return `<section class="panel"><div class="ph"><h2>My goals</h2><span class="meta">example goals · this year</span></div>
-    <div class="goals"><div class="tap" data-go="board"><div class="k">Raised</div><div class="v">${money(raised)} <small>of ${money(GOALS.raised)}</small></div>${bar(raised, GOALS.raised)}</div>
-    <div class="tap" data-go="board"><div class="k">Asks made</div><div class="v">${asks} <small>of ${GOALS.asks}</small></div>${bar(asks, GOALS.asks)}</div></div></section>`;
+  const today = todayISO(), y = today.slice(0, 4), q = quarterOf(today), got = { q: 0, y: 0 };
+  const add = (d, amt) => { if (!d || d > today || !d.startsWith(y)) return; got.y += amt; if (quarterOf(d) === q) got.q += amt; };
+  S.opps.forEach(o => o.pledge && add(o.pledge.confirmedDate, o.pledge.amount));
+  S.contacts.forEach(c => (c.gifts || []).forEach(g => !g.pledge && add(g.date, g.amount)));
+  const t = new Date(today + "T12:00:00"), qn = Number(q.slice(-1)), qEnd = new Date(t.getFullYear(), qn * 3 + 3, 1), yStart = new Date(t.getFullYear(), 0, 1);
+  const share = (t - yStart) / (new Date(t.getFullYear() + 1, 0, 1) - yStart), weeks = Math.max(0, Math.round((qEnd - t) / 6048e5)), onTrack = got.y >= GOALS.year * share;
+  const line = (k, v, g) => `<div class="gl"><div class="gk"><span>${k}</span><span>${money(v)} of ${money(g)}</span></div>${goalBar(v, g)}</div>`;
+  return `<section class="panel"><div class="ph"><h2>My goals · Q${qn + 1} ${y}</h2><span class="meta">committed basis · example goals</span></div>
+    <div class="goals">${line("Quarter", got.q, GOALS.quarter)}${line("Year to date", got.y, GOALS.year)}
+    <div class="gk"><span>Pace</span><span class="${onTrack ? "st-ok" : "st-warn"}">${onTrack ? "on track" : "behind"} · ${weeks} week${weeks === 1 ? "" : "s"} left in the quarter</span></div></div></section>`;
 }
 // Home (last on the page): a slim card pointing to the add-to-home-screen steps in Settings; gone once the app is opened from the home screen, or when closed with ×
 function addBtnCard() {
@@ -385,86 +409,119 @@ function addBtnCard() {
   if (standalone || S.settings.hideAddBtn) return "";
   return `<div class="addbtn-card" role="button" tabindex="0" data-act2="addbtn">${APP_BTN(40)}<div class="t"><b>Add Citizens VCRM to your Home Screen</b><span>Open Citizens VCRM like an app. Show me how</span></div><span class="chev">${CHEV}</span><button type="button" class="x" data-act2="addbtnx" aria-label="Hide this">×</button></div>`;
 }
+// Home (Carverhill, Dec 11: the earlier design back): stacked full-width panels, Needs attention, then Upcoming meetings, then My pipeline and My goals
+// side by side on a computer (one column on a phone)
 function homeScreen() {
-  const open = myOpen(), asked = open.reduce((n, o) => n + (o.stage === "Commitment" ? 0 : askedOf(o)), 0), pledged = open.reduce((n, o) => n + (o.pledge ? o.pledge.amount : 0), 0);
-  // the overview row sits at the bottom of Home
   const ov = `<section class="panel"><div class="ovrow"><div class="t"><b>From first contact to Closed Won</b><button type="button" class="linkbtn" data-act2="flowhome">See the stages</button></div>
-    <button class="btn blue" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
-  const say = `<section class="panel"><div class="ph"><h2>Say things like…</h2><button class="ph-help" data-act2="help" aria-label="How voice works">?</button></div>${sayList()}</section>`,
-    na = `<section class="panel"><div class="ph"><h2>Needs attention</h2></div>${needsAttention()}</section>`;
-  // a computer screen: Needs attention gets the wide left column, everything else sits on the right
-  if (wide()) return topbar("Home", null, true) + `<main class="home-wide">${xmasMode() ? NATIVITY : ""}<div class="hcol">${na}${ov}</div><div class="hcol">${say}${upcomingPanel()}${pipelinePanel(open, asked, pledged)}${goalsPanel()}</div></main>`;
-  return topbar("Home", null, true) + `<main>${xmasMode() ? NATIVITY : ""}
-  ${say}
+    <button class="btn blue vc" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
+  const team = S.naScope === "team", btn = (k, l, on) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act2="nascope" data-v="${k}">${l}</button>`;
+  const na = `<section class="panel"><div class="ph"><h2>Needs attention</h2><div class="nascope" role="group" aria-label="Whose items">${btn("mine", "Mine", !team)}${btn("team", "Team", team)}</div></div>${team ? `<div class="na-team">The Chief Gift Officer's view: every gift officer's items. ${esc(OFFICER)} is the only officer in this proof of concept, so the list is the same.</div>` : ""}${needsAttention()}</section>`;
+  return topbar("Home", null, true) + `<main class="home${wide() ? " home-wide" : ""}">${xmasMode() ? NATIVITY : ""}
   ${na}
   ${upcomingPanel()}
-  ${pipelinePanel(open, asked, pledged)}
-  ${goalsPanel()}
+  <div class="hpair">${pipelinePanel()}${goalsPanel()}</div>
   ${canTalk() ? "" : `<section class="note" style="border-radius:12px">Voice needs an xAI API key on this phone. <button class="btn quiet" data-go="settings" style="margin-top:8px;width:100%">Open Settings</button></section>`}
   ${ov}
   ${addBtnCard()}
   </main>`;
 }
-const pipelinePanel = (open, asked, pledged) => `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">open opportunities</span></div>
-    <div class="tiles"><div class="tile tap" data-go="board"><div class="k">Open opportunities</div><div class="v">${open.length}</div></div>
-    <div class="tile tap" data-go="board"><div class="k">Asked <span class="go">›</span></div><div class="v">${money(asked)}</div></div>
-    <div class="tile tap ${pledged ? "hl" : ""}" data-go="board"><div class="k">Pledged <span class="go">›</span></div><div class="v">${money(pledged)}</div></div></div>
-  </section>`;
-// the Contacts list's saved views (doc 2: My prospects, My investors, My lapsed investors, My allies; allies only in My allies), with All first because
-// the proof of concept has a handful of contacts, and the guided path's two filters after them
+// the Contacts list's saved views: the guide's five, opening on All (Carverhill, Dec 11: All, not the old My prospects); allies only in My allies
 const CVIEWS = { all: ["All", () => true, "My contacts"], prospects: ["My prospects", c => c.status === "Prospect" && !c.ally], investors: ["My investors", c => c.status === "Investor" && !c.ally],
-  lapsed: ["My lapsed investors", c => c.status === "Lapsed" && !c.ally], allies: ["My allies", c => !!c.ally, "My allies (Do Not Solicit)"],
-  ready: ["Ready for opportunity", oppReady], rating: ["Needs rating", needsRating, "Need a capacity rating"] };
+  lapsed: ["My lapsed investors", c => c.status === "Lapsed" && !c.ally], allies: ["My allies", c => !!c.ally, "My allies (Do Not Solicit)"] };
+// the computer list's Filters menu (one at a time) and its More menu's sort orders (guide Fig 7)
+const CFILTERS = { ...Object.fromEntries(Object.keys(CAPACITY).map(k => ["cap" + k, ["Capacity " + k, c => c.capacity === k]])), unrated: ["Not rated", c => !c.capacity],
+  opp: ["Has an open opportunity", c => !!openOpp(c.id)], noopp: ["No open opportunity", c => !openOpp(c.id)] };
+const nextTask = (c) => S.tasks.filter(k => k.contactId === c.id && !k.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"))[0];
+const CSORTS = { name: ["name", null], last: ["last interaction, newest first", (a, b) => String((lastInteraction(b) || {}).date || "").localeCompare(String((lastInteraction(a) || {}).date || ""))],
+  next: ["next step, soonest first", (a, b) => ((nextTask(a) || {}).due || "9999").localeCompare((nextTask(b) || {}).due || "9999")] };
 const overdueTask = (c) => S.tasks.find(t => t.contactId === c.id && taskAlert(t));
 const contactSearchText = (c) => [nameOf(c), c.email, c.mobile].filter(Boolean).join(" ").toLowerCase();
 // the name cell both layouts share: name, then New and the guided-path pill
 const contactName = (c) => `<span class="lnk">${esc(c.last)}, ${esc(c.first)}</span>${c.added === todayISO() ? ' <span class="alert info">New</span>' : ""}${oppPill(c)}`;
 const lastInteraction = (c) => S.interactions.filter(i => i.contactId === c.id).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
-// the Next column: the next open task, red when overdue; an open opportunity with no next step is red too, a contact with none is neutral (doc 2, Part 1)
+// the Next column (guide Fig 7): the next open task's date, plus a red Overdue pill once it has passed; an open opportunity with no next step is a red None, a contact with none is neutral
 function nextCell(c) {
-  const t = S.tasks.filter(k => k.contactId === c.id && !k.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"))[0];
-  if (t) { const al = taskAlert(t); return al ? alertPill({ tone: al.tone, text: `${al.text} · ${fmtDate(t.due)}` }) : t.due ? fmtDate(t.due) : esc(t.text); }
+  const t = nextTask(c);
+  if (t) return t.due ? `${fmtDate(t.due)}${taskAlert(t) ? " " + alertPill(taskAlert(t)) : ""}` : esc(t.text);
   return openOpp(c.id) ? alertPill({ tone: "bad", text: "None" }) : "—";
 }
+// the Open opportunity column: entity short name and stage, with Awaiting review while an assigned opportunity waits for the officer (guide Fig 7)
+const oppCell = (o) => o ? `${o.fund ? esc(o.fund) + " · " : ""}${esc(o.stage)}${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}` : "None";
+const contactDetails = (c) => [c.email, c.mobile, c.city].filter(Boolean).join(" · ");
 function contactsScreen() {
   const all = S.contacts.slice().sort((a, b) => `${a.last} ${a.first}`.localeCompare(`${b.last} ${b.first}`));
   const fk = CVIEWS[S.cFilter] ? S.cFilter : "all", V = CVIEWS[fk], rows = all.filter(V[1]), title = V[2] || V[0];
-  const n = Object.fromEntries(Object.entries(CVIEWS).map(([k, f]) => [k, k === fk ? rows.length : all.filter(f[1]).length]));
-  const empty = rows.length ? "" : `<div class="empty">${fk === "ready" ? "Nobody is ready yet. Contacts need a capacity rating and no open opportunity." : fk === "rating" ? "Everyone is rated." : "Nobody in this view."}</div>`;
-  if (wide()) { // a computer: the list as a table (doc 2, mockup 0D)
+  if (wide()) { // a computer: the list as a table (guide Fig 7)
+    const xf = CFILTERS[S.cXf], sk = CSORTS[S.cSort] ? S.cSort : "name", shown = rows.filter(xf ? xf[1] : () => true);
+    if (CSORTS[sk][1]) shown.sort(CSORTS[sk][1]);
+    const n = Object.fromEntries(Object.entries(CVIEWS).map(([k, f]) => [k, k === fk ? rows.length : all.filter(f[1]).length]));
     const lst = (c) => { const i = lastInteraction(c); return i ? `${fmtDate(i.date)} · ${esc(String(i.type).toLowerCase())}` : "None"; };
     return topbar("Contacts") + `<main><div class="lhead"><select id="cView" class="vsel" aria-label="Saved view">${Object.entries(CVIEWS).map(([k, f]) => `<option value="${k}"${k === fk ? " selected" : ""}>${f[0]} · ${n[k]}</option>`).join("")}</select>
-      <input id="cSearch" class="search" type="search" placeholder="Search in this view" autocomplete="off"><span class="grow"></span><button class="btn blue" data-form="contact">New contact</button></div>
+      <input id="cSearch" class="search" type="search" placeholder="Search in this view" autocomplete="off"><button type="button" class="btn out${xf ? " on" : ""}" data-act2="cfilters" aria-haspopup="menu">${xf ? "Filter: " + esc(xf[0]) : "Filters"}</button>
+      <button type="button" class="btn out" data-act2="cmore" aria-haspopup="menu" aria-label="More">⋮</button><span class="grow"></span><button class="btn blue" data-form="contact">New contact</button></div>
       <section class="panel"><table class="ltable"><thead><tr><th>Name</th><th>Status</th><th>Capacity</th><th>Last interaction</th><th>Open opportunity</th><th>Next</th><th></th></tr></thead><tbody>
-      ${rows.map(c => { const o = openOpp(c.id); return `<tr class="tap" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><td>${contactName(c)}</td>
-        <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${o ? esc(o.stage) : "None"}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`; }).join("")}
-      </tbody></table>${empty}</section><div class="lfoot">${rows.length} contact${rows.length === 1 ? "" : "s"} · email, mobile and city are on the record</div></main>`;
+      ${shown.map(c => `<tr class="tap" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}" title="${esc(contactDetails(c))}"><td>${contactName(c)}</td>
+        <td><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span></td><td>${c.capacity || "Not rated"}</td><td>${lst(c)}</td><td>${oppCell(openOpp(c.id))}</td><td>${nextCell(c)}</td><td class="chev">${CHEV}</td></tr>`).join("")}
+      </tbody></table>${shown.length ? "" : '<div class="empty">Nobody in this view.</div>'}</section><div class="lfoot">${shown.length} contact${shown.length === 1 ? "" : "s"} · sorted by ${CSORTS[sk][0]} · point at a row for email and mobile</div></main>`;
   }
-  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span></div>${empty}
+  return topbar("Contacts") + `<main><input id="cSearch" class="search" type="search" placeholder="Search contacts" autocomplete="off">${chipRow(CVIEWS, fk, "cfilt", all, "all", "Saved views")}<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${rows.length}</span><button class="btn blue sm phbtn" data-form="contact">+ New contact</button></div>${rows.length ? "" : '<div class="empty">Nobody in this view.</div>'}
   ${rows.map(c => { const o = openOpp(c.id);
     return `<div class="row tap lrow" data-contact="${c.id}" data-name="${esc(contactSearchText(c))}"><div class="t">${contactName(c)}${overdueTask(c) ? " " + alertPill(taskAlert(overdueTask(c))) : ""}<div class="s">${c.ally ? "Ally" : esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}${o ? " · " + esc(o.stage) : ""}</div></div><span class="chev">${CHEV}</span></div>`; }).join("")}
-  </section><button class="btn out" data-form="contact">New contact</button></main>`;
+  </section></main>`; /* New contact sits in the list's heading, on screen without scrolling (Carverhill's bug 2, Dec 12) */
 }
+// the Contacts list's Filters and More (⋮) menus on a computer
+const contactFilters = (btn) => popMenu(btn, "Filters", [...Object.entries(CFILTERS).map(([k, f]) => [f[0], () => { S.cXf = k; save(); render(); }]), null, ["Clear filter", () => { S.cXf = null; save(); render(); }]]);
+function contactsCsv() {
+  const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, ids = [...document.querySelectorAll("main tr[data-contact]")].filter(r => r.style.display !== "none").map(r => r.dataset.contact);
+  const lines = [["Last", "First", "Status", "Capacity", "Email", "Mobile", "Open opportunity"], ...ids.map(contactById).map(c => { const o = openOpp(c.id); return [c.last, c.first, c.ally ? "Ally" : c.status, c.capacity || "", c.email || "", c.mobile || "", o ? [o.fund, o.stage].filter(Boolean).join(" · ") : ""]; })];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.map(l => l.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "contacts.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const contactMore = (btn) => popMenu(btn, "More", [...Object.entries(CSORTS).map(([k, f]) => ["Sort by " + f[0], () => { S.cSort = k; save(); render(); }]), null, ["Export to CSV", contactsCsv]]);
+/* a long list shows its 5 latest and a Show all (N) button that opens the rest in place (Carverhill, Dec 12: a scroll box inside a
+   scrolling phone page is easy to get stuck in); the choice holds per record and list until the page reloads */
+const SHOW_ALL = new Set(), LIST_MAX = 5;
+const listKey = (title) => `${S.screen}:${S.sel[S.screen]}:${title}`;
+const firstFew = (rows, title) => SHOW_ALL.has(listKey(title)) ? rows : rows.slice(0, LIST_MAX);
+const showAllBtn = (rows, title) => rows.length <= LIST_MAX ? "" : `<button type="button" class="showall" data-act2="showall" data-v="${esc(listKey(title))}">${SHOW_ALL.has(listKey(title)) ? `Show the latest ${LIST_MAX}` : `Show all (${rows.length})`}</button>`;
 function historyPanel(filter) {
   const h = S.history.filter(filter); if (!h.length) return "";
-  return `<section class="panel"><div class="ph"><h2>History</h2></div>${h.slice(0, 8).map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}</section>`;
+  return `<section class="panel"><div class="ph"><h2>History</h2><span class="meta">${h.length}</span></div>${firstFew(h, "History").map(x => `<div class="row"><div class="t" style="font-size:14px">${esc(x.text)}<div class="s">${new Date(x.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${OFFICER}${x.hf ? " · hands-free" : x.via ? " · via voice" : ""}</div></div></div>`).join("")}${showAllBtn(h, "History")}</section>`;
 }
-function givingPanel(c) {
-  const v = givingOf(c);
-  return `<section class="panel"><div class="ph"><h2>Giving</h2><span class="meta">${v.count} gift${v.count === 1 ? "" : "s"}</span></div>
-    <div class="tiles"><div class="tile"><div class="k">Lifetime</div><div class="v">${money(v.lifetime)}</div></div><div class="tile"><div class="k">This year</div><div class="v">${money(v.ytd)}</div></div>
-    <div class="tile"><div class="k">Last gift</div><div class="v">${v.last ? money(v.last.amount) : "None"}</div>${v.last ? `<div class="k" style="margin-top:2px">${fmtDate(v.last.date)}</div>` : ""}</div></div>
-    ${v.pledgeLeft ? `<div class="empty" style="font-size:13px;text-align:left;padding-top:0">Open pledge balance: ${money(v.pledgeLeft)}</div>` : ""}</section>`;
+// the giving tiles (Carverhill, Dec 11: the guide's tiles plus This year, calendar year to date)
+function givingTiles(c) {
+  const v = givingOf(c), li = lastInteraction(c);
+  const tile = (k, val, sub) => `<div class="tile"><div class="k">${k}</div><div class="v">${val}</div>${sub ? `<div class="k" style="margin-top:2px">${sub}</div>` : ""}</div>`;
+  return `<div class="tiles t5">${tile("Lifetime giving", money(v.lifetime), v.count ? `${v.count} gift${v.count === 1 ? "" : "s"}` : "No gifts yet")}${tile("This year", money(v.ytd), "since Jan 1")}
+    ${tile("Last gift", v.last ? money(v.last.amount) : "None", v.last ? fmtDate(v.last.date) : "")}${tile("Open pledge balance", money(v.pledgeLeft), v.pledgeLeft ? "" : "No open pledge")}
+    ${tile("Last interaction", li ? fmtDate(li.date) : "None", li ? esc(String(li.type).toLowerCase()) : "")}</div>`;
+}
+// Asks, pledges and gifts (guide v1.11): what is outstanding, then every ask, pledge and gift, with chips; the detail behind the tiles, on the Opportunities tab (Dec 11)
+const APG_F = { all: ["All", () => true], ask: ["Asks", r => r.kind === "ask"], pledge: ["Pledges", r => r.kind === "pledge"], gift: ["Gifts", r => r.kind === "gift"] };
+function apgPanel(c) {
+  const opps = S.opps.filter(o => o.contactId === c.id), rows = [];
+  opps.forEach(o => { (o.asks || []).filter(a => a.status !== "Planned").forEach(a => rows.push({ kind: "ask", date: a.askedOn || a.plannedDate || "", amount: a.amount, fund: a.fund, what: `Ask · ${esc(a.askType || "Outright")} · ${esc(a.status === "Made" ? "Awaiting response" : a.status)}`, opp: o }));
+    if (o.pledge && !o.pledge.implied && !o.pledge.outright) rows.push({ kind: "pledge", date: o.pledge.firstDue || "", amount: o.pledge.amount, fund: o.pledge.fund, what: `Pledge · ${esc(o.pledge.status || "Current")}`, opp: o }); });
+  (c.gifts || []).forEach(g => rows.push({ kind: "gift", date: g.date, amount: g.amount, fund: g.fund, what: `Gift${g.method ? " · " + esc(g.method) : ""}` }));
+  rows.sort((x, y) => String(y.date).localeCompare(String(x.date)));
+  const out = opps.filter(o => o.stage !== "Closed").map(o => ({ o, a: latestAsk(o) })).filter(x => x.a && x.a.status === "Made"), v = givingOf(c);
+  const fk = APG_F[S.apgFilter] ? S.apgFilter : "all", shown = rows.filter(APG_F[fk][1]);
+  return `<section class="panel apg"><div class="ph"><h2>Asks, pledges and gifts</h2><span class="meta">${rows.length}</span></div>
+    ${out.length || v.pledgeLeft ? `<div class="apg-out"><b>Outstanding</b>${out.map(({ o, a }) => `<div class="row"><div class="t">${money(a.amount)} ask · ${esc(a.fund || "")} ${alertPill({ tone: "warn", text: "Awaiting response" })}<div class="s">${esc(o.name)}${a.askedOn ? " · asked " + fmtDate(a.askedOn) : ""}</div></div><button class="btn out" data-form="response" data-cid="${c.id}">Record the response</button></div>`).join("")}
+      ${v.pledgeLeft ? `<div class="row"><div class="t">Open pledge · ${money(v.pledgeLeft)} to come<div class="s">from an earlier commitment</div></div></div>` : ""}</div>` : ""}
+    ${chipRow(APG_F, fk, "apgfilt", rows, "all")}
+    ${shown.length ? shown.map(r => `<div class="row"${r.opp ? ` data-opp="${r.opp.id}"` : ""}><div class="t">${money(r.amount)} · ${esc(r.fund || "")}<div class="s">${r.what}${r.date ? " · " + fmtDate(r.date) : ""}${r.opp ? " · " + esc(r.opp.name) : ""}</div></div></div>`).join("") : '<div class="empty">Nothing here yet.</div>'}</section>`;
 }
 /* ---------- phone calls: the phone app places the call; on return the app offers the call report ---------- */
-const PHONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>';
+const PHONE_P = '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>', PHONE_SVG = ICON(PHONE_P, 16);
 const telOf = (c) => "tel:" + String(c.mobile || "").replace(/[^0-9+]/g, "");
-const CAL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
-const callBtn = (c) => c.dnc ? "" : `<div class="btns" style="margin-top:8px">${c.mobile && c.permCalls ? `<a class="btn out" href="${telOf(c)}" data-call="${c.id}">${PHONE_SVG} Call ${esc(c.first)}</a>` : ""}<button class="btn out" data-form="meeting" data-cid="${c.id}">${CAL_SVG} Schedule</button></div>`;
+// a meeting whose time has passed with no report: Needs notes (the proof of concept's stand-in for the guide's push and email ten minutes after it ends)
+const needsNotes = (m) => !m.reported && (m.date < todayISO() || (m.date === todayISO() && (m.time || "23:59") < new Date().toTimeString().slice(0, 5)));
+const notesBtn = (m, label) => `data-mnotes="${m.id}" aria-label="${esc(label)}"`;
 function meetingsPanel(c) {
-  const m = (S.meetings || []).filter(x => x.contactId === c.id && x.date >= todayISO()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  if (!m.length) return "";
-  return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">${m.length}</span></div>${m.map(x => `<div class="row"><div class="t">${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.duration || "")} · ${esc(x.type || "")}${x.location ? " · " + esc(x.location) : ""}</div></div><a class="chev" href="${esc(gcalLink(Object.assign({}, x, { meetingType: x.type }), c))}" target="_blank" aria-label="Open in Google Calendar">›</a></div>`).join("")}</section>`;
+  const mine = (S.meetings || []).filter(x => x.contactId === c.id), late = mine.filter(needsNotes);
+  const m = mine.filter(x => x.date >= todayISO() && !late.includes(x)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!m.length && !late.length) return "";
+  return `<section class="panel"><div class="ph"><h2>${late.length ? "Meetings" : "Upcoming meetings"}</h2><span class="meta">${m.length + late.length}</span></div>${late.map(x => `<div class="row"><div class="t"><span class="alert warn">Needs notes</span> ${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div></div><button type="button" class="rowedit" ${notesBtn(x, "Add notes for " + x.title)}>Add notes</button></div>`).join("")}${m.map(x => `<div class="row"><div class="t">${esc(x.title)}<div class="s">${fmtDate(x.date)} · ${fmtTime(x.time)} · ${esc(x.duration || "")} · ${esc(x.type || "")}${x.location ? " · " + esc(x.location) : ""}</div></div><a class="chev" href="${esc(gcalLink(Object.assign({}, x, { meetingType: x.type }), c))}" target="_blank" aria-label="Open in Google Calendar">›</a></div>`).join("")}</section>`;
 }
 const onPhone = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 function placeCall(id) {
@@ -489,7 +546,7 @@ function noCallModal(c) {
     <span class="wl-mic">${PHONE_SVG}</span>
     <h2 id="ncTitle">This ${onPhone() ? "device" : "computer"} didn't start the call</h2>
     <p>Calls start from a phone${onPhone() ? "" : ", or from a Mac set up to make iPhone calls through FaceTime"}. Dial ${esc(nameOf(c))} on your phone at <b>${esc(c.mobile)}</b>, then log it here.</p>
-    <button class="btn blue" id="ncLog">${mic(16)} Log the call</button><button class="btn quiet" id="ncX">Cancel</button></div></div>`;
+    <button class="btn blue" id="ncLog">${vmic(16)} Log the call</button><button class="btn quiet" id="ncX">Cancel</button></div></div>`;
   document.getElementById("ncLog").onclick = () => { if (G.live) endCall(); h.innerHTML = ""; callDoneModal(); setTimeout(() => { const b = document.getElementById("cdLog"); if (b) b.click(); }, 0); };
   document.getElementById("ncX").onclick = () => { delete S.pendingCall; save(); h.innerHTML = ""; };
   if (G.live) guide(`The computer couldn't place the call to ${nameOf(c)}. In one short sentence, say they can dial ${c.first} from their phone at the number on screen and tap Log the call afterwards.`);
@@ -501,13 +558,13 @@ function callDoneModal() {
   h.innerHTML = `<div class="scrim center"><div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="cdTitle">
     <span class="wl-mic">${PHONE_SVG}</span>
     <h2 id="cdTitle">How did the call with ${esc(c.first)} go?</h2>
-    <p>Log it now. The Interaction report opens with Phone call and today's date, and the assistant helps you write it up.</p>
-    <button class="btn blue" id="cdLog">${mic(16)} Log the call</button><button class="btn quiet" id="cdX">Not now</button></div></div>`;
+    <p>Log it now. The Meeting or call form opens with Phone call and today's date${voiceOff() ? "" : ", and the assistant helps you write it up"}.</p>
+    <button class="btn blue" id="cdLog">${vmic(16)} Log the call</button><button class="btn quiet" id="cdX">Not now</button></div></div>`;
   document.getElementById("cdLog").onclick = () => {
     delete S.pendingCall; save(); h.innerHTML = "";
     S.sel.contact = c.id; go("contact");
     const t = resolveTarget("interaction", who);
-    V = { action: "interaction", target: t, data: prefill("interaction", { meetingType: "Phone call", date: todayISO() }, t), fromVoice: new Set() }; formEvent("FORM_OPEN"); renderOverlay();
+    V = { action: "interaction", target: t, data: prefill("interaction", { meetingType: "Phone call", date: todayISO() }, t), fromVoice: new Set(), typed: voiceOff() }; formEvent("FORM_OPEN"); renderOverlay();
     startCall(`The officer just finished a phone call with ${who}. The Interaction report is already on screen with Phone call and today's date. Ask how the call went, then fill in the report by calling show_interaction_draft for ${who} after each answer.`);
   };
   document.getElementById("cdX").onclick = () => { delete S.pendingCall; save(); h.innerHTML = ""; toast(`You can log it later from ${c.first}'s record.`); };
@@ -521,41 +578,87 @@ function callPromptModal(c) {
     <a class="btn blue" href="${telOf(c)}" data-call="${c.id}">${PHONE_SVG} Call</a><button class="btn quiet" id="cpX">Cancel</button></div></div>`;
   document.getElementById("cpX").onclick = () => { h.innerHTML = ""; };
 }
-function interactionsPanel(list, always) {
+/* notes (guide: Note, Add note) show among the activities as rows of their own kind */
+const notesOf = (keep) => (S.notes || []).filter(keep).map(n => ({ id: n.id, contactId: n.contactId, date: n.date, type: "Note", summary: n.text, kind: "note", via: n.via }));
+function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
-  return `<section class="panel"><div class="ph"><h2>Interactions</h2><span class="meta">${l.length}</span></div>
-  ${l.length ? l.map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${i.example ? "" : `<span class="via">${mic(11)} via voice</span>`}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}</section>`;
+  return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
+  ${l.length ? firstFew(l, title).map(i => `<div class="row"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div>${i.kind === "ask" || i.kind === "note" ? "" : `<button type="button" class="rowedit" data-form="editInteraction" data-cid="${i.contactId}" data-item="${i.id}" aria-label="Edit the ${esc(i.type)} report of ${fmtDate(i.date)}">Edit</button>`}</div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
 }
+// the Contact record (Carverhill, Dec 11: the guide's design with a stage bar and a This year tile): header with email, phone and Actions;
+// on a computer the tabs Activities | Opportunities | Details | Files, on a phone the same as sections down one page
+const OTABS = { fundraising: "Fundraising", activities: "Activities", files: "Files", history: "History" }; /* the Opportunity record's tabs (Carverhill, Dec 11: previous design) */
+const CTABS = { activities: "Activities", opportunities: "Opportunities", details: "Details", files: "Files" };
+/* a pledge's installments on the Opportunity (guide item 6.7): each Scheduled, Paid or Overdue */
+const INST_PILL = { Paid: "ok", Overdue: "bad", Scheduled: "mute" };
+const instRows = (rows, cls = "") => `<table${cls ? ` class="${cls}"` : ""}><thead><tr><th>#</th><th>Due</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.n}</td><td>${r.due ? fmtDate(r.due) : "Choose the first due date"}</td><td class="r">${moneyC(r.amount)}</td><td><span class="alert ${INST_PILL[r.status]}">${r.status}</span></td></tr>`).join("")}</tbody></table>`;
+const instTable = (p) => instRows(installments(p), "sched");
+const curTab = () => S.screen === "opp" ? (OTABS[S.oTab] ? S.oTab : "fundraising") : (CTABS[S.cTab] ? S.cTab : "activities"); /* the record tab on screen, an unknown one read as the first */
+const tabRow = (T, tk, act) => `<div class="rtabs" role="tablist">${Object.entries(T).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="${act}" data-v="${k}">${l}</button>`).join("")}</div>`;
+const MAIL_P = '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>', MAIL_SVG = ICON(MAIL_P, 16);
 function contactScreen() {
   const c = contactById(S.sel.contact);
   if (!c) return contactsScreen();
   const flag = (on, label) => `<span class="flag ${on ? "yes" : "no"}">${on ? "✓" : "✕"} ${label}</span>`;
   const o = openOpp(c.id), ints = S.interactions.filter(i => i.contactId === c.id), who = nameOf(c);
-  const checks = oppChecks(c), ready = !o && checks.every(x => x.ok);
+  const checks = oppChecks(c), firstTodo = checks.findIndex(x => !x.ok);
   const cOpps = S.opps.filter(x => x.contactId === c.id).sort((x, y) => (x.stage === "Closed") - (y.stage === "Closed"));
-  const jn = journeyNext(c), nb = jn && jn.btn, firstTodo = checks.findIndex(x => !x.ok);
-  const others = [["Log a meeting", "interaction"], ["Add a task", "task"], ...(o ? [] : [["Create opportunity", "opportunity"]])].filter(([, f]) => !(nb && nb.form === f));
-  const left = `
-  <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button></div>
-    <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  const head = `<section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><div class="hbtns">
+      <button type="button" class="iconbtn" data-cmail="${c.id}" aria-label="Email ${esc(who)}" aria-haspopup="menu">${MAIL_SVG}</button><button type="button" class="iconbtn" data-cphone="${c.id}" aria-label="Call ${esc(who)}">${PHONE_SVG}</button>
+      <button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button><button type="button" class="actbtn" data-cactions="${c.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
+    <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="hmeta">Gift officer ${esc(OFFICER)}</span></div>
     <div class="flags">${c.dnc ? '<span class="flag no dnc">✕ Do Not Contact</span>' : flag(c.permEmail, "Email") + flag(c.permCalls, "Calls") + flag(c.permText, "Texts")}${c.ally ? '<span class="flag no">✕ Do not solicit</span>' : ""}</div>
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
-  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}
-  ${nextBlock(jn && jn.line, jn && jn.warn, nb ? nextBtnHTML(nb) : "")}
-  <dl class="kv" style="padding-top:0"><dt>Email</dt><dd>${esc(c.email || "Not given")}</dd><dt>Mobile</dt><dd>${esc(c.mobile || "Not given")}</dd><dt>How we met</dt><dd>${esc(c.howMet || "")}</dd><dt>Gift officer</dt><dd>${OFFICER}</dd></dl></section>
-  <section class="next"><b>Do something for ${esc(c.first)}</b><div class="btns">${others.map(([l, f]) => `<button class="btn out" data-form="${f}" data-cid="${c.id}">${l}</button>`).join("")}</div>${callBtn(c)}</section>
-  ${o ? "" : ready ? `<section class="panel oppready"><span class="gk" aria-hidden="true">✓</span><div><b>Ready for opportunity</b><div class="s">Rated ${c.capacity} · ${esc(CAPACITY[c.capacity])}. Everything needed is in place.</div></div></section>`
-    : `<section class="panel"><div class="ph"><h2>To create an opportunity</h2><span class="alert warn">${checks.filter(x => !x.ok).length} to do</span></div><ul class="gate inpanel">${checks.map((x, i) => `<li class="${x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"}"><span class="gk" aria-hidden="true">${x.ok ? "✓" : i === firstTodo && !c.dnc && !c.ally ? "→" : "!"}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`).join("")}</ul></section>`}
-  ${givingPanel(c)}
-  ${cOpps.length ? `<section class="panel"><div class="ph"><h2>Opportunities</h2></div>${cOpps.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : ""}
-`, right = `
-  ${interactionsPanel(ints, true)}
-  ${meetingsPanel(c)}
-  ${tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Tasks")}
-  ${historyPanel(x => x.contactId === c.id)}`;
-  return topbar("Contact", "contacts") + (wide() ? `<main class="rec-wide"><div class="hcol">${left}</div><div class="hcol">${right}</div></main>` : `<main>${left}${right}</main>`);
+  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock()}${givingTiles(c)}</section>`;
+  const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
+    : `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">None open</span></div>${firstTodo < 0 ? `<div class="row"><div class="t">No open opportunity<div class="s">Create one to begin Qualification. You give it a name and an owning officer; the entity, campaign and amount are filled in later.</div></div><button class="btn blue" data-form="opportunity" data-cid="${c.id}">Create opportunity</button></div>`
+      : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
+  const closed = cOpps.filter(x => x.stage === "Closed");
+  const oppsTab = oppCard + apgPanel(c) + (closed.length ? `<section class="panel"><div class="ph"><h2>Closed opportunities</h2><span class="meta">${closed.length}</span></div>${closed.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : "");
+  const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints.concat(notesOf(n => n.contactId === c.id)), true, "Past activities") + historyPanel(x => x.contactId === c.id);
+  const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || "Not given"))}${kv("Gift officer", esc(OFFICER))}
+    ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}${kv("Do Not Contact", c.dnc ? "Yes" : "No")}</dl>
+    <div style="padding:0 14px 12px"><button class="btn out" data-form="editContact" data-cid="${c.id}">Edit details</button></div>`;
+  const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
+  if (wide()) {
+    const tk = curTab();
+    const body = tk === "activities" ? addBarHTML(c) + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
+    return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
+  }
+  return topbar("Contact", "contacts") + `<main>${head}${oppsTab}${activitiesPanel(c, actTab)}
+    <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
+}
+// the Add bar of the Contact and the Opportunity (guide): Call places the call first, Meeting opens the Meeting or call form, Note the note form.
+// Each button has a small icon and stays outlined, so the record's one stage button stays the main one. No Interaction report button: it opened
+// the same form as Meeting, and "interaction" is the word for all of these (Carverhill, Dec 12)
+const ADD_ICONS = { Call: PHONE_P, Meeting: CAL_ICON, Task: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>', Note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', Email: MAIL_P };
+const addBarHTML = (c, o) => `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="interaction" data-type="In person" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
+    ["Note", `data-form="note" data-cid="${c.id}"${o ? ` data-item="${o.id}"` : ""}`], ["Email", `data-cmail="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${ICON(ADD_ICONS[l], 16)}<span>${l}</span></button>`).join("")}</section>`;
+/* on a phone, Activities is one headed panel holding the Add bar and the lists under it (Carverhill, Dec 12: it was a small grey label between panels) */
+const activitiesPanel = (c, lists, o) => `<section class="panel actpanel"><div class="ph"><h2>Activities</h2></div>${addBarHTML(c, o)}${lists}</section>`;
+/* a typed Meeting or call form on a computer, inside the record's Activities tab (drafts.js inlineForm) */
+const inlineFormHTML = () => V && V.inline ? `<section class="panel inlineform" aria-label="${esc(ACTIONS[V.action].heading || ACTIONS[V.action].title)}">${draftHTML()}</section>` : "";
+// the record header's menus: email (Write in Gmail or Copy, guide), phone (call), Actions (every record action)
+function contactMail(btn, c = contactById(btn.dataset.cmail)) {
+  if (!c) return;
+  if (!c.email) return popMenu(btn, "Email", [["Add email", () => openForm("editContact", c.id)]]);
+  const gm = "https://mail.google.com/mail/?view=cm&to=" + encodeURIComponent(c.email);
+  popMenu(btn, c.email, [...(c.permEmail && !c.dnc ? [["Write in Gmail", () => window.open(gm, "_blank", "noopener")]] : []), ["Copy " + c.email, () => { navigator.clipboard && navigator.clipboard.writeText(c.email); toast("Email address copied"); }]]);
+}
+const contactPhone = (btn, c = contactById(btn.dataset.cphone)) => { if (!c) return; if (!c.mobile) return toast(`No phone number for ${c.first} yet. Add one with Edit details.`); if (c.dnc || !c.permCalls) return toast(`${c.first} is not to be called.`); callPromptModal(c); };
+function contactActions(btn) {
+  const c = contactById(btn.dataset.cactions); if (!c) return;
+  const canOpp = oppReady(c);
+  popMenu(btn, `Actions for ${nameOf(c)}`, [["Edit", () => openForm("editContact", c.id)], ...(canOpp ? [["Create opportunity", () => openForm("opportunity", c.id)]] : []), null,
+    ...activityItems(btn, c), ["Schedule a meeting", () => openForm("meeting", c.id)]]);
+}
+/* the Add bar's items in the record's Actions menus, so both offer the same (Carverhill, Dec 12): Log call logs one already made; the Call button places it first */
+function activityItems(btn, c, o, off = false) {
+  const log = (type) => () => openForm("interaction", c.id, o && o.id, { meetingType: type });
+  return [["Log call", log("Phone call"), off], ["Log meeting", log("In person"), off], ["Add task", () => openForm("task", c.id), off], ["Add note", () => openForm("note", c.id, o && o.id), o ? awaitingReview(o) : false], ["Send email", () => contactMail(btn, c), off]];
 }
 const STAGE_BTN = { Qualification: "Log interaction", Cultivation: "+ Add planned ask", "Ask Planning": "Record the ask", "Ask Made": "Record pledge", Commitment: "Record gift" };
 const STAGE_SAY = { Qualification: "Log a meeting", Cultivation: "Plan an ask", "Ask Planning": "Record the ask", "Ask Made": "Record a pledge", Commitment: "Record a gift" };
@@ -569,9 +672,8 @@ function stageAction(o, a) {
 }
 // the one thing to do next on an opportunity: the same button its record shows
 function oppPrimary(o) {
-  if (!o || o.stage === "Closed") return null;
+  if (!o || o.stage === "Closed" || awaitingReview(o)) return null; /* an assigned opportunity's one button is Accept (assignPanel) */
   const c = contactById(o.contactId), a = latestAsk(o);
-  if (readyForCultivation(o)) return { label: "Move to Cultivation", act2: "cultivate", oppId: o.id };
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
 }
@@ -586,20 +688,69 @@ function journeyNext(c) {
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
-// a next-step button: opens a form, the rating choices, or Move to Cultivation
-const nextBtnHTML = (b, cls = "btn blue", extra = "") => !b ? "" : `<button type="button" class="${cls}" ${extra} ${b.rate ? `data-rate="${b.rate}"` : b.act2 ? `data-act2="${b.act2}" data-oppid="${b.oppId}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${esc(b.label)}</button>`;
-function trackHTML(idx, closed) {
-  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : ""}">${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
+function trackHTML(idx, closed, avail) { /* avail: Cultivation drawn dashed once it is available; after a defer a click brings the prompt back */
+  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : avail && s === "Cultivation" ? "avail" : ""}"${avail === "open" && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
+}
+/* one row of the opportunity's Ask history (guide item 6.6, previous design): every ask kept, newest first, with its response.
+   later is the next newer ask, earlier the next older: a counter's follow-on sits directly newer than it, and carries the terms */
+const ASK_PILL = { Planned: "info", Made: "info", Accepted: "ok", Countered: "warn", Declined: "bad" };
+function askRow(o, x, later, earlier, outright) {
+  const top = x === latestAsk(o), followOn = !!earlier && earlier.status === "Countered";
+  const terms = x.status === "Countered" && later ? later.terms : followOn ? "" : x.terms; /* beside the countered ask, as in the previous design */
+  const pill = x.status === "Made" ? "Awaiting response" : x.status === "Countered" && later ? `Countered → ${money(later.amount)}` : x.status;
+  const sub = followOn ? "Follow-on to the countered ask" : x.status === "Planned" ? `Planned for ${fmtDate(x.plannedDate)}` : [x.askType || "Outright", x.campaign].filter(Boolean).map(esc).join(" · ");
+  const btn = x.status === "Planned" && top && o.stage !== "Closed" ? `<button type="button" class="rowedit" data-form="editPlan" data-cid="${o.contactId}" aria-label="Edit the planned ask">Edit</button>`
+    : x.status === "Made" && top && awaitingAnswer(o, x) ? `<button type="button" class="rowedit" data-form="response" data-cid="${o.contactId}" aria-label="Record the response">Record the response</button>`
+    : agreed(x) && top && o.stage === "Ask Made" && !outright ? `<button type="button" class="btn blue sm" data-form="pledge" data-cid="${o.contactId}">Record pledge</button>` : "";
+  return `<div class="row askrow"><div class="ad">${fmtDate(x.askedOn || x.plannedDate)}</div><div class="t">${money(x.amount)} · ${esc(x.fund || "")}<div class="s">${sub}</div></div><div class="ao">${esc(OFFICER)}</div>
+    <div class="ap">${alertPill({ tone: /Agreed/.test(x.status) ? "ok" : ASK_PILL[x.status] || "info", text: pill })}${x.status === "Planned" && x.review ? alertPill({ tone: "warn", text: "Review requested" }) : ""}${[terms, x.reason].filter(Boolean).map(t => `<span class="terms">${esc(t)}</span>`).join("")}</div><div class="ab">${btn}</div></div>`;
 }
 // after a save: what happened and the next form, one tap away (the screens' version of "take me to the next step")
 const WN_ACTIONS = ["contact", "interaction", "opportunity", "plan", "ask", "response", "pledge", "gift", "payment", "cultivate"];
 function setWhatNext(action, result, t) {
-  G.whatNext = WN_ACTIONS.includes(action) ? { saved: ACTIONS[action].saved, screen: S.screen } : null;
+  G.whatNext = WN_ACTIONS.includes(action) ? { saved: (result && result.saved) || ACTIONS[action].saved, screen: S.screen } : null;
 }
-// the record's one Next block: what was just saved (once), the Next: line and the next-step buttons
-function nextBlock(line, warn, btns) {
+// the record's just-saved line, once, under the stage bar (the Next: line went with the previous design, Carverhill Dec 11)
+function nextBlock() {
   const w = G.whatNext && G.whatNext.screen === S.screen ? G.whatNext : null;
-  return `<div class="nextblk${w ? " flash" : ""}">${w ? `<div class="justsaved" role="status">✓ ${esc(w.saved)}</div>` : ""}${line ? `<div class="stepnext${warn ? " warn" : ""}">Next: ${esc(line)}</div>` : ""}${btns}</div>`;
+  return w ? `<div class="nextblk flash"><div class="justsaved" role="status">✓ ${esc(w.saved)}</div></div>` : "";
+}
+/* Path B (keyboard trial, Carverhill Dec 12): an opportunity someone else assigned waits for Accept, or Decline with a reason, in a panel under the stage bar */
+function assignPanel(o) {
+  if (!awaitingReview(o)) return "";
+  return `<div class="cultp" role="region" aria-label="Accept this opportunity?"><h3><span class="cq" aria-hidden="true">?</span>Accept this opportunity?</h3>
+    <div class="cticks"><span class="ctick">Assigned to you by ${esc(o.assignedBy)}${o.assignedOn ? " on " + fmtDate(o.assignedOn) : ""}</span></div>
+    ${G.asgOpp === o.id ? `<div class="cdefer"><label class="lbl" for="f_reason">Reason for declining<span class="req">*</span></label><textarea id="f_reason" rows="2"></textarea><div class="err" id="draftErr" hidden></div>
+      <div class="cbtns"><button type="button" class="btn blue" data-act2="asgsave">Decline</button><button type="button" class="btn out" data-act2="asgcancel">Cancel</button></div></div>`
+    : `<div class="cbtns"><button type="button" class="btn blue" data-act2="asgaccept">Accept</button><button type="button" class="btn out" data-act2="asgdecline">Decline…</button><span class="cnote">Declining sends it back to ${esc(o.assignedBy)} with your reason</span></div>`}</div>`;
+}
+/* Accept and Decline save through the forms' one save (drafts.js saveDraft, APPLY.assign): the same checks, History, undo and telling Ara as every form */
+function assignAct(act) {
+  const o = oppById(S.sel.opp); if (!o || !awaitingReview(o)) return;
+  if (V) { toast("Save or close the open form first."); return; } /* the save below uses the one open-form slot */
+  if (act === "asgdecline") { G.asgOpp = o.id; render(); const r = document.getElementById("f_reason"); if (r) r.focus(); return; }
+  if (act === "asgcancel") { G.asgOpp = null; render(); return; }
+  const t = { contact: contactById(o.contactId), opp: o }, open = G.asgOpp;
+  V = { action: "assign", target: t, data: prefill("assign", { decision: act === "asgaccept" ? "Accept" : "Decline" }, t), fromVoice: new Set(), typed: true };
+  G.asgOpp = null;
+  if (!saveDraft()) { V = null; G.asgOpp = open; } /* not saved (no reason): the panel stays open with the note */
+}
+/* Move to Cultivation? (Carverhill, Dec 11: the previous design, guide Figure 26): a panel under the stage bar, not a pop-up.
+   One click moves; Defer asks for a reason inside the panel on a computer, on its own form on a phone */
+const histDate = (re, k, id) => { const h = S.history.find(x => x[k] === id && re.test(x.text)); return h ? fmtDate(h.at.slice(0, 10)) : ""; };
+function cultPanel(o, c, met) {
+  const ui = G.cultUI && G.cultUI.opp === o.id ? G.cultUI : null;
+  if (!(readyForCultivation(o) || (ui && met))) return "";
+  const first = S.interactions.filter(i => i.contactId === c.id && i.substantive).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+  const acc = histDate(/^Opportunity created|accepted/i, "oppId", o.id), rated = histDate(/^Capacity rated/, "contactId", c.id);
+  const ticks = [`Accepted${acc ? " " + acc : ""}`, `Rated ${c.capacity}${rated ? " on " + rated : ""}`, `First substantive interaction: ${String(first.type || "meeting").toLowerCase()} on ${fmtDate(first.date)}`];
+  const defer = ui && ui.defer && wide();
+  return `<div class="cultp" role="region" aria-label="Move to Cultivation?"><h3><span class="cq" aria-hidden="true">?</span>Move to Cultivation?</h3>
+    <div class="cticks">${ticks.map(t => `<span class="ctick">✓ ${esc(t)}</span>`).join("")}</div>
+    ${defer ? `<div class="cdefer"><label class="lbl" for="cultReason">Reason<span class="req">*</span></label><textarea id="cultReason" rows="2">${esc(ui.reason || "")}</textarea>
+      <label class="lbl" for="cultUntil">Reconsider on</label><input type="date" id="cultUntil" value="${esc(ui.until || "")}"><div class="err" id="cultErr" hidden></div>
+      <div class="cbtns"><button type="button" class="btn blue" data-act2="cultdefersave">Save</button><button type="button" class="btn out" data-act2="cultdefercancel">Cancel</button></div></div>`
+    : `<div class="cbtns"><button type="button" class="btn blue" data-act2="cultmove">Move to Cultivation</button><button type="button" class="btn out" data-act2="cultdefer">Defer…</button><span class="cnote">Deferring asks for a reason, which the Chief Gift Officer can see</span></div>`}</div>`;
 }
 function oppScreen() {
   const o = oppById(S.sel.opp);
@@ -607,39 +758,53 @@ function oppScreen() {
   const c = contactById(o.contactId), idx = STAGES.indexOf(o.stage), a = latestAsk(o), asked = askedOf(o);
   let alert = "";
   const met = o.stage === "Qualification" && !cultMissing(c).length;
-  if (readyForCultivation(o)) alert = `<span class="alert ok">Ready for Cultivation</span>`;
-  else if (met && o.defer) alert = `<span class="alert info">Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${esc(o.defer.reason)}</span>`;
+  if (met && o.defer && !readyForCultivation(o)) alert = `<span class="alert info">Deferred${o.defer.until ? " until " + fmtDate(o.defer.until) : ""}: ${esc(o.defer.reason)}</span>`;
   if (o.stage === "Ask Planning" && a) alert = `<span class="alert info">Ask planned for ${fmtDate(a.plannedDate)}</span>`;
-  if (o.stage === "Ask Made" && agreed(a)) alert = `<span class="alert ok">Agreed, pledge to follow · ${money(a.amount)} verbal</span>`;
   if (o.stage === "Ask Made" && a && a.status === "Made") { const days = daysAwaiting(a); alert = `<span class="alert ${days >= 14 ? "warn" : "info"}">Awaiting response · ${days} day${days === 1 ? "" : "s"}</span>`; }
   if (o.stage === "Closed") alert = o.closed === "Lost" ? `<span class="alert warn">Closed Lost${o.lostReason ? ": " + esc(o.lostReason) : ""}</span>` : `<span class="alert ok">Closed Won${o.gift ? " · gift of " + money(o.gift.amount) + " received" : o.pledge && o.pledge.implied ? " · implied commitment, gift received" : o.pledge && o.pledge.outright ? " · agreed gift received" : o.pledge && o.pledge.payments ? " · first gift on the pledge received" : ""}</span>`;
-  if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
+  if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${moneyC(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
-  const { outright, label, sayIt } = stageAction(o, a);
-  const btn = (!label ? "" : `<button class="btn blue" data-form="${FORM_FOR[sayIt] || (outright ? "gift" : "")}" data-cid="${c.id}">${label}</button>`)
-    + (o.stage === "Ask Made" && !outright ? `<button class="btn out" data-form="gift" data-cid="${c.id}">Record gift</button>` : ""); // money can arrive before a pledge: an implied commitment
-  return topbar("Opportunity", "board") + `<main>
-  <section class="panel"><div class="hero"><div class="herotop"><h2>${esc(o.name)}</h2>${o.stage === "Closed" ? "" : `<button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button>`}</div><div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
-    ${trackHTML(idx + 1, o.closed)}
-    <div class="tiles"><div class="tile"><div class="k">Potential</div><div class="v">${money(o.potential)}</div></div><div class="tile ${asked ? "hl" : ""}"><div class="k">Asked</div><div class="v">${money(asked)}</div></div>${o.gift ? `<div class="tile hl"><div class="k">Received</div><div class="v">${money(o.gift.amount)}</div></div>` : `<div class="tile ${o.pledge ? "hl" : ""}"><div class="k">${o.pledge && (o.pledge.implied || o.pledge.outright) ? "Committed" : "Pledged"}</div><div class="v">${money(o.pledge ? o.pledge.amount : 0)}</div></div>`}</div>
-    ${nextBlock(nextStep(o) && nextStep(o).line, nextStep(o) && nextStep(o).warn, readyForCultivation(o) ? `<button class="btn blue" data-act2="cultivate">Move to Cultivation?</button>` : btn)}
-  </section>
-  ${nextPanel(o)}
-  ${o.pledge && o.pledge.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Entity</dt><dd>${esc(o.pledge.fund)}</dd><dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd><dt>Status</dt><dd>${esc(o.pledge.status)}</dd></dl></section>`
-  : o.pledge && o.pledge.outright ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Outright gift agreed at the ask</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Entity</dt><dd>${esc(o.pledge.fund)}</dd><dt>Agreed</dt><dd>${fmtDate(o.pledge.confirmedDate)}</dd>${(o.pledge.payments || []).length ? `<dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd>` : ""}<dt>Status</dt><dd>${(o.pledge.payments || []).length ? esc(o.pledge.status) : "Waiting for the gift"}</dd></dl></section>`
-  : o.pledge ? `<section class="panel"><div class="ph"><h2>Pledge</h2></div><dl class="kv"><dt>Type</dt><dd>Pledge, confirmed by the investor</dd><dt>Amount</dt><dd>${money(o.pledge.amount)}</dd><dt>Schedule</dt><dd>${o.pledge.installments} ${esc(String(o.pledge.frequency || "").toLowerCase())} payment${o.pledge.installments > 1 ? "s" : ""}</dd><dt>First payment</dt><dd>${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</dd><dt>Confirmed</dt><dd>${esc(o.pledge.confirmedBy)}, ${fmtDate(o.pledge.confirmedDate)}</dd><dt>Corrections</dt><dd>Only the Chief Gift Officer or an administrator</dd>${o.pledge.payments ? `<dt>Received</dt><dd>${o.pledge.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>")}</dd><dt>Status</dt><dd>${esc(o.pledge.status)}</dd>` : ""}</dl></section>` : ""}
-  ${o.gift ? `<section class="panel"><div class="ph"><h2>Gift</h2></div><dl class="kv"><dt>Amount</dt><dd>${money(o.gift.amount)}</dd><dt>Entity</dt><dd>${esc(o.gift.fund)}</dd><dt>Received</dt><dd>${fmtDate(o.gift.date)} · ${esc(o.gift.method)}</dd></dl></section>` : ""}
-  ${o.asks.length ? `<section class="panel"><div class="ph"><h2>Asks</h2></div>${o.asks.map(x => `<div class="row"><div class="t">${x.status === "Planned" ? '<span class="alert info">Planned</span> ' : ""}${money(x.amount)} · ${esc(x.askType)} · ${esc(x.fund)}<div class="s">${esc(x.campaign)} · ${x.status === "Planned" ? "planned for " + fmtDate(x.plannedDate) : x.status === "Made" ? "awaiting response" : esc(x.status)}${x.reason ? ": " + esc(x.reason) : ""}</div></div>${x.status === "Planned" && x === latestAsk(o) && o.stage !== "Closed" ? `<button type="button" class="rowedit" data-form="editPlan" data-cid="${o.contactId}" aria-label="Edit the planned ask">Edit</button>` : x.status === "Made" && x === latestAsk(o) && awaitingAnswer(o, x) ? `<button type="button" class="rowedit" data-form="response" data-cid="${o.contactId}" aria-label="Record the response">Record the response</button>` : ""}</div>`).join("")}</section>` : ""}
-  ${interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)))}
-  ${tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Tasks on this opportunity")}
-  ${historyPanel(x => x.oppId === o.id)}
-  </main>`;
+  if (backWaits(o)) alert += `${alert ? " " : ""}<span class="alert info">Move back to ${esc(o.stageBack.to)} waiting for the Chief Gift Officer's approval</span>`;
+  const { outright } = stageAction(o, a);
+  const pb = oppPrimary(o), btn = awaitingReview(o) ? `<button class="btn blue" data-act2="asgaccept">Accept</button>` : pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : ""; /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
+  const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
+  const tile = (k, v, note) => `<div class="tile ${v ? "hl" : ""}"><div class="k">${k}</div><div class="v">${money(v)}</div>${note ? `<div class="tn">${note}</div>` : ""}</div>`;
+  /* the tiles' notes (guide item 6.6, previous design): the first ask once countered, and the verbal amount until the pledge is recorded */
+  const first = o.asks.findLast(x => x.status === "Countered"), verbal = o.stage === "Ask Made" && agreed(a) && !outright ? a.amount : 0;
+  const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
+      <button type="button" class="editbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
+    <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
+    ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${assignPanel(o)}${cultPanel(o, c, met)}
+    <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked, first ? `first ask ${money(first.amount)} · countered` : "")}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0, verbal ? `${money(verbal)} verbal` : "")}${tile("Received", received)}</div></section>`;
+  const paid = (pl) => pl.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>");
+  const commit = (p && p.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd></dl></section>`
+  : p && p.outright ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Outright gift agreed at the ask</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Agreed</dt><dd>${fmtDate(p.confirmedDate)}</dd>${(p.payments || []).length ? `<dt>Received</dt><dd>${paid(p)}</dd>` : ""}<dt>Status</dt><dd>${(p.payments || []).length ? esc(p.status) : "Waiting for the gift"}</dd></dl></section>`
+  : p ? `<section class="panel"><div class="ph"><h2>Pledge and installments</h2></div><dl class="kv"><dt>Type</dt><dd>Pledge, confirmed by the investor</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Schedule</dt><dd>${p.installments} ${esc(String(p.frequency || "").toLowerCase())} payment${p.installments > 1 ? "s" : ""}</dd><dt>Hard credit</dt><dd>${esc(nameOf(c))}</dd>${(p.softCredits || []).length ? `<dt>Soft credit</dt><dd>${p.softCredits.map(esc).join("<br>")}</dd>` : ""}<dt>Confirmed</dt><dd>${esc(p.confirmedBy)}, ${fmtDate(p.confirmedDate)}</dd><dt>Corrections</dt><dd>Only the Chief Gift Officer or an administrator</dd>${p.payments ? `<dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd>` : ""}</dl>${instTable(p)}</section>` : "")
+  + (o.gift ? `<section class="panel"><div class="ph"><h2>Gift</h2></div><dl class="kv"><dt>Amount</dt><dd>${money(o.gift.amount)}</dd><dt>Entity</dt><dd>${esc(o.gift.fund)}</dd><dt>Received</dt><dd>${fmtDate(o.gift.date)} · ${esc(o.gift.method)}</dd></dl></section>` : "");
+  const asks = o.asks.length ? `<section class="panel"><div class="ph"><h2>Ask history</h2><span class="meta">${o.asks.length} · newest first</span></div>${o.asks.map((x, i) => askRow(o, x, o.asks[i - 1], o.asks[i + 1], outright)).join("")}</section>` : "";
+  const nopledge = o.stage === "Ask Made" && !p && !(V && V.inline && V.action === "pledge") ? `<section class="panel"><div class="ph"><h2>Pledges and installments</h2><span class="meta">None yet</span></div>
+    <div class="empty askempty">Recording the pledge moves the opportunity to Commitment.${[["pledge", "Record pledge"], ["gift", "Record gift"]].filter(([f]) => f !== (pb && pb.form)).map(([f, l]) => `<button type="button" class="btn out" data-form="${f}" data-cid="${c.id}">${l}</button>`).join("")}</div></section>` : ""; /* the header's stage button isn't repeated here (Carverhill, Dec 12) */
+  const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
+    ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
+  const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet</div>` /* + Add planned ask is the header's stage button; one button, not two (Carverhill, Dec 12) */ : "";
+  const giving = commit + noAsk + asks + nopledge, fund = giving + people;
+  const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);
+  const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
+  const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
+  if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c, o) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
+    return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
+  return topbar("Opportunity", "board") + `<main>${head}${giving}${activitiesPanel(c, acts, o)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
-// the guide's saved views for the Opportunities list (Awaiting my review is the Chief Gift Officer's)
+// the guide's saved views for the Opportunities list
+// Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
+// in the top row counts this view and opens it. The example data has one (Daniel Reyes, from Luis Ortega); Accept and Decline are in assignPanel.
+const awaitingReview = (o) => o.stage !== "Closed" && !!o.assignedBy && !o.acceptedOn;
 const quarterOf = (iso) => iso ? iso.slice(0, 4) + "Q" + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) : "";
 const OPP_F = {
   open: ["Open", o => o.stage !== "Closed", "My open opportunities"],
   attention: ["Needs attention", o => o.stage !== "Closed" && !!oppAlert(o), "Need attention"],
+  review: ["Awaiting my review", awaitingReview, "Awaiting my review"],
   quarter: ["Asks this quarter", o => o.stage !== "Closed" && (o.asks || []).some(a => quarterOf(a.status === "Planned" ? a.plannedDate : a.askedOn || a.plannedDate) === quarterOf(todayISO())), "Asks this quarter"],
   pledges: ["Pledges to record", o => o.stage === "Ask Made" && agreed(latestAsk(o)), "Pledges to record"],
   closed: ["Closed this year", o => o.stage === "Closed" && String(o.closedOn || "").slice(0, 4) === todayISO().slice(0, 4), "Closed this year"],
@@ -658,16 +823,10 @@ function oppListHTML() {
 // a computer screen (768 px or wider, doc 2 v10) gets tabs in the top row and side-by-side layouts; a phone keeps the phone layout
 const WIDE_MQ = window.matchMedia("(min-width: 768px)"), wide = () => WIDE_MQ.matches;
 WIDE_MQ.addEventListener("change", () => { try { render(); } catch (e) {} });
-function boardScreen(split) {
-  const view = split ? "list" : S.oppView || "list";
+function boardScreen() {
+  const view = S.oppView || "list";
   const sw = `<div class="seg" role="tablist"><button class="${view === "list" ? "on" : ""}" data-act2="oppview" data-v="list">List</button><button class="${view === "board" ? "on" : ""}" data-act2="oppview" data-v="board">Board</button></div>`;
   const fk = oppFk(), F = OPP_F[fk], top = `<input id="oSearch" class="search" type="search" placeholder="Search opportunities" autocomplete="off">${chipRow(OPP_F, fk, "ofilt", S.opps, "")}`;
-  if (view === "list" && wide()) { // the list on the left, the open opportunity on the right
-    const shown = S.opps.filter(F[1]), sel = oppById(S.sel.opp) && (split || shown.some(o => o.id === S.sel.opp)) ? S.sel.opp : (shown[0] || {}).id;
-    let list = oppListHTML(); if (sel) list = list.replace(`data-opp="${sel}"`, `data-opp="${sel}" aria-current="true"`);
-    let detail = `<div class="empty">Pick an opportunity to see it here.</div>`;
-    if (sel) { const keep = S.sel.opp; S.sel.opp = sel; detail = oppScreen().replace(/^\s*<header[\s\S]*?<\/header>\s*<main[^>]*>/, "").replace(/<\/main>\s*$/, ""); S.sel.opp = keep || sel; }
-    return topbar("Opportunities") + `<main class="split"><div class="split-list">${top}<section class="panel"><div class="ph"><h2>${F[2]}</h2>${sw}</div>${list}</section></div><div class="split-detail">${detail}</div></main>`; }
   if (view === "list") return topbar("Opportunities") + `<main>${top}<section class="panel"><div class="ph"><h2>${F[2]}</h2>${sw}</div>${oppListHTML()}</section></main>`;
   const show = S.opps.filter(F[1]);
   return topbar("Opportunities") + `<main>${top}
@@ -676,32 +835,36 @@ function boardScreen(split) {
     const os = show.filter(o => o.stage === s);
     return `<div class="col"><h3>${s} <span>${os.length}</span></h3><div style="display:flex;flex-direction:column;gap:6px">${os.map(o => { const a = latestAsk(o);
       const amt = oppAmountText(o, a);
-      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><button type="button" class="cmenu" data-cardmenu="${o.id}" aria-label="More for ${esc(o.name)}">•••</button><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${o.example ? "" : `<span class="via">${mic(11)} added by voice</span>`}</div>`; }).join("")}</div></div>`;
+      return `<div class="card ${o.example ? "" : "me"}" data-opp="${o.id}" data-name="${esc(oppSearchText(o))}"><button type="button" class="cmenu" data-cardmenu="${o.id}" aria-label="More for ${esc(o.name)}">•••</button><b>${esc(o.name)}</b><span class="amt">${amt}</span>${alertPill(oppAlert(o))}${(o.via ?? !o.example) ? `<span class="via">${mic(11)} added by voice</span>` : ""}</div>`; }).join("")}</div></div>`;
   }).join("")}</div></div>
   <div class="empty" style="font-size:12.5px">Cards move only when something is recorded. Swipe sideways to see every stage.</div></section></main>`;
 }
-// a short menu beside its button: the board card ••• menu (guide v1.14) and the opportunity's Actions menu (guide v1.13); items are [label, fn], null draws a line
+// a short menu beside its button: the board card ••• menu (guide v1.14) and the opportunity's Actions menu (guide v1.13); items are [label, fn, greyed], null draws a line
 const POP_W = 220; /* .cmpop width */
 function popMenu(btn, label, items) {
   const h = document.getElementById("modal"), r = btn.getBoundingClientRect();
   h.innerHTML = `<div class="scrim cmscrim" data-helpx="1"><div class="cmpop" role="menu" aria-label="${esc(label)}" style="width:${POP_W}px;top:${Math.round(r.bottom + 4)}px;left:${Math.round(Math.max(8, Math.min(innerWidth - POP_W - 8, r.right - POP_W)))}px">
-    ${items.map((it, i) => it ? `<button type="button" class="mitem" role="menuitem" data-pm="${i}">${esc(it[0])}</button>` : "<hr>").join("")}</div></div>`;
+    ${items.map((it, i) => it ? `<button type="button" class="mitem" role="menuitem" data-pm="${i}"${it[2] ? " disabled" : ""}>${esc(it[0])}</button>` : "<hr>").join("")}</div></div>`;
   h.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { h.innerHTML = ""; items[b.dataset.pm][1](); });
 }
 const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; /* as tapping a board card does (guide.js) */
-// Add note waits for a note form (guide v1.13); money and stage actions stay on the record (guide v1.14)
+// money and stage actions stay on the record (guide v1.14); an assignment not yet accepted opens only
 function cardMenu(btn) {
-  const o = oppById(btn.dataset.cardmenu); if (!o) return;
-  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId)], ["Add task", () => openForm("task", o.contactId)], null, ["Open opportunity", () => openOppFrom(o)]]);
+  const o = oppById(btn.dataset.cardmenu); if (!o) return; const wait = awaitingReview(o);
+  popMenu(btn, o.name, [...activityItems(btn, contactById(o.contactId), o, wait).slice(0, 4) /* no Send email on a card */, null, ["Open opportunity", () => afterNet(null, () => openOppFrom(o))]]);
 }
-// the opportunity's Actions menu: every form that applies at this stage (the same rules the voice tools use); not yet here: Add note, Add participant, Move stage back..., Close as lost...
-const OPP_STAGE_ACTIONS = ["cultivate", "plan", "ask", "response", "pledge", "gift"], MENU_LABEL = { plan: "Add ask", ask: "Record the ask", interaction: "Add interaction report", task: "Add task" };
+// the opportunity's Actions menu (Carverhill, Dec 11: the previous design's list, always the same items; one that doesn't fit the stage is greyed,
+// one the proof of concept doesn't have yet says so). An assignment not yet accepted greys them all: Accept or Decline comes first (guide v1.17)
+const backWaits = (o) => !!o.stageBack && o.stageBack.from === o.stage; /* a move back waits for approval until the stage changes another way */
+const notYet = (what) => toast(`${what} is not in the proof of concept yet.`);
 function oppActions(btn) {
   const o = oppById(btn.dataset.oppactions), c = o && contactById(o.contactId); if (!c) return;
-  const fits = (act) => { if (act === "ask" && o.stage === "Ask Made") return false; /* Record the ask is for an ask not yet made (Record the response follows it) */
-    const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
-  const item = (act) => [MENU_LABEL[act] || ACTIONS[act].title, () => openForm(act, c.id)], stage = OPP_STAGE_ACTIONS.filter(fits).map(item);
-  popMenu(btn, `Actions for ${o.name}`, [...stage, ...(stage.length ? [null] : []), item("interaction"), item("task")]);
+  const wait = awaitingReview(o), open = o.stage !== "Closed" && !wait, fits = (act) => { const t = resolveTarget(act, nameOf(c), { noNameGuard: true }); return !t.error && !t.gate; };
+  /* the forms work on the contact's open opportunity, so a closed record greys them all */
+  const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id, o.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
+  popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
+    ...activityItems(btn, c, o, !open) /* a note also goes on a closed opportunity */, form("Add participant", "participant", true), null,
+    form("Move stage back…", "stageBack", STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning") && !backWaits(o)), form("Close as lost…", "closeLost", true), later("New opportunity from this one", o.stage === "Closed")]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */
@@ -776,7 +939,7 @@ function statusPicker(t, pickWaiting) {
     <h2 id="tsTitle">Task status</h2><p class="wl-hint">${esc(t.text)}</p>
     <div class="tsopts">${Object.keys(TSTAT).map(k => `<button type="button" class="tsopt${k === st ? " cur" : ""}" data-ts="${k}"><span class="tdot s-${k}"></span>${TSTAT[k]}${k === st ? '<span class="tscur">Current</span>' : ""}</button>`).join("")}</div>
     <div class="tswait" ${pickWaiting ? "" : "hidden"}><label class="wl-name">Check back on<input type="date" id="tsUntil" value="${dflt}" min="${todayISO()}"></label><button type="button" class="btn blue" id="tsWaitGo">Save as Waiting</button></div></div></div>`;
-  const set = (k, until) => { h.innerHTML = ""; const undo = setTaskStatus(t, k, until); toast(`${k === "waiting" ? "Waiting until " + fmtDate(until) : TSTAT[k]}: ${t.text}`, undo); };
+  const set = (k, until) => { h.innerHTML = ""; afterNet(null, () => { const undo = setTaskStatus(t, k, until); toast(`${k === "waiting" ? "Waiting until " + fmtDate(until) : TSTAT[k]}: ${t.text}`, undo); }); };
   h.querySelectorAll("[data-ts]").forEach(b => b.onclick = () => { const k = b.dataset.ts; if (k === "waiting") { h.querySelector(".tswait").hidden = false; document.getElementById("tsUntil").focus(); return; } set(k); });
   document.getElementById("tsWaitGo").onclick = () => set("waiting", document.getElementById("tsUntil").value || addDays(todayISO(), 7));
 }
@@ -784,7 +947,7 @@ document.addEventListener("click", (e) => {
   const d = e.target.closest("[data-tk-done]"), w = e.target.closest("[data-tk-wait]"), s2 = e.target.closest("[data-tk-stat]");
   const el = d || w || s2; if (!el) return; e.stopPropagation();
   const t = S.tasks.find(k => k.id === (el.dataset.tkDone || el.dataset.tkWait || el.dataset.tkStat)); if (!t) return;
-  if (d) { const was = taskStatus(t); const undo = setTaskStatus(t, was === "done" ? "todo" : "done"); toast(was === "done" ? "Back on your list" : "Done: " + t.text, undo); }
+  if (d) afterNet(d, () => { const was = taskStatus(t); const undo = setTaskStatus(t, was === "done" ? "todo" : "done"); toast(was === "done" ? "Back on your list" : "Done: " + t.text, undo); });
   else if (w) statusPicker(t, true); else statusPicker(t, false);
 }, true);
 // swipe left on a task to show Waiting and Done, as in Apple's Reminders

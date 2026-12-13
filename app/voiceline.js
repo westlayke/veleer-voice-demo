@@ -82,14 +82,14 @@ const namedTexts = (n) => (n ? [NAMED_LINES.dropped(n), ...NAMED_LINES.still.map
 const namedText = (kind, i) => { const n = officerFirst(); if (!n) return ""; return kind === "still" ? NAMED_LINES.still[i % NAMED_LINES.still.length](n) : NAMED_LINES[kind] ? NAMED_LINES[kind](n) : ""; };
 const b64buf = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
 const bufb64 = (b) => { const u = new Uint8Array(b); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
-function namedLoad() { let st = null; try { st = JSON.parse(localStorage.getItem(NAMED_KEY) || "null"); } catch (e) {} if (!st || st.name !== officerFirst() || !st.lines) return; Object.entries(st.lines).forEach(([t, b]) => { if (!namedRaw[t]) { try { namedRaw[t] = b64buf(b); } catch (e) {} } }); }
+function namedLoad() { const st = lsJSON(NAMED_KEY, null); if (!st || st.name !== officerFirst() || !st.lines) return; Object.entries(st.lines).forEach(([t, b]) => { if (!namedRaw[t]) { try { namedRaw[t] = b64buf(b); } catch (e) {} } }); }
 function decodeNamed() { const c = G.ctx; if (!c) return; Object.entries(namedRaw).forEach(([t, b]) => { if (!namedBuf[t] && b) c.decodeAudioData(b.slice(0)).then(buf => { namedBuf[t] = buf; }).catch(() => {}); }); }
 // fetched once per name (the key holder keeps each line 30 days, so the second phone with the same name waits on nobody), never while a line is down
 async function prepNamedLines(why) {
   const n = officerFirst(); if (G.namedBusy) { G.namedAgain = why; return; } if (lineIs("down") || !navigator.onLine) return; namedLoad(); /* a call while busy runs straight after (a name typed while the app-open fetch runs) */
   const want = namedTexts(n).filter(t => !namedRaw[t]); if (!want.length) { decodeNamed(); return; }
   G.namedBusy = true; let got = 0, fail = "";
-  for (const t of want) { try { const r = await fetch(tokenUrl() + "/tts", { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE }, body: JSON.stringify({ text: t, voice: NAMED_VOICE }), signal: AbortSignal.timeout(15000) }); /* the demo code too: without it the key holder refused every line (Oct 28, never fetched on any phone) */
+  for (const t of want) { try { const r = await workerPost("/tts", { text: t, voice: NAMED_VOICE }, { signal: AbortSignal.timeout(15000) }); /* the demo code too: without it the key holder refused every line (Oct 28, never fetched on any phone) */
     if (!r.ok || !/audio/.test(r.headers.get("content-type") || "")) { fail = "answer " + r.status; continue; } const b = await r.arrayBuffer(); if (b.byteLength) { namedRaw[t] = b; got++; } } catch (e) { fail = e && e.name === "TimeoutError" ? "no answer in 15 s" : "no connection"; } }
   G.namedBusy = false; if (G.namedAgain) { const w = G.namedAgain; G.namedAgain = ""; setTimeout(() => prepNamedLines(w), 0); }
   if (!got && fail) vlog(`Phone lines not fetched (${why}): ${fail}; the stock recordings stand in`); /* voice log only: an activity row here kept resetting the log batch timer (the "fetched" row is the sign it worked) */
@@ -111,7 +111,7 @@ const LOCK_MAX_MS = RESUME_MS;               // hidden longer than this (the con
 // a voice pass lasts 30 minutes (5 until Oct 28; the Worker mints it): fetch one when the app opens or comes back, so tapping the mic doesn't wait for it (also wakes the Cloudflare service)
 const TOK = { p: null, at: 0 }, PASS_REFRESH_MS = 20 * 60e3, PASS_FRESH_MS = 25 * 60e3;
 function prefetchToken() {
-  if (document.visibilityState !== "visible" || (TOK.p && Date.now() - TOK.at < PASS_REFRESH_MS)) return; // during a call too, so a dropped line reconnects without waiting for a new pass
+  if (voiceOff() || document.visibilityState !== "visible" || (TOK.p && Date.now() - TOK.at < PASS_REFRESH_MS)) return; // during a call too, so a dropped line reconnects without waiting for a new pass
   TOK.at = Date.now(); TOK.p = mintToken(); TOK.p.catch(() => { TOK.p = null; TOK.at = 0; });
 }
 function getToken() { // each pass is used once; an old or failed one is replaced by a fresh fetch
@@ -122,7 +122,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(prefetchToken, 60000); // keeps a pass ready while the app sits open
 async function mintToken(limit = TOKEN_WAIT_MS) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), limit); let r;
-  try { r = await fetch(tokenUrl(), { method: "POST", headers: { "X-Demo-Code": S.settings.demoCode || DEMO_CODE, "Content-Type": "application/json" }, body: JSON.stringify({ provider: provider() }), signal: ac.signal }); } /* the key holder mints a pass for the chosen voice engine */
+  try { r = await workerPost("", { provider: provider() }, { signal: ac.signal }); } /* the key holder mints a pass for the chosen voice engine */
   catch (e) { throw new Error(ac.signal.aborted ? `no answer in ${limit / 1000} s` : "no connection"); } finally { clearTimeout(to); }
   if (!r.ok) throw new Error(r.status === 401 ? "bad_code" : "service_" + r.status);
   const j = await r.json();
@@ -236,7 +236,7 @@ function idleHangUp() { clearTimeout(G.idleTimer); if (!G.live) return; const se
 // opening in that time takes about a second off the wait for the greeting. A warmed line nobody used closes after WARM_MAX_MS.
 const WARM_MAX_MS = 20000;
 function warmLine() {
-  const P = PROV(); if (G.live || G.warm || P.open) return; /* Gemini opens its own kind of line */
+  const P = PROV(); if (G.live || G.warm || P.open || voiceOff()) return; /* Gemini opens its own kind of line */
   const w = G.warm = { at: Date.now(), ws: null, queued: [], tokP: getToken() }; w.tokP.catch(() => { if (G.warm === w) G.warm = null; });
   w.tokP.then(token => { if (G.warm !== w || G.live) return; /* the tap already started the call with this pass */
     const ws = w.ws = new WebSocket(P.url(null, token), P.protocols(token)); ws.binaryType = "arraybuffer"; vlog("line warmed on touch");

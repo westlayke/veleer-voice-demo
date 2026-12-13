@@ -20,23 +20,31 @@ function spelledWords() {
 }
 const SAVE_ECHO_MS = 8000; // a "yes" or "save it" repeated within this of a hands-free save is the same answer, not a new turn
 function officerRated() { if (ratedIn(officerLines(3), askedBefore(1))) return true; const last = officerLines(1)[0] || ""; return /^[a-e][.!]?$/.test(last.trim()) && /\b(rating|capacity|a through e|a to e)\b/.test(askedBefore(1)); } /* a letter alone answers the rating question (Oct 28) */ // the matcher lives in validate.js (Oct 28 tidy-up); this wrapper serves set_capacity_rating
+// a date Ara filled that the officer never said outright ("next Tuesday", "in two weeks", "Friday"): the form marks it Check this, as the guide does (Carverhill, Dec 11)
+const NUM_WORD = "\\d{1,2}(st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|twenty|thirty|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
+const dateOutright = () => { const m = MONTHS.join("|"); return new RegExp(`\\b(${m})[a-z]*\\.?\\s+(the\\s+)?(${NUM_WORD})\\b|\\b(the\\s+)?(${NUM_WORD})\\s+(of\\s+)?(${m})[a-z]*\\b|\\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\\d|3[01])\\b`); };
+function noteWorkedOutDates(keys) {
+  const dates = new Set(ACTIONS[V.action].fields.filter(f => f.type === "date").map(f => f.k)), words = officerLines(1).join(" "); /* the line that gave this date, not an earlier one */
+  const outright = dateOutright().test(words), today = /\btoday\b/.test(words);
+  V.worked = Object.assign({}, V.worked);
+  keys.filter(k => dates.has(k)).forEach(k => { const v = V.data[k]; if (outright || (today && v === todayISO())) delete V.worked[k]; else V.worked[k] = v; });
+}
 // the officer's last words turn texting on or off ("texting is permitted", "you can text him", "no texts"), or null if they didn't mention texting
 function officerSaidTexting() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase().replace(/[’‘]/g, "'");
+  const t = (officerLines(1)[0] || "");
   if (!/\btext(s|ing|ed)?\b/.test(t)) return null;
   if (/\b(no|not|don't|do not|never|shouldn't|can't|cannot|off)\b/.test(t)) return false;
   return /\b(permit|permitted|allow|allowed|ok|okay|fine|yes|can|should|turn on|on|check|tick|agreed|sure)\b/.test(t) ? true : null;
 }
-// the officer said there is no email, or no mobile ("no email, but the mobile is...", "she doesn't have a cell"): the app asks only for the other one, never "as well" (Oct 27 spoken run: Ara asked for an email after "No email")
-function officerSaidNone(k) { // their last two lines: the one that said so and, at most, the one that gave the other number
+// the officer said there is no email ("she has no email"): Ara says a contact can't be saved without one (Dec 12; Oct 27 spoken run: Ara asked again after "No email")
+function officerSaidNoEmail() { // their last two lines: the one that said so and, at most, the one after it
   const lines = (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-2).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'"));
-  const word = k === "email" ? "(e-?mail( address)?)" : "(mobile( number| phone)?|cell( ?phone| number)?|phone( number)?)";
-  const re = new RegExp(`\\b(no|not|without|doesn't have|does not have|don't have|do not have|hasn't got|has no|have no|haven't got|isn't on|not on|never gave( me)?|didn't give( me)?)\\s+(an? |any |the |his |her |their )?${word}\\b`);
+  const re = /\b(no|not|without|doesn't have|does not have|don't have|do not have|hasn't got|has no|have no|haven't got|isn't on|not on|never gave( me)?|didn't give( me)?)\s+(an? |any |the |his |her |their )?(e-?mail( address)?)\b/;
   return lines.some(t => re.test(t));
 }
 // seven or more digits in the officer's last line, said as figures or words ("two zero eight, five five five..."): a phone number the tool call should carry
 function officerSaidDigits() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase();
+  const t = (officerLines(1)[0] || "");
   const w = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
   const digits = t.split(/[^a-z0-9]+/).map(x => /^\d+$/.test(x) ? x : w[x] !== undefined ? w[x] : "").join("");
   return digits.length >= 7 ? digits : "";
@@ -52,7 +60,7 @@ function officerSummary() {
 }
 // an ask's answer said in everyday words ("he handed me the check"): Grok left it out and the form showed Awaiting (seen Oct 24)
 function officerResponse() {
-  const t = ((G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-1)[0] || "").slice(9).toLowerCase().replace(/[’‘]/g, "'");
+  const t = (officerLines(1)[0] || "");
   if (/\b(no|not|didn't|declined|turned (me|us|it) down|passed)\b/.test(t)) return null;
   return /\b(handed (me|us|over)|gave (me|us) (a|the|his|her|their) check|wrote (me |us )?(a|the) check|said yes|agreed|accepted|committed|he's in|she's in|they're in|yes to)\b/.test(t) ? "Accepted" : null;
 }
@@ -91,7 +99,7 @@ const FORM_WORDS = {
 function formAskedFor(action) {
   const re = FORM_WORDS[action]; if (!re || !G.live) return true;
   if (!(G.lastSaved && Date.now() - G.lastSaved.at < 120000)) return true; // the rule bites where the problem was: moving on to another form right after a save
-  const ls = officerLines(3).filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())); if (!ls.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
+  const ls = officerLines(3).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())); if (!ls.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
   if (ls.some(t => re.test(t))) return true;
   if (ls[ls.length - 1].split(/\s+/).length > 4 && !hfYes(ls[ls.length - 1]) && !/^(no|nope|nah|yes|yeah|yep|sure|ok|okay|please|go ahead|do it|let's do (it|that)|that's (right|fine|it))\b/.test(ls[ls.length - 1])) return true; /* a sentence of their own is a request, whatever words it uses (Oct 29 phrase-list review: "Let's do the same for Bob") */
   if (G.copyHeardN === (G.heardN || 0)) return false; /* only a copy of their earlier words came since Ara's line: no yes to it yet (copyAfterAra) */
@@ -117,7 +125,7 @@ const rateQ = (who) => rangesHeard() ? `What's ${who}'s capacity rating, A to E?
 function askRating(callId, who) { toolReply(callId, { ok: false, error: "The officer hasn't named a rating; the app is asking them. After the answer, call the tool again with it.", ask_exactly: rateQ(who || "this contact") }); }
 const FOR = { contact_name: { type: "string", description: "Full name of the contact this is for, as the officer said it" } };
 const TOOLS = [
-  { action: "contact", name: "show_contact_draft", description: "Show a new Contact draft. A contact needs at least an email or a mobile number.", req: ["first", "last"], props: {
+  { action: "contact", name: "show_contact_draft", description: "Show a new Contact draft. A contact needs an email address; the mobile is optional.", req: ["first", "last"], props: {
     first: { type: "string" }, last: { type: "string" }, email: { type: "string", description: "Written as a real address" }, mobile: { type: "string", description: "Formatted like (555) 010-0142" },
     permEmail: { type: "boolean", description: "Default true" }, permCalls: { type: "boolean", description: "Default true" }, permText: { type: "boolean", description: "Default false" },
     ally: { type: "boolean", description: "Ally - Do Not Solicit: true only if the officer says this person must not be asked for a gift" }, dnc: { type: "boolean", description: "Do Not Contact: true only if the officer says the person asked not to be contacted" },
@@ -133,10 +141,10 @@ const TOOLS = [
     which: { type: "string", description: "A few words from the task's current text, so the right one is found" }, text: { type: "string", description: "The new wording" }, due: S_DATE }) },
   { action: "editPlan", name: "show_ask_plan_edit_draft", description: "Change the PLANNED ask on a contact's open opportunity (entity, campaign, planned ask date, amount, ask type, participants) before the ask is made. Send only what changes; the officer taps Save changes. A recorded ask, pledge, gift or payment can't be changed: only the Chief Gift Officer or an administrator corrects them.", req: ["contact_name"], props: Object.assign({}, FOR, {
     fund: { type: "string", enum: FUNDS }, campaign: { type: "string" }, plannedDate: S_DATE, amount: { type: "number" }, askType: { type: "string", enum: ASK_TYPES }, participants: { type: "string" } }) },
-  { action: "interaction", name: "show_interaction_draft", description: "Show an Interaction report draft for a meeting or call with a contact, with optional capacity rating and one next step.", req: ["contact_name", "date", "meetingType", "summary"], props: Object.assign({}, FOR, {
+  { action: "interaction", name: "show_interaction_draft", description: "Show an Interaction report draft for a held meeting or call with a contact, with one next step. The summary goes in the form's Notes.", req: ["contact_name", "date", "meetingType", "summary"], props: Object.assign({}, FOR, {
     date: S_DATE, meetingType: { type: "string", enum: MEET_TYPES, description: "How it happened: In person, Phone call or Video call (Event or Email if the officer says so)" }, summary: { type: "string", description: "1-3 sentences, past tense" },
-    substantive: { type: "boolean", description: "True when it was a real conversation with the person about the relationship or the gift; emails and research notes are not substantive" },
-    outcome: { type: "string", enum: OUTCOMES, description: "Pick from this list only; leave out if the officer didn't say" }, capacity: { type: "string", enum: Object.keys(CAPACITY), description: CAPACITY_LIST },
+    substantive: { type: "boolean", description: "True when the interaction advanced the relationship with the person; emails and research notes are not substantive" },
+    outcome: { type: "string", enum: OUTCOMES, description: "Pick from this list only; leave out if the officer didn't say" },
     nextStep: { type: "string" }, nextDue: S_DATE }) },
   { action: "meeting", name: "show_meeting_draft", description: "Show a Schedule a meeting draft for a FUTURE meeting with a contact. Its button opens the officer's Google Calendar with the meeting filled in. (A meeting that already happened is show_interaction_draft.)", req: ["contact_name", "date", "time"], props: Object.assign({}, FOR, {
     date: S_DATE, time: { type: "string", description: "Start time, 24-hour HH:MM, e.g. 14:00" }, duration: { type: "string", enum: DURATIONS },
@@ -174,7 +182,7 @@ const toolDefs = () => TOOLS.filter(t => !t.hidden).map(t => ({ type: "function"
     { type: "function", name: "get_contact_details", description: "Read every field on a contact's record: email, mobile, contact permissions (email, calls, texting), Ally - Do Not Solicit, Do Not Contact, texting permission source (only when texting is permitted), how we met, capacity rating, status and gift officer. Each field says who is allowed to change it. Also opens their contact record. Use it whenever the officer asks for a contact's email, phone, permissions or any other detail.", parameters: { type: "object", properties: FOR, required: ["contact_name"] } },
     { type: "function", name: "get_opportunity_details", description: "Read every field on a contact's opportunity (the open one, or the latest closed one): name, stage, gift officer, potential, entity, every ask with its planned date, amount, type, campaign, participants and status (original and revised), pledge terms and payments, gift, close reason and any deferral. Each field says who is allowed to change it. Also opens the opportunity. Use it whenever the officer asks about an opportunity, ask, pledge or planned ask date.", parameters: { type: "object", properties: FOR, required: ["contact_name"] } },
     { type: "function", name: "show_list", description: "Open the Opportunities or Tasks screen on one of its views when the officer asks to see a list, for example \"show pledges to record\", \"show my opportunities that need attention\", \"show my waiting tasks\" or \"show what I finished\". For opportunities by stage (\"what's in Qualification?\", \"which ones are ready to move to Cultivation?\") pass stage, and ready true for only the ones ready to move on; the board opens at that stage and the names come back for you to read out. To have tasks read out, use get_my_tasks.", parameters: { type: "object", properties: {
-      list: { type: "string", enum: ["opportunities", "tasks"] }, view: { type: "string", enum: ["open", "attention", "quarter", "pledges", "closed", "overdue", "week", "waiting", "done"], description: "Opportunities: open, attention (needs attention), quarter (asks this quarter), pledges (pledges to record), closed (closed this year). Tasks: open, overdue, week (due this week), waiting, done" },
+      list: { type: "string", enum: ["opportunities", "tasks"] }, view: { type: "string", enum: ["open", "attention", "review", "quarter", "pledges", "closed", "overdue", "week", "waiting", "done"], description: "Opportunities: open, attention (needs attention), review (awaiting my review), quarter (asks this quarter), pledges (pledges to record), closed (closed this year). Tasks: open, overdue, week (due this week), waiting, done" },
       search: { type: "string", description: "Optional words to search the list for, such as a name or entity" },
       stage: { type: "string", enum: STAGES.slice(0, 5), description: "Opportunities only: list the ones in this stage (view open)" }, ready: { type: "boolean", description: "With stage: only the ones ready to move to the next stage (Qualification: marked Ready for Cultivation)" } }, required: ["list", "view"] } },
     { type: "function", name: "get_my_tasks", description: "Read the officer's open tasks (not done), soonest due first, with any overdue ones marked. Also opens the Tasks screen. Use it when the officer asks what's on their list, what's due, or what's overdue.", parameters: { type: "object", properties: { which: { type: "string", enum: ["all", "overdue", "due_today", "this_week", "waiting", "in_progress"], description: "Which open tasks: all (default), overdue only, due today or earlier, due in the next seven days, the ones waiting on someone, or the ones in progress" }, contact_name: { type: "string", description: "Only the tasks for this person, when the officer asks for one person's tasks" } }, required: [] } },
@@ -232,7 +240,7 @@ function grokInstructions() {
 - New contact: always ask for their email and their mobile number (one at a time, skipping any already given); a contact needs at least one to save. Then the app has you ask once whether they'd like to add more details; if yes, call optional_fields with step start and let the app lead: it asks one question at a time and fills in each answer itself. Pass every answer to optional_fields (step answer, their words as value); "skip" and "that's enough" are steps skip and stop. Don't list the optional fields (asked: step start) or jump ahead. The same goes for a new opportunity's optional details.
 - Existing contact: to change their details call show_contact_edit_draft with only what changes; never use show_contact_draft for someone who is already a contact.
 - Logging a meeting (show_interaction_draft) or recording an ask (show_ask_result_draft): if the officer hasn't said how it happened, ask "Was it in person, a phone call, or a video call?" Always pass date (resolved, e.g. yesterday); meetingType once said. No defaults: unsaid values are mistakes.
-- A substantive meeting whose outcome isn't Not interested or Referred elsewhere needs a next step and its due date, and so does an ask unless the investor declined: if not said, explain in one sentence that it becomes a Task for them, then ask whether they want to set it now and what it is and when it's due, before asking them to save.
+- A substantive meeting whose outcome isn't Not interested or Referred elsewhere needs a next step and its due date, and so does an ask unless the investor declined: if not said, explain in one sentence that it becomes a Task for them, then ask whether they want to set it now; on yes ask what it is, listing the kinds the app gives (guidance, never a suggestion: don't pick one), and when it's due, before asking them to save.
 - Booking a future meeting is show_meeting_draft (ask for the day and start time if not said). After they tap Add to Google Calendar, Google Calendar opens and the conversation ends.
 - Adding a task: always ask for the due date if none was said ("When is it due?"). If the contact has an open opportunity and the officer hasn't said, ask whether the task is for the contact or for their opportunity.
 - Task status: when the officer says a task is done, started, or that they're waiting on someone, call set_task_status (confirmed false), read back the change, and only after they say yes call it again with confirmed true.
@@ -352,12 +360,14 @@ const TOKEN_URL = "https://veleer-voice.klaracey.workers.dev"; // shared key-hol
 const DEMO_CODE = "veleer2026"; // built in at the owner's request so nobody has to type it; change it here and in Cloudflare together
 const tokenUrl = () => S.settings.xaiTokenUrl || TOKEN_URL;
 const canTalk = () => !!tokenUrl();
+/* every POST to the Worker: its address, the code word and a JSON body (log batches, bug reports, recorded lines, voice passes) */
+const workerPost = (path, body, opts = {}) => fetch(tokenUrl().replace(/\/$/, "") + path, { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE }, body: JSON.stringify(body), ...opts });
 /* Activity log: each conversation's words (what the officer said, Grok's replies, the steps Grok took) go to the Worker,
    which saves them with this phone's random ID, the name given, and the rough location Cloudflare sees. Told to the user in the welcome popup and Settings. */
 const ACT = { ready: null, q: [], timer: null };
 // Unsent log rows also sit in the phone's storage until the key holder has them (Oct 28: the end of a call was lost when iOS discarded the locked page), and the queue is sent at once when the page hides
 const ACT_KEY = "actPending";
-function keptRows() { if (!ACT.kept) { try { ACT.kept = JSON.parse(localStorage.getItem(ACT_KEY) || "[]"); } catch (e) { ACT.kept = []; } } return ACT.kept; }
+function keptRows() { if (!ACT.kept) ACT.kept = lsJSON(ACT_KEY, []); return ACT.kept; }
 function actPending(fn) { const rows = keptRows(); const out = fn(rows) || rows; ACT.kept = out.slice(-200); actStore(); }
 // the copy goes to the phone's storage at most every 2 s, and at once when the page hides (Oct 28: a write on every row, several a second while the
 // officer talks, came in with the 1:49 PM build, and every call since then died without a word; the writes are the one thing those calls shared)
@@ -413,14 +423,14 @@ async function flushAct() {
   const bySession = {}; ACT.q.splice(0).forEach(e => (bySession[e.session] = bySession[e.session] || []).push(e));
   Object.entries(bySession).forEach(([session, events]) => {
     const tries = events[0].tries || 0;
-    fetch(tokenUrl().replace(/\/$/, "") + "/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Demo-Code": S.settings.demoCode || DEMO_CODE },
-      body: JSON.stringify({ device: deviceId(), name: String(S.settings.userName || "").trim(), session, page: /preview/.test(location.pathname) ? "preview" : "live", events: events.map(({ session, tries, ...e }) => e) }) })
+    workerPost("/log", { device: deviceId(), name: String(S.settings.userName || "").trim(), session, page: /preview/.test(location.pathname) ? "preview" : "live", events: events.map(({ session, tries, ...e }) => e) }, { keepalive: true })
       .then(r => { if (!r.ok && r.status !== 401) throw new Error(String(r.status)); const sent = new Set(events.map(e => e.id)); actPending(rows => rows.filter(x => !sent.has(x.id))); })
       .catch(() => { if (tries >= 5) return; events.forEach(e => { e.tries = tries + 1; }); ACT.q.unshift(...events); clearTimeout(ACT.timer); ACT.timer = setTimeout(flushAct, 5000); }); // a batch lost to a bad patch of signal is sent again (Oct 25)
   });
 }
 // taps for the activity log: what was tapped and on which screen (never what was typed into a field)
-const SCREEN_NAMES = { home: "Home", contacts: "Contacts", contact: "Contact", board: "Opportunities", opp: "Opportunity", tasks: "Tasks", settings: "Settings", flow: "Stages" };
+const SCREEN_NAMES = { home: "Home", contacts: "Contacts", contact: "Contact", board: "Opportunities", opp: "Opportunity", tasks: "Tasks", settings: "Settings", flow: "Stages", search: "Search results" };
+const screenName = () => V ? ACTIONS[V.action].title + " form" : SCREEN_NAMES[S.screen] || S.screen; /* where the officer is: the open form, else the screen */
 function tapLabel(el) {
   const t = (x) => String(x || "").replace(/\s+/g, " ").trim();
   let w = t(el.getAttribute("aria-label")) || t(el.innerText || el.textContent) || t(el.getAttribute("title")) || t(el.getAttribute("placeholder"));
@@ -431,7 +441,7 @@ document.addEventListener("click", (e) => {
   try {
     const el = e.target.closest("button, a, [role=button], [data-go], [data-contact], [data-opp], [data-form], [data-act], [data-act2], [data-act4], [data-pick], [data-rate], [data-ts], [data-rt], .tap, label, summary");
     if (!el || el.matches("input[type=text], textarea")) return;
-    const where = V ? `${ACTIONS[V.action].title} form` : document.querySelector("#modal .scrim") ? "pop-up" : (SCREEN_NAMES[S.screen] || S.screen);
+    const where = !V && document.querySelector("#modal .scrim") ? "pop-up" : screenName();
     act("tap", `${tapLabel(el) || el.tagName.toLowerCase()} (${where})`);
   } catch (err) {}
 }, true);
@@ -461,7 +471,7 @@ const send = (o) => { if (o.type === "session.update" && G.ws) G.ws.upN = (G.ws.
 const wire = (o) => o.type === "input_audio_buffer.append" ? JSON.stringify(o) : toSpoken(JSON.stringify(o)); /* mic audio has no words to swap */
 /* Voice log: the last few hundred events of the conversation, kept on this phone so the officer can copy it from Settings when something sounds wrong. */
 const LOGKEY = "veleer-voice-log";
-let VLOG = []; try { VLOG = JSON.parse(localStorage.getItem(LOGKEY) || "[]"); } catch (e) {}
+let VLOG = lsJSON(LOGKEY, []);
 function vlog(text) {
   const d = new Date(); VLOG.push(d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0") + " " + text);
   if (VLOG.length > 400) VLOG = VLOG.slice(-400);
@@ -701,7 +711,8 @@ async function restartAudio(why, o = {}) {
     return false;
   }
 }
-async function startCall(opening) {
+async function startCall(opening, allowVoiceOff) {
+  if (voiceOff() && !allowVoiceOff) return; /* keyboard trial: no conversation starts (taps on voice controls get the note; Prepare passes allowVoiceOff) */
   try { if (spkCtx && spkCtx.state === "running") spkCtx.suspend(); } catch (e) {} // the Halloween sound engine rests during a conversation
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
@@ -769,7 +780,7 @@ function draftSummary() {
   if (!V || !ACTIONS[V.action]) return "";
   const A = ACTIONS[V.action], t = V.target || {}, who = t.contact ? nameOf(t.contact) : "";
   const have = (A.fields || []).filter(f => V.data && V.data[f.k] !== undefined && V.data[f.k] !== "" && V.data[f.k] !== false).map(f => `${f.label}: ${V.data[f.k]}`);
-  const need = (A.fields || []).filter(f => f.req && (!V.data || V.data[f.k] === undefined || V.data[f.k] === "")).map(f => f.label);
+  const need = (A.fields || []).filter(f => f.req && shownWhen(f, V.data || {}) && (!V.data || V.data[f.k] === undefined || V.data[f.k] === "")).map(f => f.label);
   return `The "${A.title}" form${who ? ` for ${who}` : ""} is still open on screen, not saved yet. Filled in so far: ${have.join("; ") || "nothing"}.${need.length ? ` Still needed: ${need.join(", ")}.` : ""}`;
 }
 const RESUME_KEY = "resumeKeep";
@@ -782,7 +793,7 @@ const KILLED_PLAIN = "Your phone closed the app in the middle of the conversatio
 function keepAlive() { if (!(G.live && G.session && G.lastRow && !G.lockPaused && document.visibilityState === "visible")) return; if (Date.now() - (G.keptAt || 0) < 1500) return; G.keptAt = Date.now(); keepResume(KILLED_PLAIN, G.lastRow); }
 function keepResume(plain, last) { try { localStorage.setItem(RESUME_KEY, JSON.stringify(resumeInfo(plain, last))); } catch (e) {} }
 function dropResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} }
-function restoreResume() { let r = null; try { r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); } catch (e) {} dropResume(); if (!r || Date.now() - r.at > 30 * 60e3 || !r.lines || !r.lines.length) return false;
+function restoreResume() { const r = lsJSON(RESUME_KEY, null); dropResume(); if (!r || Date.now() - r.at > 30 * 60e3 || !r.lines || !r.lines.length) return false;
   r.lost = r.what; r.what = ""; r.draft = ""; r.where = ""; G.resume = r;
   if (r.killed) act("step", `The last call ended without the app noticing: the phone closed the page ${Math.round((Date.now() - r.at) / 1000)} s ago, ${Math.round((r.at - (r.lastAt || r.at)) / 1000)} s after "${r.last}". Offering Carry on`, r.session || undefined); /* logged against the cut-off call */
   else act("step", `The last page was closed by the phone while a conversation was paused (${Math.round((Date.now() - r.at) / 1000)} s ago): offering Carry on`);
@@ -802,7 +813,7 @@ function resumeModal() {
     <span class="wl-mic">${mic(22)}</span>
     <h2 id="rsmTitle">Your conversation was interrupted</h2>
     <p>${r.plain ? esc(r.plain) : "A call, an alarm or the phone locking cut it off."}${r.what ? ` Your “${esc(r.what)}” form is still here, not saved.` : r.lost ? ` Your “${esc(r.lost)}” form went with it and will need filling in again.` : ""} ${esc(botName())} can pick up where you left off.</p>
-    <button class="btn blue" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
+    <button class="btn blue vc" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
   document.getElementById("rsmX").onclick = () => { G.resume = null; dropResume(); h.innerHTML = ""; };
   document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; startCall(resumeLine(r2)); };
 }
@@ -891,7 +902,7 @@ function formCommand(t) {
   return words.includes("R") ? "restart" : "cancel";
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
-function restartForm() { V.history = []; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOther = V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
+function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
 function voiceCommand(text) {
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)), cmd = hit ? hit[1] : formCommand(t); if (!cmd) return false;
@@ -943,6 +954,7 @@ function exampleFor(line) {
 
 function hintCard(el) {
   const line = el.dataset.say;
+  if (voiceOff()) { if (FORM_FOR[line]) pickFor(FORM_FOR[line]); else toast(VOICE_OFF_NOTE); return; } /* keyboard trial: a "Try it" opens the form to type */
   if (S.settings.noHints || el.dataset.nohint) { ask(`"${line}"`); return; }
   const title = (el.textContent || line).trim().replace(/^Try it:\s*/, "").replace(/[“”]/g, "");
   const h = document.getElementById("modal");
@@ -952,14 +964,14 @@ function hintCard(el) {
     <p>You can do this by voice. Tap the mic and say something like:</p>
     <div class="hc-ex">“${esc(exampleFor(line))}”</div>
     <label class="hc-off" for="hcOff"><input type="checkbox" id="hcOff"> Don't show these hints again</label>
-    <button class="btn blue" id="hcGo">${mic(16)} Start talking</button>${FORM_FOR[line] ? `<button class="btn out" id="hcType">Type it instead</button>` : ""}<button class="btn quiet" id="hcX">Not now</button></div></div>`;
+    <button class="btn blue vc" id="hcGo">${mic(16)} Start talking</button>${FORM_FOR[line] ? `<button class="btn out" id="hcType">Type it instead</button>` : ""}<button class="btn quiet" id="hcX">Not now</button></div></div>`;
   const off = () => { if (document.getElementById("hcOff").checked) { S.settings.noHints = true; save(); toast("Hints are off. Turn them back on in Settings."); } };
   document.getElementById("hcGo").onclick = () => { off(); h.innerHTML = ""; ask(`"${line}"`); };
   document.getElementById("hcX").onclick = () => { off(); h.innerHTML = ""; };
   const ty = document.getElementById("hcType"); if (ty) ty.onclick = () => { off(); h.innerHTML = ""; pickFor(FORM_FOR[line]); };
 }
-function ask(request) {
-  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null); return; }
+function ask(request, allowVoiceOff) {
+  if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null, allowVoiceOff); return; }
   if (request) notice(`The officer tapped: ${request}`);
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply
