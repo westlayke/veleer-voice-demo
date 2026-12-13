@@ -115,6 +115,36 @@ function silentSoundArrived(text) {
   const w = G.silentWait; if (!w || sameWords(w.rec.text) !== sameWords(text)) return;
   clearTimeout(w.resend); G.silentWait = null; G.silentAgain = null; act("step", `The sound for Ara's line arrived ${((Date.now() - w.rec.at) / 1000).toFixed(1)} s after the words: nothing asked again`);
 }
+// A yes-or-no question the officer talked over stays open until they answer it (Carverhill, Dec 13 3:47 PM call: "Save it" and a "David" from the room came
+// a second into the app's "...create an opportunity? Yes or no?", the speaker stopped, Ara's "Saving Kyle now." followed and the question never came back;
+// his rule, 3:58 PM: the speaker stops, and anything that still needs your answer comes back). Any speaker, the app or Ara; only yes-or-no questions,
+// whose answers the app can judge (followAnswer). A new form replaces it (openForm); "Are you there?" has Ara ask it again (voice.js).
+const OPEN_Q_ASKS = 2, OPEN_Q_GAP_MS = 4000; /* asked again at most twice, never twice within 4 s (the service sends one utterance two or three times) */
+function talkedOver() {
+  if (!(playingLeft() > 0)) return;
+  const r = G.lastLine, line = r && Date.now() < r.at + r.left * 1000 ? (r.line || r.text) : araSounding() ? String(G.bot || "") : "";
+  const p = line ? yesNoPending(line) : null; if (!p || p.kind === "list") return;
+  if (G.openQ && G.openQ.line === line) return;
+  G.openQ = { q: p.q, kind: p.kind, line, at: Date.now(), asks: 0, askedAt: 0, heard: false, form: V };
+  act("step", `Talked over: the officer started speaking before the end of "${p.q}": the speaker stops, and the question stays open until they answer it`);
+}
+// the open question, while it still stands: words came after it (a start of sound that was only noise opens nothing), no form has opened since,
+// no newer question has been said, and it isn't stale
+const OPEN_Q_MAX_MS = 90000;
+function openQ() {
+  const o = G.openQ; if (!o) return null;
+  if (V !== o.form || Date.now() - o.at > OPEN_Q_MAX_MS || (G.lastBotAt > o.at && /\?\s*$/.test(String(G.lastBot || "").trim()) && sameWords(G.lastBot) !== sameWords(o.line))) { G.openQ = null; return null; }
+  return o.heard ? o : null;
+}
+function openQHeard(text) {
+  if (G.openQ) G.openQ.heard = true; const o = openQ(); if (!o || !G.live || (G.lastHeard && G.lastHeard.repeat)) return;
+  const a = o.kind === "step" ? stepAnswer(text) : followAnswer(text); if (a) { G.openQ = null; act("step", `The officer answered the question they had talked over (${a}: "${o.q}")`); return; }
+  if (HEARD_WORDS.test(text) || Date.now() - o.askedAt < OPEN_Q_GAP_MS) return; /* "Are you there?" asks it again itself */
+  if (o.asks >= OPEN_Q_ASKS) { G.openQ = null; act("step", `The talked-over question was asked again ${OPEN_Q_ASKS} times without an answer: left to the officer ("${o.q}")`); return; }
+  o.asks++; o.askedAt = Date.now();
+  act("step", `Not an answer to the talked-over question ("${String(text).trim().slice(0, 40)}"): Ara asks it again (${o.asks} of ${OPEN_Q_ASKS}): "${o.q}"`);
+  guide(`The officer talked over this question and hasn't answered it: "${o.line}" (their words: "${String(text).trim()}"). If their words ask for something else, do that instead. Otherwise say in a few words that you didn't catch an answer, then ask the question again in your own words, ending with "yes or no?". Never save or open anything for this.`);
+}
 // the officer asks whether Ara is there: log what the phone knows about her last line, wake the sound if it's paused, and have her say it again
 function heardAsk(text) {
   if (!HEARD_WORDS.test(text)) return false;

@@ -732,7 +732,7 @@ async function startCall(opening) {
   G.rangesSaidAt = 0;
   G.entityListAt = 0;
   G.soundEver = false;
-  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false;
+  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false; G.openQ = null;
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
@@ -1030,10 +1030,13 @@ function onEvent(e) {
     smSend("WORDS", { text: e.transcript });
     act("user", e.transcript);
     recent("Officer", e.transcript);
-    if ((typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript)) || (typeof undoAnswer === "function" && undoAnswer(e.transcript))) {} else if (!(typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) && !voiceCommand(e.transcript) && !(typeof undoOffer === "function" && undoOffer(e.transcript)) && typeof nextStepNo === "function") nextStepNo(e.transcript);
+    const took = (typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript)) || (typeof undoAnswer === "function" && undoAnswer(e.transcript))
+      || (typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) || voiceCommand(e.transcript) || (typeof undoOffer === "function" && undoOffer(e.transcript));
+    if (!took && typeof nextStepNo === "function") nextStepNo(e.transcript);
     if (typeof yesNoHeard === "function") yesNoHeard(e.transcript);
     if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(e.transcript);
-    if (typeof heardAsk === "function" && heardAsk(e.transcript)) guide("The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); }
+    if (!took && typeof openQHeard === "function") openQHeard(e.transcript); /* a command or answer the app took is never also a non-answer */
+    const oq = openQ(); if (typeof heardAsk === "function" && heardAsk(e.transcript)) guide(oq ? `The officer asked whether you are there. Say "I'm here." and then ask this question again, in your own words: "${oq.line}"` : "The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); }
   if (G.forced) forcedEvent(t, e);
   if (t === "response.done" && G.bot && G.unheardResp === G.respSeq) G.unheard = G.bot; /* said into a paused sound engine: said again when it is back */
   if (t === "response.done" && G.resend && G.respSeq === G.resend.resp) G.resend.firstAudio = G.audioSamples || 0; /* how much sound the first telling after the resend had: a second telling is cut only if the first was heard */
@@ -1048,7 +1051,7 @@ function onEvent(e) {
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
   else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…";

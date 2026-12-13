@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 4:18 PM",
+        "change": "Preview: a yes-or-no question the officer talks over stays open until they answer it. Their voice stops the speaker (as before); if their words aren't a yes or no (\"Save it\" after a save, a voice in the room), Ara asks the question again in her own words, at most twice; a new request or form replaces it, and a newer question wins. \"Are you there?\" has Ara ask the open question again instead of repeating her last line. Ara's words that come with a save the app refuses as already done (\"Saving Kyle now.\") are dropped unheard.",
+        "area": "Voice",
+        "requestedBy": "Carverhill",
+        "why": "Bug is still there, check the log (3:47 PM call: his \"Save it\" and a voice in the room came a second into the next-step question, Ara said \"Saving Kyle now.\" and the question never came back). \"If I talk over a speaker, what should happen with the words that speaker is saying?\" \"Yes build it\""
+      },
+      {
         "date": "Dec 13, 3:07 PM",
         "change": "Preview: the one-voice rule no longer silences the app's own next-step question. A short reply of Ara's (\"Confirmed.\") is no longer taken for the app's line; a reply that starts over the app's line is held until its words decide (the app's own line plays from its start, Ara's filler is dropped); an app line that came without sound holds the floor until its no-sound repair has run, so \"Saving that.\" can't take its place.",
         "area": "Voice",
