@@ -232,9 +232,10 @@ test("Plan the ask (Dec 11, Screen Mockups Figure 16; plain Dec 12): on a comput
   const txt = await p.textContent("#app .inlineform");
   ok(!(await p.$("#app .inlineform .checkband")) && !(await p.$("#app .inlineform .vh")) && !/Fields marked|Check before you save/.test(txt) && !(await p.$("#app .inlineform .via")) && !(await p.$("#f_officer")), "the plain Plan the ask still shows a top note, the check band, a filled in tag or the Gift officer field (Carverhill, Dec 12)");
   ok(/Plan the ask/.test(txt) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")) && /Optional · can be filled in later/.test(txt) && /7 days before the planned ask date/.test(txt), "the heading, the amount's hint, the optional heading or the reminder line is missing");
-  await p.tap("#app .inlineform [data-act=attach]"); await p.waitForTimeout(200);
-  ok(await p.isVisible("text=Attachments are not in the proof of concept yet"), "Attachments didn't say it isn't built");
-  await p.click("#f_participants"); await p.keyboard.type("lu"); await p.waitForTimeout(150);
+  ok(await p.isVisible("#app .inlineform .attach.off:has-text('Attachments come with the CRM build')") && !(await p.$("#app .inlineform [data-act=attach]")), "Attachments isn't the greyed line");
+  await p.click("#f_participants"); await p.keyboard.type("l"); await p.waitForTimeout(150);
+  ok(!(await p.$("#pp_participants .ppopt")) && /Type 2 letters/.test(await p.textContent("#pp_participants")), "the picker lists names before 2 letters are typed (thousands of contacts)");
+  await p.keyboard.type("u"); await p.waitForTimeout(150);
   ok(await p.isVisible("#pp_participants .ppopt:has-text('Luis Ortega')") && !(await p.$("#pp_participants .ppopt:has-text('Ruth Abernathy')")), "typing lu didn't list Luis Ortega (staff), or the list offers the investor");
   await p.tap("#pp_participants .ppopt:has-text('Luis Ortega')"); await p.waitForTimeout(150);
   await p.keyboard.type("oka"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); /* Enter adds the first match, a contact */

@@ -210,8 +210,9 @@ const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field propert
 const infoTip = (k, label, info) => `<button type="button" class="finfo" data-act="info" data-for="${k}" title="${esc(info)}" aria-label="About ${esc(label)}" aria-expanded="false">ⓘ</button>`;
 const infoNote = (k, info) => `<div class="left finote" id="info_${k}" hidden>${esc(info)}</div>`;
 const infoBtn = (f) => infoTip(f.k, f.label, f.info) + infoNote(f.k, f.info);
-/* Participants in the ask (Carverhill, Dec 12): chips, and a search box that lists staff and contacts to tap; up to PEOPLE_MAX names */
-const PEOPLE_MAX = 4, STAFF = () => [OFFICER, "Luis Ortega"]; /* the officers the proof of concept knows; no staff directory yet */
+/* Participants in the ask (Carverhill, Dec 12): chips, and a search box that lists staff and contacts to tap; up to PEOPLE_MAX names.
+   No names until PEOPLE_MIN_Q letters are typed, then at most PEOPLE_SHOWN, staff first (thousands of contacts; the real build asks SpiceCRM's search) */
+const PEOPLE_MAX = 4, PEOPLE_MIN_Q = 2, PEOPLE_SHOWN = 8, STAFF = () => [OFFICER, "Luis Ortega"]; /* the officers the proof of concept knows; no staff directory yet */
 const namesOf = (v) => Array.isArray(v) ? v.slice() : String(v || "").split(/,\s*/).filter(Boolean);
 const chipsHTML = (k, list) => list.map((x, i) => `<span class="scchip" data-v="${esc(x)}">${esc(x)}<button type="button" data-act="chipx" data-for="${k}" data-i="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("");
 const chipNames = (el) => [...el.closest(".chips").querySelectorAll(".scchip")].map(x => x.dataset.v);
@@ -219,9 +220,9 @@ function peopleMatches(k, q) {
   const staff = STAFF(), skip = new Set(namesOf(V.data[k]).concat(V.target.contact ? [nameOf(V.target.contact)] : []));
   const all = staff.map(n => ({ n, kind: "Staff" })).concat(S.contacts.map(c => ({ n: nameOf(c), kind: "Contact" })).filter(x => !staff.includes(x.n)));
   q = q.trim().toLowerCase(); /* a match is a name with a word starting with what was typed */
-  return all.filter(x => !skip.has(x.n) && (!q || x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q)))).slice(0, 6);
+  return q.length < PEOPLE_MIN_Q ? [] : all.filter(x => !skip.has(x.n) && x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q))).slice(0, PEOPLE_SHOWN);
 }
-const peopleList = (k, q) => { const m = peopleMatches(k, q); return m.length ? m.map(x => `<button type="button" class="ppopt" role="option" data-act="ppadd" data-for="${k}" data-v="${esc(x.n)}">${esc(x.n)}<small>${x.kind}</small></button>`).join("") : `<div class="ppnone">No staff member or contact matches</div>`; };
+const peopleList = (k, q) => { const m = peopleMatches(k, q); return m.length ? m.map(x => `<button type="button" class="ppopt" role="option" data-act="ppadd" data-for="${k}" data-v="${esc(x.n)}">${esc(x.n)}<small>${x.kind}</small></button>`).join("") : `<div class="ppnone">${q.trim().length < PEOPLE_MIN_Q ? `Type ${PEOPLE_MIN_Q} letters of a name` : "No staff member or contact matches"}</div>`; };
 function peopleHTML(f, v) {
   const list = namesOf(v), full = list.length >= PEOPLE_MAX, id = "f_" + f.k;
   return `<div class="chips people">${chipsHTML(f.k, list)}<input type="text" id="${id}" class="ppq" enterkeyhint="done" autocomplete="off" placeholder="${full ? `Up to ${PEOPLE_MAX} people` : esc(f.place || "")}"${full ? " disabled" : ""} role="combobox" aria-expanded="false" aria-controls="pp_${f.k}"></div><div class="ppick" id="pp_${f.k}" role="listbox" aria-label="${esc(f.label)}" hidden></div>`;
@@ -289,7 +290,7 @@ function draftHTML() {
     body += unit.length > 1 ? `<div class="two n${unit.length}">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
     unit.forEach(x => { if (x.ideas) body += `<div class="ideas"><span>${x.ideasLabel || "Suggestions"}</span>${(typeof x.ideas === "function" ? x.ideas() : x.ideas).map(i => `<button type="button" class="idea" data-act="idea" data-for="${x.k}">${esc(i)}</button>`).join("")}</div>`; });
     if (V.action === "plan" && f.k === "participants") body += `<div class="famline"><span>Family members expected at the ask</span><span class="ctick">✓ ${esc(nameOf(V.target.contact))}</span></div>
-      <div class="fld"><div class="lbl">Attachments</div><button type="button" class="attach" data-act="attach">+ Attach a proposed deck, proposal document or strategy notes</button></div>`; /* no households or files in the proof of concept */
+      <div class="fld"><div class="lbl">Attachments</div><div class="attach off">Attachments come with the CRM build</div></div>`; /* no households or files in the proof of concept: a greyed line, not a button (Carverhill, Dec 12) */
     if (V.action === "pledge" && f.k === "frequency") body += scheduleHTML(d); /* the schedule preview, under the fields that make it */
     if (V.action === "contact" && f.k === "dnc") body += ownerField(); /* the owning gift officer, last (Carverhill, Dec 12; was after Mobile) */
     if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
@@ -421,7 +422,6 @@ function formClick(e) {
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); list.splice(+a.dataset.i, 1); d[k] = Array.isArray(d[k]) ? list : list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "ppadd") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); if (!list.includes(a.dataset.v) && list.length < PEOPLE_MAX) list.push(a.dataset.v); d[k] = list.join(", "); repaintForm(d); focusPeople(k); }
-  else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
   else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
   else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
   else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }

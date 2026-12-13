@@ -1,6 +1,13 @@
 {
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
+      {
+        "date": "Dec 12, 10:52 PM",
+        "change": "Preview: the Participants in the ask picker shows no names until 2 letters are typed, then at most 8 matches, staff first (ready for thousands of contacts; the CRM build searches SpiceCRM). The Attachments button on Plan the ask is now a greyed line: \"Attachments come with the CRM build\".",
+        "area": "Plan the ask",
+        "requestedBy": "Carverhill",
+        "why": "What does the search and tap picker do if we have thousands of contacts - right now it lists them all? And there is no way to add an attachment - which may be fine for the poc"
+      },
     {
       "date": "Dec 12, 10:40 PM",
       "change": "Live: every preview change since Dec 9 (Dec 11 and 12 previews up to the Dec 12, 10:31 PM ET build): Home, Contacts list, Contact and Opportunity records back to the earlier design, the review badge, search field, keyboard-trial fixes and the Turn voice off switch, bug reports, the email-required rule, duplicate contact check, 44 px tap targets, the Meeting or call form tightening and Outcome by voice, Ara's next-step choices, the calendar icon fix, contact tasks moving onto a new opportunity, single stage buttons, the Activities panel, Interaction report button removed, Actions menus matching the Add bar, Opportunities first on the Contact with Show all, and the simpler Plan the ask form.",
