@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 2:40 PM",
+        "change": "Preview: when the phone keeps the mic muted for 5 s with the app in view and its sound back (a headset glitch), the screen shows \"Mic reconnecting…\" with a toast, the phone says \"Mic reconnecting. One moment.\" (new recording, same phone voice as the other status lines) and starts the mic afresh, once per call, instead of waiting 45 s. Under an iOS system alert (no focus) the 45 s wait stands.",
+        "area": "Voice",
+        "requestedBy": "Carverhill",
+        "why": "Look at the most recent session log it is as if she could not hear me but could be issue with my headset please check ... Yes build on preview but have message say “mic reconnecting” so user has some clue (2:09 PM call: mic muted 45 s after a wired-headset glitch)"
+      },
+      {
         "date": "Dec 13, 2:03 PM",
         "change": "Preview: one voice at a time. While the app's own line is still playing, a reply Ara starts on her own is dropped unheard (any tool call in it still gets its answer) and doesn't take the line's place; the officer speaking frees the floor at once; a line the voice service cuts off is said again in full, once; every collision is logged as \"Collision: ...\".",
         "area": "Voice",

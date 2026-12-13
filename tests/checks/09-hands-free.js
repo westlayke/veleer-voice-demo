@@ -319,9 +319,21 @@ test("Turning on hands-free mid-form: Ara says she'll read back all the informat
   // a mic muted for a moment doesn't end the call
   const kept = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; micMuted(tr); await new Promise(r => setTimeout(r, 700)); tr.muted = false; await new Promise(r => setTimeout(r, 700)); return G.live && !G.micMutedAt; });
   ok(kept, "a short mic mute ended the call");
-  // the iOS "Stop audio recording?" dialog mutes the mic until the officer taps Cancel: the call waits well past the 6 s sound wait (Oct 26 drive)
-  const kept2 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; micMuted(tr); await new Promise(r => setTimeout(r, 7500)); const still = G.live && !!G.micMutedAt; tr.muted = false; await new Promise(r => setTimeout(r, 700)); return still && G.live && MIC_BACK_MS >= 30000; });
-  ok(kept2, "a mic muted for 7 s ended the call (the Stop audio recording dialog needs a reach)");
+  // the mic stays muted with the app in view and its sound back (a headset switch, Carverhill's 2:09 PM call, Dec 13): after 5 s the phone shows and says
+  // "Mic reconnecting" and starts the mic afresh, instead of waiting 45 s; the call goes on
+  // under an iOS system alert (no focus: "Stop audio recording?" needs the officer's tap, Oct 26 drive) the mic is not restarted early: the 45 s wait stands
+  const kept1 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.micRestarted = false;
+    const focus = document.hasFocus; document.hasFocus = () => false; micMuted(tr); await new Promise(r => setTimeout(r, 6000)); const still = G.live && !!G.micMutedAt && !G.micRestarted;
+    tr.muted = false; await new Promise(r => setTimeout(r, 700)); document.hasFocus = focus; return still && G.live && !G.micMutedAt && MIC_BACK_MS >= 30000; });
+  ok(kept1, "the mic was restarted early under a system alert, or a 6 s mute ended the call");
+  const kept2 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.micRestarted = false; const focus = document.hasFocus; document.hasFocus = () => true;
+    let restarted = "", shown = ""; const real = restartAudio, paint = paintCall; paintCall = () => { if (/Mic reconnecting/.test(G.status)) shown = G.status; paint(); };
+    restartAudio = async (why) => { restarted = why; G.stream = { getAudioTracks: () => [], getTracks: () => [] }; return true; };
+    micMuted(tr); await new Promise(r => setTimeout(r, 4000)); const early = !restarted && !shown;
+    await new Promise(r => setTimeout(r, 5000)); const toast = document.getElementById("toastHost").textContent; restartAudio = real; paintCall = paint; document.hasFocus = focus;
+    return { early, shown, toast, restarted, live: G.live, status: G.status }; });
+  ok(kept2.early && kept2.shown === "Mic reconnecting…" && /Mic reconnecting/.test(kept2.toast) && /after the mic stayed muted for 5 s/.test(kept2.restarted) && kept2.live && kept2.status === "Listening", "a muted mic wasn't restarted after 5 s with the Mic reconnecting message: " + JSON.stringify(kept2));
+  ok(/the phone says "Mic reconnecting\. One moment\." and starts the mic afresh/.test(await p.log()), "the mic restart wasn't logged");
 });
 
 test("Hands-free: an interaction report is never read back without the substantive answer, and a due date today is said as today", async (p) => {

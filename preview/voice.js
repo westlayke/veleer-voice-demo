@@ -724,7 +724,7 @@ async function startCall(opening) {
   G.rangesSaidAt = 0;
   G.entityListAt = 0;
   G.soundEver = false;
-  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0;
+  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false;
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */

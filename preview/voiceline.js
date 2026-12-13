@@ -62,7 +62,7 @@ const WARN_GIVE_UP_MS = 480000, LAST_TRY_MS = 40000;  // a try that starts withi
 const SAY_DOWN_MS = 5000; // the phone says the line dropped this long after the drop (Carverhill, Oct 25); the still-trying lines then come from the quiet clock, every 5 s of silence (Oct 30; until then every 10 s, every 30 s after a minute)
 // // after the first minute down, "Still trying" comes every 30 s instead of every 10 s (a long dead spot shouldn't nag)
 const DOWN_LINES = ["The line dropped. Reconnecting you to Ara.", "Still trying to reconnect.", "Still no signal. I'll keep trying for two more minutes, then hang up.", "This is my last try."]; // recorded in sounds/ (line-dropped, still-trying, line-back): the phone's own speech is silent during a call on an iPhone (Oct 25)
-const LINE_FILES = { dropped: "line-dropped.mp3", still: "still-trying.mp3", back: "line-back.mp3", slow: "ara-slow.mp3", warn: "line-warn.mp3", last: "line-last.mp3" }, lineRaw = {}, lineBuf = {};
+const LINE_FILES = { mic: "mic-reconnecting.mp3", dropped: "line-dropped.mp3", still: "still-trying.mp3", back: "line-back.mp3", slow: "ara-slow.mp3", warn: "line-warn.mp3", last: "line-last.mp3" }, lineRaw = {}, lineBuf = {};
 // the same lines with the officer's name, in the phone's stand-in voice (Eve, the same voice as the stock recordings since Oct 28: one voice for every phone line), made by the key holder's text-to-speech while the phone has signal and kept on the
 // phone (Carverhill, Oct 28: a colleague driving an 8-minute dead spot should hear her name and that the app isn't giving up); the recordings above are the fallback
 const NAMED_LINES = {
@@ -101,6 +101,7 @@ const LOC_FRESH_MS = 120000;                // a position older than this is not
 const STABLE_MS = 20000;                     // a line open this long before it drops starts the reconnect count afresh (separate drops on a drive aren't one failure)
 const SOUND_BACK_MS = 6000;
 const MIC_BACK_MS = 45000;
+const MIC_RESTART_MS = 5000, MIC_LINE = "Mic reconnecting. One moment.", MIC_STATUS = "Mic reconnecting…", MIC_PLAY_WAIT_MS = 15000; // the page is visible, the sound is back, the mic still muted this long: the phone says so and starts the mic afresh (Carverhill's 2:09 PM call, Dec 13: a headset switch left the mic muted 45 s)
 // the phone locking (or a switch to another app) hides the page: the line is closed at once and reopened on the same conversation when the app is back
 // (Oct 26 pocket tests: a locked iPhone mutes the mic and pauses the sound anyway). A 10 s grace kept the line open for a quick unlock (3 s before Oct 30),
 // but on every short lock of Oct 31 (9:16, 10:47, 11:02 PM) the line that stayed open was dead afterwards, found only by the 4 s check (Carverhill, Oct 31 11:11 PM: "Yes do it")
@@ -699,15 +700,34 @@ function audioRetry(why) {
   return true;
 }
 function micMuted(tr) {
-  if (G.micMutedAt) return; G.micMutedAt = Date.now(); vlog("mic muted by the phone"); netLog("Mic muted by the phone");
+  if (G.micMutedAt) return; const at = G.micMutedAt = Date.now(); vlog("mic muted by the phone"); netLog("Mic muted by the phone");
   const tick = setInterval(() => {
-    if (!G.live || !G.stream || !G.stream.getAudioTracks().includes(tr)) { clearInterval(tick); G.micMutedAt = 0; return; }
+    if (!G.live || !G.stream || !G.stream.getAudioTracks().includes(tr)) { clearInterval(tick); if (G.micMutedAt === at) G.micMutedAt = 0; return; } /* a fresh mic's own watch keeps its clock */
     if (!G.micMutedAt) { clearInterval(tick); return; }
-    if (!tr.muted) { clearInterval(tick); const s = ((Date.now() - G.micMutedAt) / 1000).toFixed(1); G.micMutedAt = 0; act("step", "Mic muted by the phone for " + s + " s, then came back"); return; }
+    if (!tr.muted) { clearInterval(tick); const s = ((Date.now() - G.micMutedAt) / 1000).toFixed(1); G.micMutedAt = 0; micStatusBack(); act("step", "Mic muted by the phone for " + s + " s, then came back"); return; }
+    if (!G.micRestarted && micInView() && Date.now() - G.micMutedAt > MIC_RESTART_MS) { G.micRestarted = true; micRestart(); return; } /* once per call; the 45 s rule below still stands */
     if (Date.now() - G.micMutedAt > hiddenLimit(MIC_BACK_MS)) { clearInterval(tick); G.micMutedAt = 0;
       if (audioRetry(`after the mic stayed muted for ${Math.round(MIC_BACK_MS / 1000)} s`)) return;
       interrupted("mic muted, didn't come back in " + Math.round(MIC_BACK_MS / 1000) + " s", "Your phone kept the microphone muted."); }
   }, 500);
+}
+
+// the app is in view, has the focus (not under an iOS system alert such as "Stop audio recording?", where the officer's tap brings the mic back) and its sound is back
+const micInView = () => document.visibilityState === "visible" && !G.hiddenAt && !G.soundPausedAt && document.hasFocus();
+const micStatusBack = () => { if (G.status === MIC_STATUS) { G.status = "Listening"; paintCall(); } };
+// the officer is told on screen and out loud; once nothing is left to play (the line, or Ara's words: a restart cuts any sound still playing), the mic is started afresh
+function micRestart() {
+  act("step", `Mic muted by the phone for ${MIC_RESTART_MS / 1000} s with the app in view and its sound back: the phone says "${MIC_LINE}" and starts the mic afresh`);
+  G.status = MIC_STATUS; paintCall(); toast("Mic reconnecting");
+  sayLocal(MIC_LINE, "mic");
+  const t0 = Date.now(), wait = setInterval(() => {
+    if (!G.live || !G.micMutedAt) { clearInterval(wait); micStatusBack(); return; } /* the mic came back by itself */
+    if ((playingLeft() > 0 || (G.lineEndAt && Date.now() < G.lineEndAt)) && Date.now() - t0 < MIC_PLAY_WAIT_MS) return;
+    clearInterval(wait); if (!micInView()) { micStatusBack(); return; } /* locked or under an alert meanwhile: the lock and 45 s rules take over */
+    restartAudio(`after the mic stayed muted for ${MIC_RESTART_MS / 1000} s`).then(ok => { if (!G.live) return; micStatusBack();
+      if (!ok) { act("step", "The mic couldn't be started afresh: the phone keeps waiting for it"); return; }
+      const tr = G.stream && G.stream.getAudioTracks()[0]; G.micMutedAt = 0; if (tr && tr.muted) micMuted(tr); }); /* a fresh mic that starts muted is watched again (the 45 s rule) */
+  }, 250);
 }
 
 /* ---------- scripted lines: xAI speaks the exact words (force_message), then Ara carries on ---------- */
