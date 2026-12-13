@@ -22,6 +22,7 @@ function officerSubstantive() { const r = G.recent || []; let j = r.length - 1; 
   const t = r.slice(i + 1, j + 1).map(l => l.slice(9)).join(" ").trim(); /* the whole block: "Yes." then "She's keen." */
   if (/\b(not|no|wasn't|isn't)\b/i.test(t) && !/\bbut yes\b/i.test(t)) return false; return hfYes(t) || /\bsubstantive\b/i.test(t) || appYes(t) ? true : null; } /* "It was." / "Very much so" to the question */
 /* Ara asks the substantive question herself, with the say-check (Carverhill, Nov 1: the app always makes Ara ask); the app says nothing */
+const OUTCOME_Q = `What was the outcome: ${OUTCOMES.map(o => o.toLowerCase()).join("; ").replace(/; ([^;]*)$/, "; or $1")}?`; /* Ara asks it after the substantive question (Carverhill, Dec 12) */
 function askSubstantive(lead) { V.askedSubst = true; act("step", "Ara is asked whether the interaction was substantive herself"); sayWatch(SUBST_Q, `Ask exactly: "${SUBST_Q}"`); return `${lead ? `First say: "${lead.replace(/"/g, "'")}" ` : ""}Ask exactly: "${SUBST_Q}"`; }
 const OPT_OFFER = `The required details are in. Before anything else, ask exactly this: "Would you like to add more details? I can take you through them one at a time." If yes, call optional_fields with step start. If no, ask them to check the draft and tap the button.`;
 // the A to E ranges are read out once per call; after that the question is short, so it can be cut in on (Oct 28: the long line was said twice and couldn't be interrupted)
@@ -429,7 +430,7 @@ const formName = (A) => A.title.toLowerCase().replace(/ · /, ", ").replace(/\?$
 const REQ_Q = {
   "contact.first": (w) => "What's their first and last name?", "contact.last": (w) => "And their last name?",
   "interaction.date": () => "When was it, and was it in person, a phone call, a video call, an email, or an event?", "ask.date": () => "When was the ask made, and was it in person, a phone call, a video call, an email, or an event?",
-  "interaction.summary": () => "What happened? A sentence or two.", "ask.summary": () => "How did it go? A sentence or two.",
+  "interaction.summary": () => "What happened? A sentence or two.", "interaction.outcome": () => OUTCOME_Q, "ask.summary": () => "How did it go? A sentence or two.",
   "plan.fund": () => entityListHeard() ? "Which entity?" : `The entities: ${ENTITY_LIST_SPOKEN()} Which entity?`, /* the list is read every time the question is asked afresh (Oct 30), the campaign follows on its own */ "plan.plannedDate": () => "When is the planned ask date, and for how much?",
   "ask.amount": (w, d) => d.fund ? "How much was the ask?" : "How much was the ask, and for which entity?", "ask.response": () => "What was the response: accepted, countered, declined, or still waiting?",
   "response.response": () => "What was the answer: accepted, countered, or declined?", "response.date": () => "When did you hear?",
@@ -499,6 +500,10 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
     if (v === null) { toolReply(callId, { ok: false, saved: false, field: "substantive", error: "Not read back yet: whether it was substantive is still unanswered.", status: `Not read back yet. ${askSubstantive(lead)}`, next: "After the answer, call show_interaction_draft with substantive true or false." }); return; }
     const cur = readDraft(); cur.substantive = v; V.fromVoice.add("substantive"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `substantive ${v}, from the officer's words`);
   }
+  if (outcomeDue(V.action, readDraft())) { const lines = officerLines(1), hit = OUTCOMES.find(o => optionAnswered(o, lines.map(l => wordsForList("outcome", l)), askedBefore(1))); /* Ara answered the outcome question with save_form (like the next step, Dec 11) */
+    if (hit) { const cur = readDraft(); cur.outcome = hit; V.fromVoice.add("outcome"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `outcome ${hit}, from the officer's words`); } }
+  if (outcomeDue(V.action, readDraft())) { act("step", "Not read back yet: the outcome is still unanswered; Ara asks it"); sayWatch(OUTCOME_Q, `Ask exactly: "${OUTCOME_Q}"`);
+    toolReply(callId, { ok: false, saved: false, field: "outcome", error: "Not read back yet: the outcome is still unanswered.", status: `Not read back yet. ${lead ? `First say: "${lead.replace(/"/g, "'")}" ` : ""}Ask exactly: "${OUTCOME_Q}"`, next: "After the answer, call show_interaction_draft with the outcome." }); return; }
   // a yes to "Is the next step X?" counts when Ara answers it with save_form instead of the draft tool (Brad, Dec 11: the step was dropped and asked for again)
   const nc = takeNextConfirm(V.action);
   if (nc) { const cur = readDraft(); cur.nextStep = nc.nextStep; if (normDate(nc.nextDue)) cur.nextDue = normDate(nc.nextDue);
@@ -641,7 +646,7 @@ function formPosition() {
   if (V.opt && V.opt.cur) { const st = optSteps().find(x => x.k === V.opt.cur); if (st) return { where: `The optional questions for the "${A.title}" form are at "${label(st.k)}" (the earlier ones are done); the app asks it again itself.`, ask: optQuestion(st, optWho(), V.opt.only === st.k) }; }
   if (V.choice === "saveOrOpt") return { where: `Every required field of the "${A.title}" form is in; the app asked whether to save it or add the optional details first, and asks again itself.`, ask: `That's everything the ${formName(A)} form needs. Save it, or add the optional details first?` };
   if (voiceRule(V.action).alwaysAsk === "substantive" && V.askedSubst && !V.fromVoice.has("substantive")) return { where: "Whether the interaction was substantive is still unanswered.", ask: SUBST_Q };
-  const needF = (A.fields || []).filter(f => f.req && shownWhen(f, d) && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
+  const needF = (A.fields || []).filter(f => ((f.req && shownWhen(f, d)) || (voiceRule(V.action).requiredWhen || (() => []))(d).includes(f.k)) && !f.fixed && optEmpty(d[f.k])), need = needF.map(f => f.label);
   if (need.length) return { where: `The "${A.title}" form still needs: ${need.join(", ")}; the app asks for the first of those itself.`, ask: reqQuestion(V.action, needF, d) };
   // every required field is in: the form still has a question, the same one the form flow would ask next (1:14 PM call, Oct 29: an empty question here
   // made the reconnect say "Could you say that again?", and Ara guessed "that" from two forms earlier). One rule for every form.

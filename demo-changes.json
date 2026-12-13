@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 7:28 PM",
+        "change": "Preview: when a meeting or call is logged by voice, Ara now asks for the Outcome too, right after the substantive question and before the next step (which the outcome decides): \"What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?\" Hands-free, the report isn't read back until the outcome is given. Saying \"continue cultivation\" is not taken as asking for the Cultivation form.",
+        "area": "Meeting or call form",
+        "requestedBy": "Carverhill",
+        "why": "Outcome is required, so a voice report should ask for it too (chose \"Yes, Ara asks it\")"
+      },
+      {
         "date": "Dec 12, 6:56 PM",
         "change": "Preview: Meeting or call form. Subject is required on the typed form (once voice fills the form, the app writes it from the type and the contact, e.g. \"Call with Maria Chen\"); Date and Next step due have a calendar icon that opens the date picker; the paragraph about substantive interactions under the form is now an ⓘ note beside the Substantive tick; the tick reads \"Substantive: advanced the relationship\" (was \"a real conversation\"), and Ara's substantive question uses the same words; Outcome is required on the typed form; Next step and its due date are starred while the report is substantive (not for Not interested or Referred elsewhere).",
         "area": "Meeting or call form",

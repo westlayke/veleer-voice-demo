@@ -1,5 +1,7 @@
 // Checks: Ara (voice), simulated: contacts, ratings, details, spelling, voice commands and her instructions. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
+const OUTCOME = "What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?"; /* Ara asks it after the substantive question (Dec 12) */
+const giveOutcome = async (p, name, words = "Interested, continue cultivation") => { await p.says(OUTCOME); await said(p, words + "."); return ara(p, "show_interaction_draft", { contact_name: name, outcome: words }); };
 const FOLLOW_OWN = "What should the task be: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
 
 test("Ara: a new contact is asked for the email (required since Dec 12), then the capacity rating, then the mobile and the other optional details", async (p) => {
@@ -145,7 +147,10 @@ test("Ara: an interaction report keeps only what the officer said (substantive, 
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
   ok(await p.evaluate(() => V && !V.fromVoice.has("substantive")) && /Ask exactly: "Was it a substantive interaction/.test(r.status || ""), "Grok's substantive value was kept before the officer answered the question: " + JSON.stringify(r));
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was.");
-  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true, nextStep: "Follow up on Ken's interest in the North Dakota work", nextDue: "2026-11-01" });
+  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
+  ok(r.ask_exactly === OUTCOME && (r.still_needed || []).join() === "Outcome", "after the substantive answer the outcome wasn't asked next (Dec 12): " + JSON.stringify(r));
+  await p.says(OUTCOME); await said(p, "Interested, continue cultivation.");
+  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", outcome: "Interested, continue cultivation", nextStep: "Follow up on Ken's interest in the North Dakota work", nextDue: "2026-11-01" });
   ok(r.still_needed && r.still_needed.some(x => /Next step/.test(x)), "after the officer's yes the next step wasn't asked for: " + JSON.stringify(r));
   // Carverhill's 9:14 AM call (Oct 29): the invented next step was dropped and the officer heard only "I didn't catch the next step from you", so the app now asks its own question in the same line
   ok(/^I didn't catch the next step from you, so it's not on the form\. A substantive interaction needs a next step, which becomes a Task for you\. Do you want to set it now, yes or no\?$/.test(r.ask_exactly || "") && /The app asked whether to set the next step itself/.test(r.next || ""), "a dropped invented next step didn't get the app's own next-step question: " + JSON.stringify(r));
@@ -157,7 +162,7 @@ test("Ara: an interaction report keeps only what the officer said (substantive, 
   ok(!r.still_needed || !r.still_needed.length, "something was still needed after the officer gave the next step: " + JSON.stringify(r.still_needed));
   // said outright: everything is kept and the substantive question isn't asked again
   await p.evaluate(() => { V = null; renderOverlay(); });
-  await said(p, "Had a substantive meeting with Ruth Abernathy, she's interested, next step is a follow-up call next Friday.");
+  await said(p, "Had a substantive meeting in person with Ruth Abernathy, she's interested, next step is a follow-up call next Friday.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-10-25", meetingType: "In person", summary: "Substantive meeting with Ruth; she is interested.", substantive: true, outcome: "Interested, continue cultivation", nextStep: "Follow-up call", nextDue: "2026-10-30" });
   d = await p.evaluate(() => V && V.data);
   ok(d && d.substantive === true && d.outcome === "Interested, continue cultivation" && d.nextStep === "Follow-up call", "fields the officer did say were dropped: " + JSON.stringify(d && { nextStep: d.nextStep, outcome: d.outcome, substantive: d.substantive }));
@@ -203,6 +208,7 @@ test("Oct 25 call notes: a new form opens only on the officer's word, a repeated
   // 3. the next step is explained, then asked, never suggested
   await said(p, "Yes, it was substantive.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
+  r = await giveOutcome(p, "Ken Ito");
   const need = (r.still_needed || []).find(x => /^Next step/.test(x)) || "";
   ok(/becomes a Task for the officer/.test(need) && /ask 'Do you want to set it now, yes or no\?'/.test(need) && /on yes ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(need) && /listing those kinds is not suggesting: never pick one, a step or a date/.test(need) && !/follow-up call next week/.test(need), "the next-step prompt still suggests a step or doesn't explain it: " + need);
   // 1. the optional campaign question: a repeat of the entity answer after a drop is not a campaign answer

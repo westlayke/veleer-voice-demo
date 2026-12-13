@@ -95,7 +95,7 @@ const ACTIONS = {
       { k: "forName", label: "Contact", fixed: true }, F_SUBJECT(),
       { k: "status", label: "Status", type: "select", opts: MEET_STATUS, req: true }, ...F_WHEN(),
       { k: "substantive", label: "Substantive interaction", shown: SUBST_SHOWN, type: "bool", report: true, info: SUBST_INFO, head: "Interaction report <small>appears when Status is Held</small>" },
-      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true, reqWhen: () => !!V && !viaVoice() && V.action === "interaction" }, /* required on a typed held meeting or call (Carverhill, Dec 12); an older report's edit and anything voice filled keep it optional */
+      { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true, reqWhen: () => !!V && V.action === "interaction" }, /* required on a held meeting or call, typed or by voice (Carverhill, Dec 12); an older report's edit keeps it optional */
       { k: "includesAsk", label: "This meeting included the ask", type: "bool", report: true, when: () => askable() }, /* ticking it turns this into the ask form (drafts.js askSwitch) */
       ...F_NEXT().map(f => Object.assign(f, { report: true, reqWhen: (d) => !!V && needsNextStep(V.action, d, V.target) && !V.nextSkipped }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })), /* starred while the report is substantive (Carverhill, Dec 12) */
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
@@ -220,7 +220,7 @@ const ACTIONS = {
 const VOICE_RULES = {
   contact: { askFirst: "capacity", optional: ["capacity", "mobile", "howMet", "permText", "permSource", "flags"], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
   editContact: { optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
-  interaction: { alwaysAsk: "substantive", optional: [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
+  interaction: { alwaysAsk: "substantive", optional: [], requiredWhen: (d) => outcomeDue("interaction", d) ? ["outcome"] : [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
   editInteraction: { optional: [], nextStepWhen: (d, t) => needsNextStep("editInteraction", d, t) },
   ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
   response: { optional: [], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },

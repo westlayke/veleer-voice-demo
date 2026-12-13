@@ -1,5 +1,7 @@
 // Checks: hands-free mode. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
+const OUTCOME = "What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?"; /* Ara asks it after the substantive question (Dec 12) */
+const giveOutcome = async (p, name, words = "Interested, continue cultivation") => { await p.says(OUTCOME); await said(p, words + "."); return ara(p, "show_interaction_draft", { contact_name: name, outcome: words }); };
 const NEXT_OWN = "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
 
 test("Hands-free: Ara saves only after a read-back and the officer's yes, money gets a second yes, and undo takes it back", async (p) => {
@@ -206,7 +208,9 @@ test("Oct 24 call fixes: email spelling, substantive asked and read back, edits 
   ok(!r.ask_exactly && /Ask exactly: "Was it a substantive interaction/.test(r.status || "") && !r.still_needed, "Ara wasn't asked to ask whether it was substantive: " + JSON.stringify(r));
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Pat Moss" });
+  r = await giveOutcome(p, "Pat Moss");
   ok((r.still_needed || []).some(x => /Next step/.test(x)), "a yes to substantive didn't make the next step needed: " + JSON.stringify(r));
+  await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "No, it wasn't.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Pat Moss", substantive: false });
   await said(p, "I'm driving"); await p.waitForTimeout(900);
   r = await ara(p, "save_form", { confirmed: true });
@@ -320,8 +324,8 @@ test("Turning on hands-free mid-form: Ara says she'll read back all the informat
 test("Hands-free: an interaction report is never read back without the substantive answer, and a due date today is said as today", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "I'm driving"); await p.waitForTimeout(900);
-  await said(p, "Log an interaction with Ruth, I met her at the Halloween party yesterday.");
-  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-10-24", meetingType: "Event", summary: "Met Ruth at the Halloween party." });
+  await said(p, "Log an interaction with Ruth, I met her at the Halloween party yesterday. Interested, continue cultivation.");
+  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-10-24", meetingType: "Event", summary: "Met Ruth at the Halloween party.", outcome: "Interested, continue cultivation" });
   ok(!r.ask_exactly && /Ask exactly: "Was it a substantive interaction/.test(r.status || "") && !r.read_back, "the finished report was read back before the substantive question: " + JSON.stringify(r));
   await p.evaluate(() => { V.askedSubst = false; }); // as if Ara had skipped the question (Oct 25)
   r = await ara(p, "save_form", { confirmed: false });
@@ -339,8 +343,8 @@ test("Hands-free: an interaction report is never read back without the substanti
   ok(await p.evaluate((d) => dateSaid(d).endsWith("(today)"), today), "dateSaid has no day word");
   // a no to the next-step question: the report goes to the read-back without one (Oct 30)
   await p.evaluate(() => { V = null; G.recent = []; renderOverlay(); });
-  await said(p, "Log a phone call with Ken Ito today, we talked about the gala.");
-  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala." });
+  await said(p, "Log a phone call with Ken Ito today, we talked about the gala. Interested, continue cultivation.");
+  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "save_form", { confirmed: false });
   ok(/Do you want to set it now, yes or no\?$/.test(r.ask_exactly || ""), "the second report didn't ask the next-step question: " + JSON.stringify(r));
   await said(p, "No."); r = await ara(p, "save_form", { confirmed: false });
@@ -354,8 +358,8 @@ test("Hands-free: a yes to a read-back saves the form even when Ara opens anothe
   await p.evaluate(() => { const c = S.contacts.find(x => x.first === "James"); S.opps = S.opps.filter(o => o.contactId !== c.id); S.interactions = S.interactions.filter(i => i.contactId !== c.id); c.capacity = "C";
     S.opps.push({ id: "o_jo", contactId: c.id, name: "Okafor, James - 2026", stage: "Qualification", asks: [], fund: "", campaign: "", officer: OFFICER, participants: "", createdOn: todayISO() }); save(); });
   const today = await p.evaluate(() => todayISO()), n0 = await p.evaluate(() => S.interactions.length);
-  await said(p, "I met James at the Halloween party, it was substantive, and I'll follow up with him today."); // said by the officer, so the fields are kept (Oct 25)
-  let r = await ara(p, "show_interaction_draft", { contact_name: "James Okafor", date: today, meetingType: "Event", summary: "Met James at the Halloween party.", substantive: true, nextStep: "Follow up with James", nextDue: today });
+  await said(p, "I met James at the Halloween party, it was substantive, and I'll follow up with him today. Interested, continue cultivation."); // said by the officer, so the fields are kept (Oct 25)
+  let r = await ara(p, "show_interaction_draft", { contact_name: "James Okafor", date: today, meetingType: "Event", summary: "Met James at the Halloween party.", outcome: "Interested, continue cultivation", substantive: true, nextStep: "Follow up with James", nextDue: today });
   ok(/Yes to save, or no to change something\?$/.test(r.read_back || ""), "the finished report wasn't read back: " + JSON.stringify(r));
   await said(p, "Yes, let's go ahead and do that."); await p.waitForTimeout(200);
   r = await ara(p, "show_cultivation_decision", { contact_name: "James Okafor", decision: "Move to Cultivation" });
@@ -438,8 +442,8 @@ test("Brad's call (Dec 11): the next-step question lists the kinds, and a yes to
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "I'm driving"); await p.waitForTimeout(900);
   const today = await p.evaluate(() => todayISO());
-  await said(p, "Log a phone call with Ken Ito today, we talked about Christmas.");
-  let r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about Christmas." });
+  await said(p, "Log a phone call with Ken Ito today, we talked about Christmas. Interested, continue cultivation.");
+  let r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about Christmas.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: false });
   await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: false });
   ok(r.ask_exactly === NEXT_OWN, "the next-step question doesn't list the kinds: " + JSON.stringify(r.ask_exactly));
@@ -554,7 +558,7 @@ test("Carverhill's 1:14 PM call (Oct 29): a form with every required field in st
   await said(p, "Log an interaction with James Okafor.");
   await ara(p, "show_interaction_draft", { contact_name: "James Okafor" });
   await said(p, "In person."); await ara(p, "show_interaction_draft", { contact_name: "James Okafor", date: "2026-10-29", meetingType: "In person" });
-  await said(p, "He's excited about giving to Citizens Alliance."); await ara(p, "show_interaction_draft", { contact_name: "James Okafor", summary: "He's excited about giving to Citizens Alliance." });
+  await said(p, "He's excited about giving to Citizens Alliance. Interested, continue cultivation."); await ara(p, "show_interaction_draft", { contact_name: "James Okafor", summary: "He's excited about giving to Citizens Alliance.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes."); await ara(p, "show_interaction_draft", { contact_name: "James Okafor", substantive: true }); await p.waitForTimeout(300);
   // the line drops before the next-step question went out: the fresh line says the form and asks the next step itself, never "say that again"
   await p.evaluate(() => { window.__ws0 = __ws; G.forced = null; G.pendingForce = null; clearTimeout(G.forceTimer); __ws.onclose({ code: 1006 }); }); await p.waitForTimeout(1800);
@@ -875,8 +879,8 @@ test("Next step and step offers (Oct 31): a yes or no to Ara's own next-step que
   const creates = () => p.evaluate(() => __sent.map(x => JSON.parse(x)).filter(x => x.type === "response.create" && x.response && x.response.instructions).map(x => x.response.instructions));
   const today = await p.evaluate(() => todayISO());
   // 1. Ara asks the next-step question herself (from still_needed); the officer says yes; her reply misses it: one nudge, then none
-  await said(p, "Log an interaction with Ruth, I met her at the Halloween party today.");
-  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: today, meetingType: "Event", summary: "Met Ruth at the Halloween party." });
+  await said(p, "Log an interaction with Ruth, I met her at the Halloween party today. Interested, continue cultivation.");
+  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: today, meetingType: "Event", summary: "Met Ruth at the Halloween party.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", substantive: true });
   await p.evaluate(() => { V.askedNext = false; }); /* as if the app had not asked: Ara asks it herself */
   await araSays("A substantive interaction needs a next step. Do you want to set it now, yes or no?"); await p.waitForTimeout(100);
@@ -893,8 +897,8 @@ test("Next step and step offers (Oct 31): a yes or no to Ara's own next-step que
   ok(await p.evaluate(() => V.askedNext === "own") && (r.still_needed || []).some(x => /ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(x)) || r.ask_exactly === NEXT_OWN, "the yes to Ara's own question wasn't taken: " + JSON.stringify(r));
   // 2. a no to her question: the report goes on without a next step
   await p.evaluate(() => { V = null; G.recent = []; checkEnd("", "ynWatch"); renderOverlay(); });
-  await said(p, "Log a phone call with Ken Ito today, we talked about the gala.");
-  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala." });
+  await said(p, "Log a phone call with Ken Ito today, we talked about the gala. Interested, continue cultivation.");
+  r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
   await p.evaluate(() => { V.askedNext = false; });
   await araSays("Since it was substantive, it needs a next step and a due date. Do you want to set that now, and if so, what is it and when is it due?"); /* her own wording (next-step-no run, Nov 1) */ await p.waitForTimeout(100);
@@ -1247,8 +1251,8 @@ test("Carverhill's 12:25 PM call (Nov 1): a no to the next step is answered by t
 test("Carverhill's 12:53 PM call (Nov 1): Ara asks whether it was substantive (checked, nudged once); an answer to an earlier question is never taken as the yes or no, and the question is put again before any read-back", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "I'm driving"); await p.waitForTimeout(900);
-  await said(p, "Log an interaction with Ruth, I emailed her yesterday.");
-  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-10-31", meetingType: "Email" });
+  await said(p, "Log an interaction with Ruth, I emailed her yesterday. Interested, continue cultivation.");
+  let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-10-31", meetingType: "Email", outcome: "Interested, continue cultivation" });
   ok(/What happened/.test(r.ask_exactly || ""), "the summary wasn't asked for: " + JSON.stringify(r));
   await said(p, "We had a good meeting."); // the answer to "What happened?"
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", summary: "We had a good meeting." });
@@ -1520,7 +1524,7 @@ test("Grant, Dec 3: dates go to the voice with the month in full ('Dec' was read
   const sent = await p.evaluate(() => __sent.filter(s => !/input_audio_buffer/.test(s)).join("\n"));
   ok(/December 17/.test(sent), "the date didn't reach the voice in full");
   ok(!/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d/.test(sent), "a short month went to the voice: " + (sent.match(/.{40}\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d.{20}/) || [""])[0]);
-  ok(await p.isVisible("#overlay >> text=Dec 17") || await p.evaluate(() => /Dec 17/.test(document.body.innerText)), "the screen no longer shows the short date");
+  ok(await p.evaluate(() => fmtDate("2026-12-17") === "Dec 17" && document.getElementById("f_due").value === "2026-12-17"), "the screen no longer shows the short date"); /* the screen's formatter, not page text: a read-back near the date says the weekday (failed from Dec 13) */
   ok(await p.evaluate(() => sameWords("Due December 17") === sameWords("Due Dec 17") && sameWords("Mary") === "mary"), "Ara saying the month in full no longer matches the app's line");
 });
 

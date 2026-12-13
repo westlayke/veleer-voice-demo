@@ -413,6 +413,8 @@ function askSwitch(on) {
 ["overlay", "app"].forEach(id => document.getElementById(id).addEventListener("click", formClick));
 // while Ara saves hands-free, what's wrong with the form goes back in her tool reply instead of as a notice
 // a substantive interaction needs a next step (guide rule), also when an edit turns substantive on (seen Oct 24: an edit skipped it)
+/* the outcome is asked by voice once the substantive question is answered, before the next step, which it decides (Carverhill, Dec 12) */
+const outcomeDue = (action, d) => action === "interaction" && !!V && V.fromVoice.has("substantive") && !notHeld(d) && fieldBlank(null, d.outcome);
 function needsNextStep(action, d, t) {
   if (!d.substantive || NO_NEXT_STEP.includes(d.outcome)) return false;
   return action === "interaction" || (action === "editInteraction" && !(t && t.item && t.item.substantive));
