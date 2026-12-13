@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 8:16 AM",
+        "change": "Preview: the Contact record has one blue next-step button under the name, where the Opportunity has its stage button: Log interaction (no interaction yet), then Set capacity rating, then Create opportunity, skipping any step already done. Once the contact has an open opportunity, the button is that opportunity's own stage button (for example + Add planned ask) and opens the same form. Allies and Do Not Contact contacts get no button. Everything stays in Actions too.",
+        "area": "Contacts",
+        "requestedBy": "Carverhill",
+        "why": "Shouldn't we do the same for contacts - show in succession each of key next steps before the create opportunity step, like log interaction, set capacity, etc. This way, top left position under name always shows next activity to be completed across contacts and opportunities"
+      },
+      {
         "date": "Dec 13, 8:10 AM",
         "change": "Live: the Dec 13, 7:27 AM ET preview: with voice turned off, the Prepare buttons on Home's Upcoming meetings are greyed and a tap starts no briefing.",
         "area": "Go live",

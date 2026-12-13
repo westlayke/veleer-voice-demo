@@ -617,7 +617,8 @@ function contactScreen() {
   const o = openOpp(c.id), ints = S.interactions.filter(i => i.contactId === c.id), who = nameOf(c);
   const checks = oppChecks(c), firstTodo = checks.findIndex(x => !x.ok);
   const cOpps = S.opps.filter(x => x.contactId === c.id).sort((x, y) => (x.stage === "Closed") - (y.stage === "Closed"));
-  const head = `<section class="panel"><div class="hero"><div class="herotop"><h2>${esc(who)}</h2><div class="hbtns">
+  const nb = stepBtn((journeyNext(c, ints) || {}).btn);
+  const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(who)}</h2>${nb ? `<div class="sbtns">${nb}</div>` : ""}<div class="hbtns">
       <button type="button" class="iconbtn" data-cmail="${c.id}" aria-label="Email ${esc(who)}" aria-haspopup="menu">${MAIL_SVG}</button><button type="button" class="iconbtn" data-cphone="${c.id}" aria-label="Call ${esc(who)}">${PHONE_SVG}</button>
       <button type="button" class="editbtn" data-form="editContact" data-cid="${c.id}" aria-label="Edit ${esc(who)}">Edit</button><button type="button" class="actbtn" data-cactions="${c.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
     <div class="flags"><span class="pill">${c.ally ? "Ally" : esc(c.status)}</span><button type="button" class="pill rate" data-rate="${c.id}" aria-label="Capacity rating: ${c.capacity ? c.capacity : "not rated"}. Change">${c.capacity ? "Capacity " + c.capacity + " · " + CAPACITY[c.capacity] : "Capacity not rated"}<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="hmeta">Gift officer ${esc(OFFICER)}</span></div>
@@ -690,17 +691,22 @@ function oppPrimary(o) {
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
 }
-// the one next step on a contact's journey, from new contact to Closed Won: used by the What's next card, the contact record and the opportunity record
+// the one next step on a contact's journey, from new contact to Closed Won. Its button is the Contact record's next-step button, in the place of
+// the Opportunity's stage button (Carverhill, Dec 13): Log interaction, then Set capacity rating, then Create opportunity, skipping any step done;
+// with an opportunity open, that opportunity's own stage button (Open opportunity while an assignment waits for Accept). Allies and Do Not Contact get none
 const JOURNEY = ["Contact", ...STAGES];
-function journeyNext(c) {
+function journeyNext(c, ints = S.interactions.filter(i => c && i.contactId === c.id)) {
   if (!c) return null;
   const o = openOpp(c.id);
-  if (o) { const n = nextStep(o), b = oppPrimary(o); return n ? { line: n.line, warn: n.warn, btn: b, opp: o } : null; }
   if (c.dnc) return { line: "nothing for now. They're marked Do Not Contact", btn: null };
   if (c.ally) return { line: "nothing to ask. They're an Ally - Do Not Solicit", btn: null };
+  if (o) { const n = nextStep(o); return { line: n && n.line, warn: n && n.warn, btn: oppPrimary(o) || { label: "Open opportunity", open: o.id }, opp: o }; }
+  if (!ints.length) return { line: `log an interaction with ${c.first}`, btn: { label: "Log interaction", form: "interaction", cid: c.id } };
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
+/* a next-step or stage button from journeyNext or oppPrimary: opens a form, the rating picker or the opportunity */
+const stepBtn = (b) => b ? `<button type="button" class="btn blue" ${b.rate ? `data-rate="${b.rate}"` : b.open ? `data-opp="${b.open}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${b.label}</button>` : "";
 function trackHTML(idx, closed, avail) { /* avail: Cultivation drawn dashed once it is available; after a defer a click brings the prompt back */
   return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : avail && s === "Cultivation" ? "avail" : ""}"${avail === "open" && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
 }
@@ -779,7 +785,7 @@ function oppScreen() {
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
   if (backWaits(o)) alert += `${alert ? " " : ""}<span class="alert info">Move back to ${esc(o.stageBack.to)} waiting for the Chief Gift Officer's approval</span>`;
   const { outright } = stageAction(o, a);
-  const pb = oppPrimary(o), btn = awaitingReview(o) ? `<button class="btn blue" data-act2="asgaccept">Accept</button>` : pb ? `<button class="btn blue" data-form="${pb.form}" data-cid="${pb.cid}">${pb.label}</button>` : ""; /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
+  const pb = oppPrimary(o), btn = awaitingReview(o) ? `<button class="btn blue" data-act2="asgaccept">Accept</button>` : stepBtn(pb); /* one stage button (Carverhill, Dec 11): Record gift before a pledge is in Actions and the empty pledges panel */
   const p = o.pledge, received = o.gift ? o.gift.amount : p ? (p.payments || []).reduce((t, x) => t + (Number(x.amount) || 0), 0) : 0;
   const tile = (k, v, note) => `<div class="tile ${v ? "hl" : ""}"><div class="k">${k}</div><div class="v">${money(v)}</div>${note ? `<div class="tn">${note}</div>` : ""}</div>`;
   /* the tiles' notes (guide item 6.6, previous design): the first ask once countered, and the verbal amount until the pledge is recorded */

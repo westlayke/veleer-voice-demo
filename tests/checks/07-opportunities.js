@@ -157,6 +157,29 @@ test("Guided flow: a Next: line in the list; the opportunity has the stage butto
   await tab(p, "Home"); await tab(p, "Contacts"); await p.tap("text=Park, Lee"); await p.waitForTimeout(300);
   ok(!(await p.$(".justsaved")), "the saved line stayed after leaving the record");
 });
+test("Contact next-step button: Log interaction, Set capacity, Create opportunity, then the opportunity's own; none for an ally (Carverhill, Dec 13)", async (p) => {
+  await signIn(p);
+  const btn = async () => p.evaluate(() => [...document.querySelectorAll("main .sbtns button")].map(b => b.textContent.trim()).join("|"));
+  await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee.park@example.org" });
+  await p.tap("[data-act=save]"); await p.waitForTimeout(500);
+  ok((await btn()) === "Log interaction", "a new contact's button is not Log interaction: " + await btn());
+  await p.tap("main .sbtns .btn.blue"); await p.waitForTimeout(400);
+  ok(/Meeting or call/.test(await p.textContent("#overlay")), "Log interaction did not open the Meeting or call form");
+  await p.tap("[data-act=close]"); await p.waitForTimeout(300);
+  await p.evaluate(() => { const S = window.__demo.state, c = S.contacts.find(c => c.first === "Lee"); S.interactions.push({ id: "t1", contactId: c.id, date: todayISO(), type: "Phone call", summary: "Intro call" }); render(); });
+  ok((await btn()) === "Set capacity rating", "after an interaction the button is not Set capacity rating: " + await btn());
+  await p.tap("main .sbtns .btn.blue"); await p.waitForTimeout(250); await p.tap("[data-rt=C]"); await p.waitForTimeout(400);
+  ok((await btn()) === "Create opportunity", "after the rating the button is not Create opportunity: " + await btn());
+  await p.tap("main .sbtns .btn.blue"); await p.waitForTimeout(400);
+  ok(await p.isVisible("#f_investor"), "Create opportunity did not open the New opportunity form");
+  await p.tap("[data-act=close]"); await p.waitForTimeout(300);
+  const seeded = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed" && oppPrimary(o)); S.sel.contact = o.contactId; go("contact");
+    const label = [...document.querySelectorAll("main .sbtns button")].map(b => b.textContent.trim()).join("|"), want = oppPrimary(o).label;
+    const c = contactById(o.contactId); S.opps = S.opps.filter(x => x !== o); c.ally = true; render();
+    return { label, want, ally: document.querySelectorAll("main .sbtns button").length, actions: !!document.querySelector("main [data-cactions]") }; });
+  ok(seeded.label === seeded.want, `a contact with an open opportunity shows "${seeded.label}", not the opportunity's "${seeded.want}"`);
+  ok(seeded.ally === 0 && seeded.actions, "an ally still has a next-step button, or lost Actions");
+});
 test("Opportunities and Tasks have search and filter chips like Contacts, and Ara can open a view", async (p) => {
   await signIn(p);
   await tab(p, "Opportunities");
