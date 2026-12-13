@@ -2,7 +2,14 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
-        "date": "Dec 13, 5:05 PM",
+        "date": "Dec 13, 5:09 PM",
+        "change": "Preview (no change in what you hear): the one-voice rule's pieces now live in the app's one state machine instead of loose flags: who holds the floor (the app's line or no one), what became of each of Ara's replies (the app's own line, dropped over it, heard), the cut-off line said again once, and the question still waiting on the officer's yes or no (closed when answered, given up, a form opens, closes or is saved, after 90 s, or at the call's end). Two small differences: a noise over the app's line no longer counts as the officer speaking, so a line the service cut off is still said again; and a voice field filled in a form no longer closes a talked-over question.",
+        "area": "Voice",
+        "requestedBy": "Carverhill",
+        "why": "Are these all new cases we are hitting for the first time today? Why so many issues- has ara's behavior changed? (the floor rule's flags had grown edge cases); \"Yes\" to simplifying them into one state"
+      },
+      {
+        "date": "Dec 13, 4:56 PM",
         "change": "Preview: when the voice service cuts the app's question off before any sound (its copy of the officer's \"Yes.\" set off a reply), the app now says the question again in full, once. Only the officer speaking or a reply they actually hear counts as moving on; a copy and a dropped reply don't. A yes-or-no question heard in full with no form open now stays open too: if the officer asks something else (\"Did you save the prior form?\"), Ara answers and then asks the question again, at most twice.",
         "area": "Voice",
         "requestedBy": "Carverhill",

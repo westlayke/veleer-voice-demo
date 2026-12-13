@@ -390,23 +390,23 @@ test("Carverhill's 1:17 PM call (Dec 13): one voice at a time: Ara's unasked rep
   await playLine(line);
   ok(await p.evaluate(() => floorHeld()), "the app's line didn't hold the floor after it played");
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Great." }, { type: "response.function_call_arguments.done", call_id: "c1", name: "save_form", arguments: JSON.stringify({ confirmed: true }) }]);
-  ok(await p.evaluate(() => G.overResp === G.respSeq) && /Collision: Ara started a reply of her own while the app's line held the floor/.test(await p.log()), "Ara's reply over the app's line wasn't dropped: " + (await p.log()).slice(-300));
+  ok(await p.evaluate(() => replyFate() === "over") && /Collision: Ara started a reply of her own while the app's line held the floor/.test(await p.log()), "Ara's reply over the app's line wasn't dropped: " + (await p.log()).slice(-300));
   await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
   ok(/Collision: Ara's "Great\." came while the app's line held the floor: not played/.test(await p.log()) && await p.evaluate((line) => G.lastLine.text === line && sameWords(G.lastBot) === sameWords(line), line), "Ara's dropped reply took the app's line's place: " + (await p.log()).slice(-300));
   // 2. a reply the app asked for is no collision
   await playLine("Which campaign: National, or Idaho?");
   await p.evaluate(() => { G.asked = true; }); await p.fire([{ type: "response.created" }]);
-  ok(await p.evaluate(() => G.overResp !== G.respSeq), "a reply the app asked for was dropped as a collision");
+  ok(await p.evaluate(() => replyFate() !== "over"), "a reply the app asked for was dropped as a collision");
   await p.fire([{ type: "response.done", response: { status: "completed" } }]);
   // 3. the officer speaking frees the floor at once: Ara's answer to them plays
   await playLine("What's their first and last name?");
   await p.fire([{ type: "input_audio_buffer.speech_started" }]); ok(await p.evaluate(() => !floorHeld()), "the officer speaking didn't free the floor");
   await p.fire([{ type: "input_audio_buffer.speech_stopped" }, { type: "response.created" }]);
-  ok(await p.evaluate(() => G.overResp !== G.respSeq), "Ara's answer to the officer was dropped as a collision");
+  ok(await p.evaluate(() => replyFate() !== "over"), "Ara's answer to the officer was dropped as a collision");
   await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
   // 4. the voice service cuts the app's line off (status cancelled, nobody spoke, the app cancelled nothing): said again once, not a third time
   const cut = "Planned ask saved for Jenny. The next step in the process to move Jenny to Ask Made is to record the ask. Do you want to do that now, yes or no?";
-  await p.evaluate(() => { G.cancelAt = 0; G.cutAgain = null; }); await playLine(cut, "cancelled", "Planned ask saved for Jenny. The next"); /* cut midway: the transcript is only the part that played */
+  await p.evaluate(() => { G.cancelAt = 0; smSend("CUT_SAID", { line: null }); }); await playLine(cut, "cancelled", "Planned ask saved for Jenny. The next"); /* cut midway: the transcript is only the part that played */
   await p.waitForFunction(() => G.forced, null, { timeout: 6000 }).catch(() => {});
   ok(/Collision: the voice service cut the app's line off after [\d.]+ s of sound: the app says it again, once/.test(await p.log()) && await p.evaluate((cut) => G.forced && G.forced.text === cut, cut), "the cut line wasn't said again in full: " + (await p.log()).slice(-300));
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: cut }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "cancelled" } }]); await p.waitForTimeout(3000);
@@ -424,9 +424,9 @@ test("Carverhill's 1:17 PM call (Dec 13): one voice at a time: Ara's unasked rep
   ok(/No sound for Ara's line in \d+ s: asked for it again, once/.test(await p.log()), "the soundless app line wasn't asked for again: " + (await p.log()).slice(-400));
   // its sounded copy, late and unasked, is the line itself: not a collision, it plays
   await p.waitForTimeout(300); await p.evaluate(() => { G.forced = null; G.pendingForce = null; }); /* the copy comes unasked, with no line of the app's in flight */
-  await p.fire([{ type: "response.created" }]); ok(await p.evaluate(() => G.overResp === G.respSeq), "an unasked reply over the app's soundless line wasn't held as a possible collision");
+  await p.fire([{ type: "response.created" }]); ok(await p.evaluate(() => replyFate() === "over"), "an unasked reply over the app's soundless line wasn't held as a possible collision");
   await p.fire([audio, { type: "response.output_audio_transcript.delta", delta: "Opportunity created for Jerry." }]);
-  ok(await p.evaluate(() => G.overResp !== G.respSeq && G.appResp === G.respSeq) && /Not a collision after all: the reply is the app's own line/.test(await p.log()), "the app line's own late copy was dropped as a collision");
+  ok(await p.evaluate(() => replyFate() !== "over" && replyFate() === "app") && /Not a collision after all: the reply is the app's own line/.test(await p.log()), "the app line's own late copy was dropped as a collision");
   await p.fire([audio, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
   // 6. a short reply of Ara's taken for the scripted line by order ("Confirmed.", 1:46 PM call, Dec 13) is not the app's line: it holds no floor, the real line plays
   const save = "Contact saved for Jerry. Say undo if that's wrong. The next step in the process to move Jerry to Qualification is to create an opportunity. Do you want to do that now, yes or no?";
@@ -435,13 +435,13 @@ test("Carverhill's 1:17 PM call (Dec 13): one voice at a time: Ara's unasked rep
   await p.fire([{ type: "response.created" }, audio, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: "Confirmed." }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
   ok(await p.evaluate(() => !floorHeld()), "Ara's \"Confirmed.\" held the floor as if it were the app's line");
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: save }]);
-  ok(await p.evaluate(() => G.overResp !== G.respSeq), "the app's real save line was dropped as a collision: " + (await p.log()).slice(-300));
+  ok(await p.evaluate(() => replyFate() !== "over"), "the app's real save line was dropped as a collision: " + (await p.log()).slice(-300));
   await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
 });
 test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks over stays open until answered; Ara's words with a refused save are never heard", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) }; /* 0.5 s of sound */
-  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; G.openQ = null; });
+  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; smSend("Q_CLOSE"); });
   const q = "Contact saved for Kyle. The next step in the process to move Kyle to Qualification is to create an opportunity. Do you want to do that now, yes or no?";
   await p.evaluate((q) => { __sent.length = 0; G.asked = false; forceSay(q, undefined, undefined, 0, true); }, q);
   await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
@@ -449,7 +449,7 @@ test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks
   await p.evaluate(() => { G.audioSamples = 144000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(150);
   // 1. a voice in the room and the officer's "Save it" start a second into the question: the speaker stops, the question stays open
   await p.fire([{ type: "input_audio_buffer.speech_started" }]);
-  ok(await p.evaluate(() => G.openQ && /do that now, yes or no\?$/.test(G.openQ.q) && !(playingLeft() > 0)) && /Talked over: the officer started speaking before the end of/.test(await p.log()), "the talked-over question wasn't kept open: " + (await p.log()).slice(-300));
+  ok(await p.evaluate(() => questionNow() && /do that now, yes or no\?$/.test(questionNow().q) && !(playingLeft() > 0)) && /Talked over: the officer started speaking before the end of/.test(await p.log()), "the talked-over question wasn't kept open: " + (await p.log()).slice(-300));
   // 2. not an answer: Ara is asked to ask it again, in her words; a second copy of the same words doesn't ask twice
   await p.evaluate(() => { __sent.length = 0; }); await said(p, "Save it. Save it."); await p.waitForTimeout(300);
   ok(/Not an answer to the open question \("Save it\. Save it\."\): Ara asks it again \(1 of 2\)/.test(await p.log()), "the open question wasn't asked again after \"Save it\": " + (await p.log()).slice(-300));
@@ -457,7 +457,7 @@ test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks
   await said(p, "Save it. Save it."); await p.waitForTimeout(200);
   ok(!/Ara asks it again \(2 of 2\)/.test(await p.log()), "a repeat of the same words asked the question twice");
   // 3. Ara's save_form with her "Saving Kyle now.": refused (already saved), her words dropped, and she isn't asked to say anything of her own
-  await p.evaluate(() => { G.savedAt = Date.now() - 20000; G.savedLine = "Contact saved for Kyle"; G.lastBot = G.openQ.line; G.lastBotAt = Date.now() - 3000; V = null; });
+  await p.evaluate(() => { G.savedAt = Date.now() - 20000; G.savedLine = "Contact saved for Kyle"; G.lastBot = questionNow().line; G.lastBotAt = Date.now() - 3000; V = null; });
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Saving Kyle now." }, { type: "response.function_call_arguments.done", call_id: "k1", name: "save_form", arguments: JSON.stringify({ confirmed: true }) }]);
   await p.waitForTimeout(200);
   ok(/Ara's words with the refused save are dropped, not heard \("Saving Kyle now\."\)/.test(await p.log()) && await p.evaluate(() => G.muteResp === G.respSeq), "Ara's words with the refused save weren't dropped: " + (await p.log()).slice(-300));
@@ -468,12 +468,12 @@ test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks
   ok(await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /ask this question again/.test(s) && /create an opportunity/.test(s))), "\"Are you there?\" didn't bring the open question back: " + (await p.evaluate(() => __sent.slice(-3).join(" | ").slice(0, 400))));
   // 5. a yes answers it: the question is closed
   await p.waitForTimeout(100); await said(p, "Yes."); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => G.openQ === null) && /The officer answered the open question \(yes/.test(await p.log()), "a yes didn't close the talked-over question");
+  ok(await p.evaluate(() => questionNow() === null) && /The officer answered the open question \(yes/.test(await p.log()), "a yes didn't close the talked-over question");
 });
 test("Carverhill's 4:23 PM call (Dec 13): a copy of the officer's yes cuts the app's question before any sound; the dropped reply isn't moving on, so the question is said again; an open question comes back after the officer asks something else", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) }; /* 0.5 s of sound */
-  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; G.openQ = null; G.cutAgain = null; });
+  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; smSend("Q_CLOSE"); smSend("CUT_SAID", { line: null }); });
   const q = "Opportunity created for George. Say undo if that's wrong. The next step in the process to move George to Cultivation is to log a substantive interaction. Do you want to do that now, yes or no?";
   // 1. the app's question starts; the service's copy of "Yes." sets off a reply of Ara's that cuts the question off before any sound
   await p.evaluate((q) => { __sent.length = 0; G.asked = false; forceSay(q, undefined, undefined, 0, true); }, q);
@@ -487,12 +487,12 @@ test("Carverhill's 4:23 PM call (Dec 13): a copy of the officer's yes cuts the a
   await p.fire([{ type: "response.created" }, ...Array(10).fill(audio), { type: "response.output_audio_transcript.delta", delta: q }]); await p.evaluate(() => { G.audioSamples = 120000; G.outPeak = 0.2; });
   await p.fire([{ type: "response.done", response: { status: "completed" } }]);
   // 3. heard to its end with no form open: the question is open; the officer asks something else; Ara answers and asks it again
-  await p.waitForFunction(() => G.openQ && /log a substantive interaction/.test(G.openQ.line), null, { timeout: 12000 }).catch(() => {});
-  ok(await p.evaluate(() => !!G.openQ), "the heard question wasn't kept open");
+  await p.waitForFunction(() => questionNow() && /log a substantive interaction/.test(questionNow().line), null, { timeout: 12000 }).catch(() => {});
+  ok(await p.evaluate(() => !!questionNow()), "the heard question wasn't kept open");
   await p.evaluate(() => { __sent.length = 0; G.qGuide = ""; }); await said(p, "Did you save the prior form?"); await p.waitForTimeout(300);
   ok(/Not an answer to the open question \("Did you save the prior form\?"\): Ara asks it again \(1 of 2\)/.test(await p.log()) && await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /hasn't answered this question yet/.test(s) && /answer it in a sentence/.test(s) && /log a substantive interaction/.test(s))), "the open question didn't come back after the officer's question: " + (await p.log()).slice(-300));
   await p.waitForTimeout(4200); await said(p, "Yes."); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => G.openQ === null), "a yes didn't close the open question");
+  ok(await p.evaluate(() => questionNow() === null), "a yes didn't close the open question");
 });
 test("Said means heard (Oct 30): the A to E ranges count as read only once heard with sound; a late copy of an earlier answer doesn't stand the resend down", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);

@@ -10,7 +10,8 @@
    Line: opening (the call's first line), connected, testing (a line test running), reconnecting (a line ended, none open yet), down (the phone
    said so, still trying), ended. Ara: idle, asked (a reply or scripted line requested), generating (a reply open, no sound yet), playing (its
    sound is arriving), draining (the reply is done, its sound still playing). lineN: the line number, up by one each time a line opens. */
-let smSend = () => {}, lineState = () => "ended", araState = () => "idle", downAt = () => 0, officerState = () => "silent", formState = () => "none", checkNow = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
+let smSend = () => {}, lineState = () => "ended", araState = () => "idle", downAt = () => 0, officerState = () => "silent", formState = () => "none", checkNow = () => null,
+  floorState = () => "free", questionNow = () => null, replyFate = () => "", heardResp = () => 0, cutSaid = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
 const lineN = () => G.lineN || 0;
 const lineIs = (...s) => s.includes(lineState()), araIs = (...s) => s.includes(araState());
 const lineUp = () => lineIs("connected", "testing"); /* a line is open and in use */
@@ -812,7 +813,7 @@ function forcedEvent(t, e) {
             act("step", `Scripted line didn't play in ${FORCE_WAIT_MS / 1000} s: Ara says it instead (${forcedTrace(g)})`);
             guide(g.fallback); } }, FORCE_WAIT_MS); }
       return; }
-    G.forced = null; G.lastForcedText = f.text; G.appResp = G.respSeq; /* the app's own line: it holds the floor (heard.js floorHeld) */ if (!G.bot) G.bot = f.text; { const st = (f.events || []).find(x => x.t === "response.created"); G.traceN = (G.traceN || 0) + 1; if (G.traceN <= 2 || !st || st.dt > 2500) act("step", `Scripted line played (${forcedTrace(f)})`); }
+    G.forced = null; G.lastForcedText = f.text; appLine(); /* the app's own line: it holds the floor (heard.js floorHeld) */ if (!G.bot) G.bot = f.text; { const st = (f.events || []).find(x => x.t === "response.created"); G.traceN = (G.traceN || 0) + 1; if (G.traceN <= 2 || !st || st.dt > 2500) act("step", `Scripted line played (${forcedTrace(f)})`); }
     if (G.traceN <= 3) { const i = f.ids || {};
       act("step", `Scripted line ids: the service gave the line item ${f.itemId || "none"}; reply ${i.resp || "none"}, item ${i.item || "none"}, audio item ${i.audio || "none"}; matched by id: ${f.byId ? "yes" : f.byWords ? "no (by its words)" : "no (no id, by order)"}`); } /* the first three per call: enough to see the pairing without flooding the log */
     if (f.then) setTimeout(() => guide(f.then), 0); }

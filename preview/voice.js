@@ -502,12 +502,14 @@ function playPcm(i16) {
 // a reply that started over the app's line: once 12 letters of its words are in, it is either the app's own line (played from its start, and it holds
 // the floor) or Ara's (its sound dropped); a reply that ends shorter is hers (one voice at a time, Dec 13)
 function overDecide(done) {
-  const b = G.overBuf; if (G.overResp !== G.respSeq || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
+  const b = G.overBuf; if (replyFate() !== "over" || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
   G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) return;
-  G.overResp = 0; G.appResp = G.audibleResp = G.respSeq; act("step", "Not a collision after all: the reply is the app's own line, so it plays");
+  appLine(); smSend("REPLY_HEARD", { seq: G.respSeq }); act("step", "Not a collision after all: the reply is the app's own line, so it plays");
   b.forEach(e => { if (e.pcm) playPcm(e.pcm); else playChunk(e.delta); });
 }
 // stop one reply's queued audio and nothing else (Oct 28 10:06 PM: cutting a late scripted copy with stopPlayback() also cut the read-back Ara was still saying)
+/* a reply whose sound is not played: cut as a late copy (stopResp), or Ara's over the app's line */
+const respDropped = (n = G.respSeq) => G.muteResp === n || replyFate(n) === "over";
 function stopResp(seq) { const cut = G.sources.filter(s => s.resp === seq); cut.forEach(s => { try { s.stop(); } catch (e) {} }); G.sources = G.sources.filter(s => s.resp !== seq);
   G.playHead = G.sources.reduce((m, s) => Math.max(m, s.endAt || 0), 0); G.muteResp = seq; if (cut.length) vlog(`reply ${seq}: ${cut.length} queued chunks cut, the rest keeps playing`); }
 // the officer talked over Ara: tell the service how much of her reply was actually heard, so her record matches (Oct 25 review item 6; xAI: conversation.item.truncate)
@@ -732,7 +734,7 @@ async function startCall(opening) {
   G.rangesSaidAt = 0;
   G.entityListAt = 0;
   G.soundEver = false;
-  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false; G.openQ = null; G.audibleResp = 0; G.copyAt = 0;
+  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false; 
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
@@ -983,7 +985,7 @@ function ask(request) {
   if (request) notice(`The officer tapped: ${request}`);
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply
-const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && G.overResp !== G.respSeq && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
+const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
 function onEvent(e) {
   const t = e.type || "";
   if (t === "response.created") smSend("ARA_STARTED"); else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") smSend("ARA_DONE", { words: replyCounts(e.response) }) /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
@@ -1042,7 +1044,7 @@ function onEvent(e) {
   if (t === "response.done" && G.resend && G.respSeq === G.resend.resp) G.resend.firstAudio = G.audioSamples || 0; /* how much sound the first telling after the resend had: a second telling is cut only if the first was heard */
   const done = (t === "response.done" && e.response) || {};
   if (t === "response.done") overDecide(true);
-  const over = G.overResp === G.respSeq; /* a reply of Ara's over the app's line (heard.js floorHeld) */
+  const over = replyFate() === "over"; /* a reply of Ara's over the app's line (heard.js floorHeld) */
   if (t === "response.done" && G.bot && soundedCopy(G.bot)) { G.lastBot = G.bot;
     G.lastBotAt = Date.now();
     act("step", `Ara's line arrived again, this time with sound (${((G.audioSamples || 0) / 24000).toFixed(1)} s): the officer hears it once`);
@@ -1071,7 +1073,7 @@ function onEvent(e) {
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
     G.respSeq = (G.respSeq || 0) + 1;
-    if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { G.overResp = G.respSeq; G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
+    if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
       act("step", `Collision: Ara started a reply of her own while the app's line held the floor: her sound is dropped (one voice at a time)`); }
     G.respAudio = { itemId: null, t0: null, end: 0 };
     clearTimeout(G.askWatch);
@@ -1083,7 +1085,7 @@ function onEvent(e) {
     G.respItems = [];
     G.bot = "";
     G.caps = (G.caps || []).filter(c => c.t1 && G.ctx && c.t1 > G.ctx.currentTime).concat([{ text: "", t0: null, t1: null }]); }
-  else if (/audio\.delta$/.test(t) && (e.delta || e.pcm)) { if (G.overResp === G.respSeq && G.overBuf) G.overBuf.push(e); /* undecided yet: kept */ else if (G.muteResp === G.respSeq || G.overResp === G.respSeq) { /* a cut late copy, or a reply over the app's line: its audio is dropped, not played */ } else { G.audibleResp = G.respSeq; /* a reply the officer hears (heard.js cutLine: only such a reply moves the talk on) */ if (e.pcm) playPcm(e.pcm); else playChunk(e.delta);
+  else if (/audio\.delta$/.test(t) && (e.delta || e.pcm)) { if (replyFate() === "over" && G.overBuf) G.overBuf.push(e); /* undecided yet: kept */ else if (respDropped()) { /* a cut late copy, or a reply over the app's line: its audio is dropped, not played */ } else { if (heardResp() !== G.respSeq) smSend("REPLY_HEARD", { seq: G.respSeq }); /* a reply the officer hears (heard.js cutLine: only such a reply moves the talk on) */ if (e.pcm) playPcm(e.pcm); else playChunk(e.delta);
     const paused = !G.ctx || G.ctx.state !== "running";
     if (paused) G.unheardResp = G.respSeq;
     const want = paused ? "Ara is talking, but the phone's sound is paused" : "Speaking";
@@ -1092,7 +1094,7 @@ function onEvent(e) {
       if (paused && !G.noSoundSaid) { G.noSoundSaid = true;
         act("step", `Ara's voice arrived but the phone played no sound (sound ${G.ctx ? G.ctx.state : "not started"})`); } }
     if (!paused) G.noSoundSaid = false; } }
-  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = G.overResp !== G.respSeq && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); }
+  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
   else if (t === "response.function_call_arguments.done") onTool(e.call_id, e.name, e.arguments);
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
@@ -1130,7 +1132,7 @@ function copyAfterAra(e) {
 /* a copy: logged, kept out of the answer checks, Ara told; true when it was one */
 function copyHeard(e) {
   const why = copyAfterAra(e); if (!why) return false;
-  G.copyHeardN = G.heardN || 0; G.copyAt = Date.now(); G.heardWait = null; /* the words came: a tool call isn't held for them */
+  G.copyHeardN = G.heardN || 0; G.heardWait = null; /* the words came: a tool call isn't held for them */
   act("user", e.transcript);
   act("step", `The voice service sent the officer's last words again ("${String(e.transcript).slice(0, 60)}") after Ara spoke (${why}): not an answer to her line`);
   appNote(`(The app noticed this; the officer didn't speak again) "${e.transcript}" was the voice service repeating the officer's earlier words, which you already had. It is not an answer to anything you said after them; if you asked a question since, their answer is still to come.`);
