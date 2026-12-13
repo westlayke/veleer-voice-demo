@@ -76,7 +76,7 @@ const CAP_INFO = "Your estimate of what this person could give, from A (the most
 const OWNER_INFO = "The gift officer who owns this contact. A Chief Gift Officer chooses; anyone else owns the contacts they add.";
 const DNC_INFO = "While this is on, this person can't be contacted or asked, and no opportunity can be created. Only the Chief Gift Officer can turn it off.";
 const ACTIONS = {
-  contact: { title: "New contact", saved: "Contact saved", saveLabel: "Save contact",
+  contact: { title: "New contact", saved: "Contact saved", saveLabel: "Save contact", plain: true, /* no top notes (Carverhill, Dec 12, as Plan the ask) */
     fields: [
       { k: "first", label: "First name", req: true }, { k: "last", label: "Last name", req: true },
       { k: "email", label: "Email", req: true, check: "Spoken addresses are easy to mishear. Check the spelling before you save." }, /* required, mobile optional (Carverhill, Dec 12; was email or mobile, Oct 18) */

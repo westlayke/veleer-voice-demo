@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 11:58 PM",
+        "change": "Preview: the New contact form opens straight on the fields. The \"Fill in and save\" line, the \"Fields marked * are required / For opportunity\" box and the \"Duplicates are checked as you type\" box are gone. The possible-match warning still appears as soon as a typed name or email matches an existing contact.",
+        "area": "New contact",
+        "requestedBy": "Carverhill",
+        "why": "On the new contact form, let's get rid of the two boxes of text at the top"
+      },
+      {
         "date": "Dec 12, 11:50 PM",
         "change": "Preview: the Opportunity header no longer has Edit; a small Edit sits on the People and details panel instead (it still says editing isn't in the proof of concept yet). Interaction rows no longer carry their own Edit button: tapping a row opens it (type, date, status, substantive, outcome, notes) with Edit inside; a note or an ask made opens without Edit.",
         "area": "Opportunity and Contact records",

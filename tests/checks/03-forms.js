@@ -297,7 +297,7 @@ test("Carverhill's bug reports 2-5 (Dec 12): New contact in the list heading, em
 });
 test("Two Maria Chens (Carverhill, Dec 12): the duplicate check follows the typing (name and email), Save asks once more, and forms opened from a record use that record", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
-  ok(/checked as you type/.test(await p.textContent("#dupe")), "the empty form claims a duplicate check: " + await p.textContent("#dupe"));
+  ok(!(await p.textContent("#dupe")).trim() && !(await p.$("#overlay .sb > .left + #dupe, #overlay .sb > .left ~ #draftForm")) && !(await p.$("#overlay .vh")), "the New contact form still has text boxes at the top (Carverhill, Dec 12): " + await p.textContent("#dupe"));
   await p.fill("#f_first", "Maria"); await p.fill("#f_last", "Chen"); await p.fill("#f_email", "maria.chen@example.org"); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   ok((await state(p)).contacts.filter(c => c.last === "Chen").length === 1, "the first Maria Chen was not saved");
   await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
