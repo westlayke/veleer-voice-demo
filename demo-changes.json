@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 8:36 AM",
+        "change": "Preview: Details is always open on the Contact and the Opportunity, showing every setting, set or not. On a phone the Contact's Details is no longer folded. It now lists email, mobile, how we met, capacity rating, gift officer, email, calls and texting permitted, texting permission source, Ally - Do Not Solicit and Do Not Contact (permissions read No (Do Not Contact) when that flag is on). The Opportunity's People and details always shows Notes (None when empty).",
+        "area": "Contacts",
+        "requestedBy": "Carverhill",
+        "why": "On contacts and opportunities, let's always have the details section be expanded to show all the option settings"
+      },
+      {
         "date": "Dec 13, 8:16 AM",
         "change": "Preview: the Contact record has one blue next-step button under the name, where the Opportunity has its stage button: Log interaction (no interaction yet), then Set capacity rating, then Create opportunity, skipping any step already done. Once the contact has an open opportunity, the button is that opportunity's own stage button (for example + Add planned ask) and opens the same form. Allies and Do Not Contact contacts get no button. Everything stays in Actions too.",
         "area": "Contacts",

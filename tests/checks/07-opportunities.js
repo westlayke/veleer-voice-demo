@@ -180,6 +180,16 @@ test("Contact next-step button: Log interaction, Set capacity, Create opportunit
   ok(seeded.label === seeded.want, `a contact with an open opportunity shows "${seeded.label}", not the opportunity's "${seeded.want}"`);
   ok(seeded.ally === 0 && seeded.actions, "an ally still has a next-step button, or lost Actions");
 });
+test("Details always open on a phone, with every setting of the contact and the opportunity, set or not (Carverhill, Dec 13)", async (p) => {
+  await signIn(p);
+  const r = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); S.sel.contact = o.contactId; go("contact");
+    const h = [...document.querySelectorAll("main .panel > .ph h2")].find(x => x.textContent === "Details"), dts = h ? [...h.closest(".panel").querySelectorAll("dt")].map(d => d.textContent) : [];
+    const folded = !!document.querySelector("main details"); o.notes = ""; S.sel.opp = o.id; go("opp");
+    return { dts, folded, oppNotes: [...document.querySelectorAll("main dt")].some(d => d.textContent === "Notes") }; });
+  ok(!r.folded && r.dts.length, "the contact's Details is still folded, or missing");
+  for (const k of ["Email", "Mobile", "How we met", "Capacity rating", "Gift officer", "Email permitted", "Calls permitted", "Texting permitted", "Texting permission source", "Ally - Do Not Solicit", "Do Not Contact"]) ok(r.dts.includes(k), "Details lacks " + k + ": " + r.dts.join(", "));
+  ok(r.oppNotes, "People and details hides Notes when there are none");
+});
 test("Opportunities and Tasks have search and filter chips like Contacts, and Ara can open a view", async (p) => {
   await signIn(p);
   await tab(p, "Opportunities");

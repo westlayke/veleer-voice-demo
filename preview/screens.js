@@ -633,8 +633,9 @@ function contactScreen() {
   const oppsTab = oppCard + apgPanel(c) + (closed.length ? `<section class="panel"><div class="ph"><h2>Closed opportunities</h2><span class="meta">${closed.length}</span></div>${closed.map(x => `<div class="row tap" data-opp="${x.id}"><div class="t"><span class="lnk">${esc(x.name)}</span><div class="s">${esc(stageName(x))}${x.gift ? " · gift " + money(x.gift.amount) : x.pledge ? " · pledged " + money(x.pledge.amount) : ""}</div></div><span class="chev">${CHEV}</span></div>`).join("")}</section>` : "");
   const actTab = tasksPanel(S.tasks.filter(t => t.contactId === c.id), "Next steps") + meetingsPanel(c) + interactionsPanel(ints.concat(notesOf(n => n.contactId === c.id)), true, "Past activities") + historyPanel(x => x.contactId === c.id);
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
-  const details = `<dl class="kv">${kv("Email", esc(c.email || "Not given"))}${kv("Mobile", esc(c.mobile || "Not given"))}${kv("How we met", esc(c.howMet || "Not given"))}${kv("Gift officer", esc(OFFICER))}
-    ${kv("Permissions", c.dnc ? "Do Not Contact" : [c.permEmail && "Email", c.permCalls && "Calls", c.permText && "Texts"].filter(Boolean).join(", ") || "None")}${kv("Ally - Do Not Solicit", c.ally ? "Yes" : "No")}${kv("Do Not Contact", c.dnc ? "Yes" : "No")}</dl>
+  /* every field and setting of the contact, set or not, from the contact form's own field list (Carverhill, Dec 13: Details always open, showing all the settings) */
+  const details = `<dl class="kv">${ACTIONS.contact.fields.filter(f => f.k !== "first" && f.k !== "last").map(f => { const v = c[f.k];
+    return kv(f.label, f.type === "bool" ? (c.dnc && f.k.startsWith("perm") ? "No (Do Not Contact)" : v ? "Yes" : "No") : f.fmt ? esc(f.fmt(v)) : esc((f.when && !c[f.when]) || !v ? "Not given" : v)) + (f.k === "capacity" ? kv("Gift officer", esc(OFFICER)) : ""); }).join("")}</dl>
     <div style="padding:0 14px 12px"><button class="btn out" data-form="editContact" data-cid="${c.id}">Edit details</button></div>`;
   const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
   if (wide()) {
@@ -643,7 +644,7 @@ function contactScreen() {
     return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
   return topbar("Contact", "contacts") + `<main>${head}${oppsTab}${activitiesPanel(c, actTab)}
-    <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
+    <section class="panel"><div class="ph"><h2>Details</h2></div>${details}</section><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
 // the Add bar of the Contact and the Opportunity (guide): Call places the call first, Meeting opens the Meeting or call form, Note the note form.
 // Each button has a small icon and stays outlined, so the record's one stage button stays the main one. No Interaction report button: it opened
@@ -805,7 +806,7 @@ function oppScreen() {
     <div class="empty askempty">Recording the pledge moves the opportunity to Commitment.${[["pledge", "Record pledge"], ["gift", "Record gift"]].filter(([f]) => f !== (pb && pb.form)).map(([f, l]) => `<button type="button" class="btn out" data-form="${f}" data-cid="${c.id}">${l}</button>`).join("")}</div></section>` : ""; /* the header's stage button isn't repeated here (Carverhill, Dec 12) */
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
   const people = `<section class="panel"><div class="ph"><h2>People and details</h2><button type="button" class="linkbtn phbtn" data-act2="oppedit" aria-label="Edit ${esc(o.name)}">Edit</button></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
-    ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
+    ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${kv("Notes", esc(o.notes || "None"))}</dl></section>`; /* every field shown, set or not (Carverhill, Dec 13) */
   const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet</div>` /* + Add planned ask is the header's stage button; one button, not two (Carverhill, Dec 12) */ : "";
   const giving = commit + noAsk + asks + nopledge, fund = giving + people;
   const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);

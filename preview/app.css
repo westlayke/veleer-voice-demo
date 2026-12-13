@@ -471,7 +471,6 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .showall { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--brand); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .actpanel > .ph h2 { font-size: 18px; } .actpanel > .addbar { padding: 12px 14px; }
 main .actpanel > .panel { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; } .actpanel > .panel > .ph { background: none; border-bottom: 0; padding-bottom: 2px; } .actpanel > .panel > .ph h2 { font-size: 14.5px; }
-.secfold summary { list-style: none; cursor: pointer; padding: 12px 14px; } .secfold summary::-webkit-details-marker { display: none; } .secfold summary h2 { display: inline; font-size: 16px; margin: 0; } .secfold summary::after { content: " ▾"; color: var(--muted); }
 .apg-out { padding: 10px 14px 0; display: flex; flex-direction: column; gap: 4px; } .apg .cfilt { padding: 10px 14px 0; } .apg-out .btn { width: auto; flex: none; }
 .rtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line-strong); padding: 0 4px; }
 .rtabs button { font: inherit; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 2px; color: var(--muted); cursor: pointer; }
@@ -567,8 +566,8 @@ body.kbd .sh { position: static; padding-top: 6px; padding-bottom: 6px; } body.k
 body.kbd .savebar { padding: 6px 16px; } body.kbd .savebar .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
 /* tap areas of at least 44 px (Carverhill, Dec 12, from the visual check): an invisible ::after grows each small control's tap area
    around its centre, so nothing looks different. :where keeps any position a control already has */
-:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details:not(.secfold) > summary, .ftext) { position: relative; }
-:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details:not(.secfold) > summary, .ftext)::after {
+:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details > summary, .ftext) { position: relative; }
+:where(.tab, .gbadge, .chip, .addbtn, .x, .actbtn, .editbtn, .lnk, .idea, .iconbtn, .finfo, .pill.rate, .fchip, .rowedit, .tstat, .seg button, .nascope button, .cfilt button, .btn, details > summary, .ftext)::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 /* Santa's (or the owl's) "Tap me" hint stays off an open form, pop-up or the keyboard (Carverhill, Dec 12) */
 body:has(#overlay .sheet, #modal .scrim) .owlhint, body.kbd .owlhint { display: none; }
