@@ -467,7 +467,7 @@ function formGaps(d, A = ACTIONS[V.action]) {
   if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; });
   const miss = A.fields.filter(f => isReq(f, d) && fieldBlank(f, d[f.k]) && !["nextStep", "nextDue"].includes(f.k)); /* their star follows the substantive rule; the check below says why they are needed */
   /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
-  const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && d.response !== "Declined"))
+  const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && askNeedsNext(d)))
     ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
   const ruleMsg = miss.length || need.length ? "" : V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
     : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
@@ -482,9 +482,10 @@ function saveDraft() {
   const d = readDraft(), A = ACTIONS[V.action], { miss, need, ruleMsg } = formGaps(d, A);
   if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
   if (need.length) {
-    const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. A substantive interaction needs a next step and its due date.`;
+    const why = `${V.action === "ask" ? "an ask that wasn't declined" : "a substantive interaction"} needs a next step and its due date`;
+    const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. ${why[0].toUpperCase() + why.slice(1)}.`;
     formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that a substantive interaction needs a next step and its due date, ask what it is and when it's due, then call the draft tool again.`);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that ${why}, ask what it is and when it's due, then call the draft tool again.`);
     return;
   }
   if (ruleMsg) {

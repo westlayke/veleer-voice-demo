@@ -688,6 +688,7 @@ function stageAction(o, a) {
 // the one thing to do next on an opportunity: the same button its record shows
 function oppPrimary(o) {
   if (!o || o.stage === "Closed" || awaitingReview(o)) return null; /* an assigned opportunity's one button is Accept (assignPanel) */
+  if (readyForCultivation(o)) return { label: "Move to Cultivation", cult: o.id }; /* the panel's move, one tap (Carverhill, Dec 13: was Log interaction beside the panel) */
   const c = contactById(o.contactId), a = latestAsk(o);
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
@@ -706,8 +707,8 @@ function journeyNext(c, ints = S.interactions.filter(i => c && i.contactId === c
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
-/* a next-step or stage button from journeyNext or oppPrimary: opens a form, the rating picker or the opportunity */
-const stepBtn = (b) => b ? `<button type="button" class="btn blue" ${b.rate ? `data-rate="${b.rate}"` : b.open ? `data-opp="${b.open}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${b.label}</button>` : "";
+/* a next-step or stage button from journeyNext or oppPrimary: opens a form, the rating picker or the opportunity, or moves it to Cultivation */
+const stepBtn = (b) => b ? `<button type="button" class="btn blue" ${b.rate ? `data-rate="${b.rate}"` : b.open ? `data-opp="${b.open}"` : b.cult ? `data-act2="cultmove" data-oppid="${b.cult}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${b.label}</button>` : "";
 function trackHTML(idx, closed, avail) { /* avail: Cultivation drawn dashed once it is available; after a defer a click brings the prompt back */
   return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : avail && s === "Cultivation" ? "avail" : ""}"${avail === "open" && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
 }

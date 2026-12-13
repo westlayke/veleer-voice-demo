@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 10:41 AM",
+        "change": "Preview: on Record the ask, Next step and Next step due are starred as required whenever the response is anything other than Declined, and Save stays pale until they are filled. The save already refused to go through without them; Ara already asked for them. An officer's spoken no to setting a next step still skips it (Oct 30 rule). Record the response is unchanged: it adds its own follow-up tasks.",
+        "area": "Forms",
+        "requestedBy": "Carverhill",
+        "why": "On the record the ask form, can we make sure that if the outcome is anything other than declined, the next step and due date fields are mandatory?"
+      },
+      {
+        "date": "Dec 13, 10:41 AM",
+        "change": "Preview: when an opportunity in Qualification is ready for Cultivation (the Move to Cultivation? panel is showing), its stage button reads Move to Cultivation and moves it in one tap, instead of Log interaction. The contact's next-step button shows the same. The panel stays, with its ticks and Defer.",
+        "area": "Opportunities",
+        "requestedBy": "Carverhill",
+        "why": "Ended up in this state on a contact - shows log an interaction top left but move to cultivation below"
+      },
+      {
         "date": "Dec 13, 10:30 AM",
         "change": "Preview: on every form, Save looks pale (light blue) until everything the form needs is filled in, including a next step where one is required and rules such as a reason for a declined ask, then turns dark blue. A pale Save can still be tapped: it marks the missing fields and goes to the first one, as before.",
         "area": "Forms",

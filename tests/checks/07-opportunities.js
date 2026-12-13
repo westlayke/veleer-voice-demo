@@ -137,7 +137,7 @@ test("Guided flow: a Next: line in the list; the opportunity has the stage butto
   await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
   ok(!(await p.$(".nextp")) && !/To reach|Next: /.test(await p.textContent("main")), "the opportunity still has the Next: line or the To reach checklist (Carverhill, Dec 11: previous design)");
   const btns = await p.evaluate(() => [...document.querySelectorAll("main .sbtns button")].map(b => b.textContent.trim()));
-  ok(btns.length === 1 && /Log interaction/.test(btns[0]) && await p.isVisible(".cultp:has-text('Move to Cultivation?')"), "a ready opportunity should keep Log interaction and show the Move to Cultivation? panel (Dec 11, guide Figure 26): " + JSON.stringify(btns));
+  ok(btns.length === 1 && btns[0] === "Move to Cultivation" && await p.isVisible(".cultp:has-text('Move to Cultivation?')"), "a ready opportunity's stage button should read Move to Cultivation, with the panel still shown (Carverhill, Dec 13; was Log interaction): " + JSON.stringify(btns));
   ok(await p.locator(".track div").count() === 7 && /Qualif/.test(await p.textContent(".track div.on")), "the stepper does not mark Qualification as the current stage");
   ok(JSON.stringify(await p.$$eval("main .tiles .k", ks => ks.map(k => k.textContent))) === '["Potential","Asked","Committed","Received"]', "the money tiles aren't Potential, Asked, Committed, Received");
   await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "National C3", campaign: "National", plannedDate: "2026-12-01", amount: 50000 });
@@ -189,6 +189,24 @@ test("Details always open on a phone, with every setting of the contact and the 
   ok(!r.folded && r.dts.length, "the contact's Details is still folded, or missing");
   for (const k of ["Email", "Mobile", "How we met", "Capacity rating", "Gift officer", "Email permitted", "Calls permitted", "Texting permitted", "Texting permission source", "Ally - Do Not Solicit", "Do Not Contact"]) ok(r.dts.includes(k), "Details lacks " + k + ": " + r.dts.join(", "));
   ok(r.oppNotes, "People and details hides Notes when there are none");
+});
+test("Move to Cultivation: a ready opportunity's stage button and its contact's button move it in one tap (Carverhill, Dec 13)", async (p) => {
+  await signIn(p); await tab(p, "Opportunities"); await p.tap(".row:has-text('James Okafor')"); await p.waitForTimeout(400);
+  const cid = await p.evaluate(() => oppById(S.sel.opp).contactId);
+  await p.evaluate((id) => { S.sel.contact = id; go("contact"); }, cid); await p.waitForTimeout(300);
+  ok((await p.textContent("main .sbtns")).trim() === "Move to Cultivation", "the contact's button doesn't mirror Move to Cultivation: " + await p.textContent("main .sbtns"));
+  await p.tap("main .sbtns .btn.blue"); await p.waitForTimeout(600);
+  const st = await state(p); ok(st.opps.find(o => o.contactId === cid && o.stage !== "Closed").stage === "Cultivation", "the contact's Move to Cultivation button didn't move the opportunity");
+  ok((await p.textContent("main .sbtns")).trim() === "+ Add planned ask", "after the move the contact's button isn't + Add planned ask: " + await p.textContent("main .sbtns"));
+});
+test("Record the ask: Next step and its due date are starred unless the answer is Declined (Carverhill, Dec 13)", async (p) => {
+  await signIn(p);
+  const r = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage === "Ask Planning") || S.opps.find(o => o.stage !== "Closed"); o.stage = "Ask Planning"; openForm("ask", o.contactId);
+    const star = () => ["nextStep", "nextDue"].map(k => !!document.querySelector(`#f_${k}`) && !!document.getElementById("f_" + k).closest(".fld").querySelector(".req"));
+    const set = (v) => { const el = document.getElementById("f_response"); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); return star(); };
+    return { awaiting: set("Awaiting"), declined: set("Declined") }; });
+  ok(r.awaiting.every(Boolean), "Next step or its due date isn't starred for Awaiting: " + JSON.stringify(r));
+  ok(!r.declined.some(Boolean), "Next step is still starred for Declined: " + JSON.stringify(r));
 });
 test("Opportunities and Tasks have search and filter chips like Contacts, and Ara can open a view", async (p) => {
   await signIn(p);
