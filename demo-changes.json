@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 11:12 AM",
+        "change": "Preview fix: on the Meeting or call form, ticking Substantive or choosing an Outcome no longer redraws the form, so the Outcome list no longer pops up again on an iPhone after a choice. The required stars on Next step and its due date still follow at once.",
+        "area": "Fix",
+        "requestedBy": "Carverhill",
+        "why": "When doing an interaction report and you check substantive, the outcome list redisplays after you select an outcome"
+      },
+      {
+        "date": "Dec 13, 11:12 AM",
+        "change": "Preview fix: tapping one of the next-step suggestions no longer leaves a red line beside the Next step box; it counts as typing, which clears the red.",
+        "area": "Fix",
+        "requestedBy": "Carverhill",
+        "why": "On that same part of the form the red line appeared next to the next step field when entering data in the field"
+      },
+      {
         "date": "Dec 13, 10:41 AM",
         "change": "Preview: on Record the ask, Next step and Next step due are starred as required whenever the response is anything other than Declined, and Save stays pale until they are filled. The save already refused to go through without them; Ara already asked for them. An officer's spoken no to setting a next step still skips it (Oct 30 rule). Record the response is unchanged: it adds its own follow-up tasks.",
         "area": "Forms",

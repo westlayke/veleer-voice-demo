@@ -204,6 +204,17 @@ function scheduleHTML(d) {
 }
 const notHeld = (d) => !!(d && d.status && d.status !== "Held"); /* a meeting or call that was not held has no interaction report */
 const isReq = (f, d) => (f.req || (f.reqWhen && f.reqWhen(d))) && shownWhen(f, d) && !(f.typedOpt && V && V.typed) && !(f.report && notHeld(d));
+/* the stars follow the draft in place, with no repaint: the repaint's refocus reopened the Outcome picker on an iPhone (Carverhill, Dec 13) */
+const REQ_STAR = '<span class="req">*</span>';
+function restar(d) {
+  ACTIONS[V.action].fields.forEach(f => {
+    const el = f.reqWhen && document.getElementById("f_" + f.k), fld = el && el.closest(".fld"), lbl = fld && fld.querySelector(".lbl"); if (!lbl) return;
+    const on = isReq(f, d), star = lbl.querySelector(".req");
+    fld.classList.toggle("rq", on); if (!on) fld.classList.remove("miss");
+    if (on && !star) lbl.firstChild.after(document.createRange().createContextualFragment(REQ_STAR)); /* after the label's words, where the form draws it */
+    else if (!on && star) star.remove();
+  });
+}
 const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field property given as a value or worked out from the draft */
 /* ⓘ beside a tick box: hover shows the note on a computer, a tap opens it under the box (formClick "info") */
 /* ⓘ beside a field's label (Carverhill, Dec 12: Capacity rating and Gift officer too): the button, then its note, which opens under the label */
@@ -261,7 +272,7 @@ function fieldHTML(f, d, fromVoice) {
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed && !ACTIONS[V.action].plain ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
   const pill = f.tag ? f.tag(d) : "", off = f.off ? f.off(d) : "";
-  const lab = `<div class="lbl">${esc(byDraft(f.shown, d) || f.label)}${req ? '<span class="req">*</span>' : ""}${f.info ? infoTip(f.k, f.label, f.info) : ""}${oppTag}${pill ? ` <span class="alert ok">${esc(pill)}</span>` : ""}${tag}</div>${f.info ? infoNote(f.k, f.info) : ""}`;
+  const lab = `<div class="lbl">${esc(byDraft(f.shown, d) || f.label)}${req ? REQ_STAR : ""}${f.info ? infoTip(f.k, f.label, f.info) : ""}${oppTag}${pill ? ` <span class="alert ok">${esc(pill)}</span>` : ""}${tag}</div>${f.info ? infoNote(f.k, f.info) : ""}`;
   const id = "f_" + f.k;
   let input;
   const lock = V && V.action === "editContact" && V.target.contact && lockedOff(V.target.contact, f.k);
@@ -425,7 +436,7 @@ function formClick(e) {
   if (a.dataset.act === "close") { const back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); }
   else if (a.dataset.act === "voicefill") voiceFill();
   else if (a.dataset.act === "save") afterNet(a, () => V && saveDraft());
-  else if (a.dataset.act === "idea") { const el = document.getElementById("f_" + a.dataset.for); if (el) { el.value = a.textContent; el.focus(); } }
+  else if (a.dataset.act === "idea") { const el = document.getElementById("f_" + a.dataset.for); if (el) { el.value = a.textContent; el.dispatchEvent(new Event("input", { bubbles: true })); el.focus(); } } /* as typing: clears the red the tap's blur put on the empty box (Carverhill, Dec 13) */
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); list.splice(+a.dataset.i, 1); d[k] = Array.isArray(d[k]) ? list : list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "ppadd") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); if (!list.includes(a.dataset.v) && list.length < PEOPLE_MAX) list.push(a.dataset.v); d[k] = list.join(", "); repaintForm(d); focusPeople(k); }

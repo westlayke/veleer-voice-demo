@@ -137,6 +137,26 @@ test("Save is pale until the required fields are filled, still tappable, and dar
   await p.evaluate(() => { const S = window.__demo.state; openForm("task", S.contacts[0].id); });
   ok(await pale(), "the task form's Save is not pale before the task is typed");
 });
+test("Meeting or call: ticking Substantive and choosing an Outcome don't repaint the form, so the Outcome list doesn't reopen; the stars still follow (Carverhill, Dec 13)", async (p) => {
+  await signIn(p);
+  await p.evaluate(() => { const S = window.__demo.state; openForm("interaction", S.contacts[0].id); }); await p.waitForTimeout(300);
+  if (await p.inputValue("#f_status") !== "Held") { await p.selectOption("#f_status", "Held"); await p.waitForTimeout(300); }
+  await p.evaluate(() => { window.__outEl = document.getElementById("f_outcome"); });
+  const starred = (k) => p.evaluate((k) => !!document.getElementById("f_" + k).closest(".fld").querySelector(".lbl .req"), k);
+  await p.check("#f_substantive"); await p.waitForTimeout(200);
+  ok(await starred("nextStep") && await starred("nextDue"), "ticking Substantive didn't star the next step");
+  const opt = await p.evaluate(() => [...document.getElementById("f_outcome").options].map(o => o.value).find(v => v && !NO_NEXT_STEP.includes(v)));
+  await p.selectOption("#f_outcome", opt); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => document.getElementById("f_outcome") === window.__outEl), "choosing an Outcome repainted the form (the iPhone reopens the list when the new one is focused)");
+  ok(await p.inputValue("#f_outcome") === opt && await starred("nextStep"), "the Outcome choice or the next step's star was lost");
+  const red = () => p.evaluate(() => document.getElementById("f_nextStep").closest(".fld").classList.contains("miss"));
+  await p.focus("#f_nextStep"); await p.tap("[data-act=idea][data-for=nextStep] >> nth=0"); await p.waitForTimeout(200);
+  ok(!(await red()) && (await p.inputValue("#f_nextStep")).length > 0, "tapping a next-step idea left the Next step box red, or didn't fill it");
+  await p.fill("#f_nextStep", ""); await p.focus("#f_nextStep"); await p.type("#f_nextStep", "Send the plan"); await p.waitForTimeout(150);
+  ok(!(await red()), "typing in Next step showed red");
+  await p.uncheck("#f_substantive"); await p.waitForTimeout(200);
+  ok(!(await starred("nextStep")), "unticking Substantive left the next step starred");
+});
 test("Adding a task from a contact puts it on the Tasks list", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   await p.tap("[data-form=task]"); await p.waitForTimeout(300);
