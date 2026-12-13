@@ -506,7 +506,7 @@ function apgPanel(c) {
     ${shown.length ? shown.map(r => `<div class="row"${r.opp ? ` data-opp="${r.opp.id}"` : ""}><div class="t">${money(r.amount)} · ${esc(r.fund || "")}<div class="s">${r.what}${r.date ? " · " + fmtDate(r.date) : ""}${r.opp ? " · " + esc(r.opp.name) : ""}</div></div></div>`).join("") : '<div class="empty">Nothing here yet.</div>'}</section>`;
 }
 /* ---------- phone calls: the phone app places the call; on return the app offers the call report ---------- */
-const PHONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>';
+const PHONE_P = '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>', PHONE_SVG = ICON(PHONE_P, 16);
 const telOf = (c) => "tel:" + String(c.mobile || "").replace(/[^0-9+]/g, "");
 // a meeting whose time has passed with no report: Needs notes (the proof of concept's stand-in for the guide's push and email ten minutes after it ends)
 const needsNotes = (m) => !m.reported && (m.date < todayISO() || (m.date === todayISO() && (m.time || "23:59") < new Date().toTimeString().slice(0, 5)));
@@ -590,7 +590,7 @@ const instRows = (rows, cls = "") => `<table${cls ? ` class="${cls}"` : ""}><the
 const instTable = (p) => instRows(installments(p), "sched");
 const curTab = () => S.screen === "opp" ? (OTABS[S.oTab] ? S.oTab : "fundraising") : (CTABS[S.cTab] ? S.cTab : "activities"); /* the record tab on screen, an unknown one read as the first */
 const tabRow = (T, tk, act) => `<div class="rtabs" role="tablist">${Object.entries(T).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="${act}" data-v="${k}">${l}</button>`).join("")}</div>`;
-const MAIL_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
+const MAIL_P = '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>', MAIL_SVG = ICON(MAIL_P, 16);
 function contactScreen() {
   const c = contactById(S.sel.contact);
   if (!c) return contactsScreen();
@@ -606,7 +606,6 @@ function contactScreen() {
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
   ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock()}${givingTiles(c)}</section>`;
-  const addBar = addBarHTML(c);
   const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
     : `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">None open</span></div>${firstTodo < 0 ? `<div class="row"><div class="t">No open opportunity<div class="s">Create one to begin Qualification. You give it a name and an owning officer; the entity, campaign and amount are filled in later.</div></div><button class="btn blue" data-form="opportunity" data-cid="${c.id}">Create opportunity</button></div>`
       : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
@@ -620,15 +619,20 @@ function contactScreen() {
   const files = `<div class="empty">No files yet. Files added to ${esc(c.first)}'s record in the CRM show here.</div>`;
   if (wide()) {
     const tk = curTab();
-    const body = tk === "activities" ? addBar + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
+    const body = tk === "activities" ? addBarHTML(c) + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
     return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
-  return topbar("Contact", "contacts") + `<main>${head}${addBar}${oppsTab}<h3 class="sech">Activities</h3>${actTab}
+  return topbar("Contact", "contacts") + `<main>${head}${activitiesPanel(c, actTab)}${oppsTab}
     <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
-// the Add bar of the Contact and the Opportunity (guide): Meeting and Interaction report open the Meeting or call form, Call places the call first
+// the Add bar of the Contact and the Opportunity (guide): Meeting and Interaction report open the Meeting or call form, Call places the call first.
+// Each button has a small icon and stays outlined, so the record's one stage button stays the main one (Carverhill, Dec 12)
+const ADD_ICONS = { Call: PHONE_P, Meeting: CAL_ICON, Task: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>', Note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  Email: MAIL_P, "Interaction report": '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>' };
 const addBarHTML = (c) => `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="interaction" data-type="In person" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
-    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${l}</button>`).join("")}</section>`;
+    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${ICON(ADD_ICONS[l], 16)}<span>${l}</span></button>`).join("")}</section>`;
+/* on a phone, Activities is one headed panel holding the Add bar and the lists under it (Carverhill, Dec 12: it was a small grey label between panels) */
+const activitiesPanel = (c, lists) => `<section class="panel actpanel"><div class="ph"><h2>Activities</h2></div>${addBarHTML(c)}${lists}</section>`;
 /* a typed Meeting or call form on a computer, inside the record's Activities tab (drafts.js inlineForm) */
 const inlineFormHTML = () => V && V.inline ? `<section class="panel inlineform" aria-label="${esc(ACTIONS[V.action].heading || ACTIONS[V.action].title)}">${draftHTML()}</section>` : "";
 // the record header's menus: email (Write in Gmail or Copy, guide), phone (call), Actions (every record action)
@@ -773,13 +777,13 @@ function oppScreen() {
   const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
     ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
   const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet <button type="button" class="btn out" data-form="plan" data-cid="${c.id}">+ Add planned ask</button></div>` : "";
-  const fund = commit + noAsk + asks + nopledge + people;
+  const giving = commit + noAsk + asks + nopledge, fund = giving + people;
   const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
   const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
   if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
     return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
-  return topbar("Opportunity", "board") + `<main>${head}${fund}<h3 class="sech">Activities</h3>${addBarHTML(c)}${acts}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
+  return topbar("Opportunity", "board") + `<main>${head}${giving}${activitiesPanel(c, acts)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge

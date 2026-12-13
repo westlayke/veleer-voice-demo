@@ -466,7 +466,10 @@ body.incall .sheet { max-height: calc(100% - 96px - env(safe-area-inset-top, 0px
 .hbtns { display: flex; gap: 6px; align-items: center; flex: none; } .otop { flex-wrap: wrap; } .otop h2 { flex: 1; } .otop .sbtns { display: flex; gap: 6px; order: 3; width: 100%; } .otop .btn { min-height: 36px; padding: 0 12px; } .otop .editbtn { margin: 0; min-height: 36px; } .hmeta { font-size: 12.5px; color: var(--muted); align-self: center; }
 .tiles.t5, .tiles.t4 { grid-template-columns: repeat(2, 1fr); } .tiles.t5 .v { font-size: 16px; }
 .addbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .addbar .lab { display: none; } .addbar .btn { width: auto; margin: 0; padding: 10px 6px; font-size: 14px; }
-.sech { margin: 6px 4px 0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 400; }
+.addbar .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; } .addbar .btn svg { flex: none; }
+/* the phone's Activities panel (Carverhill, Dec 12): a bold heading over the Add bar; Next steps, meetings and past activities sit inside it as plain sub-lists */
+.actpanel > .ph h2 { font-size: 18px; } .actpanel > .addbar { padding: 12px 14px; }
+main .actpanel > .panel { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; } .actpanel > .panel > .ph { background: none; border-bottom: 0; padding-bottom: 2px; } .actpanel > .panel > .ph h2 { font-size: 14.5px; }
 .secfold summary { list-style: none; cursor: pointer; padding: 12px 14px; } .secfold summary::-webkit-details-marker { display: none; } .secfold summary h2 { display: inline; font-size: 16px; margin: 0; } .secfold summary::after { content: " ▾"; color: var(--muted); }
 .apg-out { padding: 10px 14px 0; display: flex; flex-direction: column; gap: 4px; } .apg .cfilt { padding: 10px 14px 0; } .apg-out .btn { width: auto; flex: none; }
 .rtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line-strong); padding: 0 4px; }

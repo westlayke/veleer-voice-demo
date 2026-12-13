@@ -1,6 +1,17 @@
 // Checks: opportunities: stages, next steps, money, Needs attention and lists. tests/bot.js loads this file and passes in its helpers.
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
 
+test("On a phone, Activities is a headed panel with the Add bar and icons, above People and details", async (p) => {
+  await signIn(p);
+  const r = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); S.sel.opp = o.id; go("opp");
+    const hs = [...document.querySelectorAll("main .panel > .ph h2")].map(h => h.textContent), act = document.querySelector("main .actpanel");
+    S.sel.contact = o.contactId; go("contact"); const cact = document.querySelector("main .actpanel");
+    return { hs, bar: !!(act && act.querySelector(".addbar")), icons: act ? act.querySelectorAll(".addbar .btn svg").length : 0, lists: act ? act.textContent.includes("Next steps") : false,
+      contact: !!(cact && cact.querySelector(".addbar")) }; });
+  ok(r.hs.indexOf("Activities") > -1 && r.hs.indexOf("Activities") < r.hs.indexOf("People and details"), "Activities is not a panel above People and details: " + r.hs.join(", "));
+  ok(r.bar && r.icons === 6 && r.lists, "the Activities panel lacks the Add bar, its 6 icons or the Next steps list");
+  ok(r.contact, "the Contact record has no Activities panel with the Add bar");
+});
 test("A save is acknowledged by Ara and listed for her, and a gift on a pledge sets off confetti and balloons", async (p) => {
   await signIn(p);
   const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Commitment"; o.pledge = { amount: 1000, fund: "National C3", status: "Current", confirmedBy: "Email", payments: [] }; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });
