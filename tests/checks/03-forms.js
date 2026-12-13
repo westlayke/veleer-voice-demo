@@ -90,6 +90,8 @@ test("The Meeting or call form (Dec 12): Subject and Outcome required, a calenda
   const star = (k) => p.evaluate((k) => !!document.querySelector(`#f_${k}`).closest(".fld").querySelector(".req"), k);
   ok(await star("subject") && await star("outcome") && !(await star("nextStep")) && !(await star("nextDue")), "Subject and Outcome aren't starred, or the next step is starred before Substantive is ticked");
   ok(await p.locator("#overlay .dpick").count() === 2, "the two date fields don't both have a calendar icon");
+  /* a tap on the icon lands on the date box itself, which opens the phone's picker (Dec 12: a button calling showPicker did nothing on an iPhone) */
+  ok(await p.evaluate(() => [...document.querySelectorAll("#overlay .dpick")].every(ic => { ic.scrollIntoView({ block: "center" }); const r = ic.getBoundingClientRect(), el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el && el.tagName === "INPUT" && el.type === "date"; })), "a tap on a calendar icon doesn't reach the date box");
   ok(await p.isVisible('#overlay label.tg:has-text("Substantive: advanced the relationship")') && await p.locator("#overlay #info_substantive").count() === 1, "the substantive label or its ⓘ is missing");
   ok(!/needs a next step and its due date, unless/.test(await p.evaluate(() => [...document.querySelectorAll("#overlay .sb > .left")].map(x => x.textContent).join(" "))), "the substantive paragraph is still under the form");
   await p.tap('#overlay .finfo[data-for="substantive"]'); ok(await p.isVisible("#info_substantive") && /advanced the relationship/.test(await p.textContent("#info_substantive")), "the ⓘ didn't open its note");

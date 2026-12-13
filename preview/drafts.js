@@ -203,7 +203,6 @@ function scheduleHTML(d) {
   return `<div class="sched"><div class="lbl">Schedule preview</div>${rows.length ? `<div class="schedwrap">${instRows(rows.map(r => Object.assign({ status: d.firstPaid && r.n === 1 ? "Paid" : "Scheduled" }, r)))}</div>` : `<div class="fhint">Fill in the total to see the installments.</div>`}</div>`;
 }
 const notHeld = (d) => !!(d && d.status && d.status !== "Held"); /* a meeting or call that was not held has no interaction report */
-const HAS_PICKER = "showPicker" in HTMLInputElement.prototype;
 const isReq = (f, d) => (f.req || (f.reqWhen && f.reqWhen(d))) && shownWhen(f, d) && !(f.typedOpt && V && V.typed) && !(f.report && notHeld(d));
 const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field property given as a value or worked out from the draft */
 /* ⓘ beside a tick box: hover shows the note on a computer, a tap opens it under the box (formClick "info") */
@@ -232,8 +231,7 @@ function fieldHTML(f, d, fromVoice) {
   else if (f.type === "area") input = `<textarea id="${id}">${esc(v)}</textarea>`;
   else if (f.k === "nextStep") input = `<textarea id="${id}" class="short" rows="3"${off ? ` disabled placeholder="${esc(off)}"` : ""}>${esc(v)}</textarea>`; // room for a full sentence
   else if (f.type === "time") input = `<input type="time" id="${id}" value="${esc(v || "")}">`;
-  else if (f.type === "date" && !HAS_PICKER) input = `<input type="date" id="${id}" value="${esc(v || "")}"${off ? " disabled" : ""}>`; /* no showPicker (Safari before 16.4): the browser's own picker */
-  else if (f.type === "date") { const dis = off ? " disabled" : ""; input = `<div class="dwrap"><input type="date" id="${id}" value="${esc(v || "")}"${dis}><button type="button" class="dpick" data-act="datepick" data-for="${id}" aria-label="Choose ${esc(f.label)}"${dis}>${ICON(CAL_ICON, 18)}</button></div>`; } /* a calendar icon in the field opens the picker (Carverhill, Dec 12) */
+  else if (f.type === "date") input = `<div class="dwrap"><input type="date" id="${id}" value="${esc(v || "")}"${off ? " disabled" : ""}><span class="dpick" aria-hidden="true">${ICON(CAL_ICON, 18)}</span></div>`; /* a calendar icon in the field (Carverhill, Dec 12); it takes no taps: the tap lands on the date box, which opens the phone's picker (a button calling showPicker did nothing on his iPhone) */
   else if (f.type === "money") input = `<input type="text" inputmode="decimal" id="${id}" value="${off || (v == null || v === "" ? "" : esc(f.num ? v : money(v)))}"${off ? " disabled" : ""}>`;
   else if (f.type === "chips") input = `<div class="chips">${(v || []).map((x, i) => `<span class="scchip" data-v="${esc(x)}">${esc(x)}<button type="button" data-act="chipx" data-for="${f.k}" data-i="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("")}<input type="text" id="${id}" placeholder="${esc(f.place || "")}"><button type="button" class="idea" data-act="chipadd">+ add</button></div>`;
   else input = `<input type="text" id="${id}" value="${esc(v)}"${f.place ? ` placeholder="${esc(f.place)}"` : ""} ${f.fixed ? "readonly" : ""}>`;
@@ -390,7 +388,6 @@ function formClick(e) {
   else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
   else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
   else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
-  else if (a.dataset.act === "datepick") { const el = document.getElementById(a.dataset.for); try { el.showPicker(); } catch (x) { el.focus(); } }
   else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
 }
 /* Status decides the rest: Held shows the interaction report, Planned hands over to Schedule a meeting (Google Calendar) */

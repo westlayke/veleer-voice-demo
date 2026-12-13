@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 7:53 PM",
+        "change": "Preview fix: tapping the calendar icon in a date field now opens the date picker on an iPhone. The icon is now only a picture: the tap goes to the date box underneath, which opens the phone's own picker; on a computer a click on the icon opens the browser's picker.",
+        "area": "Meeting or call form",
+        "requestedBy": "Carverhill",
+        "why": "When you touch the calendar icon in the date fields, the calendar does not display"
+      },
+      {
         "date": "Dec 12, 7:28 PM",
         "change": "Preview: when a meeting or call is logged by voice, Ara now asks for the Outcome too, right after the substantive question and before the next step (which the outcome decides): \"What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?\" Hands-free, the report isn't read back until the outcome is given. Saying \"continue cultivation\" is not taken as asking for the Cultivation form.",
         "area": "Meeting or call form",
