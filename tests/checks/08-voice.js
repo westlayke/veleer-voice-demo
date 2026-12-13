@@ -345,6 +345,7 @@ test("Carverhill's 12:45 PM call (Oct 30): a tool call's reply is never taken fo
   // 2. a words-only line whose sound arrives 4 s later as a response of its own: the phone fills the wait, the sound ends it, nothing is asked again, heard once
   const t2 = "Sylvia is now in Cultivation. The next step in the process to move Sylvia to Ask Planning is to add a planned ask. Do you want to do that now, yes or no?";
   await p.evaluate(() => { __sent.length = 0; G.silentAgain = null; });
+  await p.waitForFunction(() => playingLeft() === 0, null, { timeout: 5000 }); /* Ara's line comes after the app's has finished playing: over it, it would be a collision (Dec 13) */
   await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: t2 }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(2600);
   ok(/came without sound: the phone says she's taking a moment and waits for the sound/.test(await p.log()) && await p.evaluate(() => !!G.silentWait), "the wait didn't start: " + (await p.log()).slice(-200));
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: t2 }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(3500);
@@ -375,6 +376,49 @@ test("Carverhill's 12:45 PM call (Oct 30): a tool call's reply is never taken fo
   const n5 = await p.evaluate(() => __sent.filter(s => /response\.cancel/.test(s)).length);
   await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: t4 + " " }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(200);
   ok(await p.evaluate((n5) => __sent.filter(s => /response\.cancel/.test(s)).length === n5 && !G.dropNext, n5) && !/Late copy cut/.test((await p.log()).slice(-400)), "the repeated question was cut as a late copy: " + (await p.log()).slice(-300));
+});
+test("Carverhill's 1:17 PM call (Dec 13): one voice at a time: Ara's unasked reply over the app's line is dropped unheard; a line the service cuts off is said again once; the officer always has the floor", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) }; /* 0.5 s of sound */
+  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; });
+  const playLine = async (line, status = "completed", said = line) => { await p.evaluate((line) => { __sent.length = 0; G.asked = false; forceSay(line, undefined, undefined, 0, true); }, line);
+    await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
+    await p.fire([{ type: "response.created" }, audio, audio, audio, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: said }]); /* 3 s of sound */ await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; });
+    await p.fire([{ type: "response.done", response: { status } }]); await p.waitForTimeout(100); };
+  // 1. the save line plays; the voice service's copy of the officer's "Yes." makes Ara reply "Great." on top of it: her sound is dropped, the app's line stands
+  const line = "Contact saved for Jenny. Say undo if that's wrong. The next step in the process to move Jenny to Qualification is to create an opportunity. Do you want to do that now, yes or no?";
+  await playLine(line);
+  ok(await p.evaluate(() => floorHeld()), "the app's line didn't hold the floor after it played");
+  await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Great." }, { type: "response.function_call_arguments.done", call_id: "c1", name: "save_form", arguments: JSON.stringify({ confirmed: true }) }]);
+  ok(await p.evaluate(() => G.overResp === G.respSeq) && /Collision: Ara started a reply of her own while the app's line held the floor/.test(await p.log()), "Ara's reply over the app's line wasn't dropped: " + (await p.log()).slice(-300));
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  ok(/Collision: Ara's "Great\." came while the app's line held the floor: not played/.test(await p.log()) && await p.evaluate((line) => G.lastLine.text === line && sameWords(G.lastBot) === sameWords(line), line), "Ara's dropped reply took the app's line's place: " + (await p.log()).slice(-300));
+  // 2. a reply the app asked for is no collision
+  await playLine("Which campaign: National, or Idaho?");
+  await p.evaluate(() => { G.asked = true; }); await p.fire([{ type: "response.created" }]);
+  ok(await p.evaluate(() => G.overResp !== G.respSeq), "a reply the app asked for was dropped as a collision");
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]);
+  // 3. the officer speaking frees the floor at once: Ara's answer to them plays
+  await playLine("What's their first and last name?");
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); ok(await p.evaluate(() => !floorHeld()), "the officer speaking didn't free the floor");
+  await p.fire([{ type: "input_audio_buffer.speech_stopped" }, { type: "response.created" }]);
+  ok(await p.evaluate(() => G.overResp !== G.respSeq), "Ara's answer to the officer was dropped as a collision");
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  // 4. the voice service cuts the app's line off (status cancelled, nobody spoke, the app cancelled nothing): said again once, not a third time
+  const cut = "Planned ask saved for Jenny. The next step in the process to move Jenny to Ask Made is to record the ask. Do you want to do that now, yes or no?";
+  await p.evaluate(() => { G.cancelAt = 0; G.cutAgain = null; }); await playLine(cut, "cancelled", "Planned ask saved for Jenny. The next"); /* cut midway: the transcript is only the part that played */
+  await p.waitForFunction(() => G.forced, null, { timeout: 6000 }).catch(() => {});
+  ok(/Collision: the voice service cut the app's line off after [\d.]+ s of sound: the app says it again, once/.test(await p.log()) && await p.evaluate((cut) => G.forced && G.forced.text === cut, cut), "the cut line wasn't said again in full: " + (await p.log()).slice(-300));
+  await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: cut }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; }); await p.fire([{ type: "response.done", response: { status: "cancelled" } }]); await p.waitForTimeout(3000);
+  ok(/Collision: the app's line was cut off again: left for Ara to carry on/.test(await p.log()) && await p.evaluate(() => !G.forced), "a line cut twice was said a third time: " + (await p.log()).slice(-300));
+  // 5. the app's line came as words only: it holds no floor (the soundless-line repair covers it), so Ara's reply plays as before
+  const mute = "Which entity: Idaho C4, or Idaho PAC?";
+  await p.evaluate((mute) => { __sent.length = 0; G.asked = false; forceSay(mute, undefined, undefined, 0, true); }, mute);
+  await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
+  await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: mute }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  await p.fire([{ type: "response.created" }]);
+  ok(await p.evaluate(() => !floorHeld() && G.overResp !== G.respSeq), "a soundless app line held the floor");
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]);
 });
 test("Said means heard (Oct 30): the A to E ranges count as read only once heard with sound; a late copy of an earlier answer doesn't stand the resend down", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);

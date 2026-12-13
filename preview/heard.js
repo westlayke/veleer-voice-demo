@@ -54,15 +54,30 @@ function heardProblem(r) {
   return "";
 }
 const heardWords = (r) => `${r.audioS.toFixed(1)} s of voice audio, speaker level ${r.out.toFixed(3)}, mic heard ${r.echo.toFixed(3)} while it played, sound ${r.state}`;
-// at the end of a line Ara said: keep its readings, and check them once it should have finished playing
-function lineHeard(text) {
+// at the end of a line Ara said (status: the reply's, "cancelled" when it was stopped): keep its readings, and check them once it should have finished playing
+function lineHeard(text, status) {
   const rec = { text, at: Date.now(), resp: G.respSeq, audioS: (G.audioSamples || 0) / 24000, out: G.outPeak || 0, echo: G.echoPeak || 0, state: G.ctx ? G.ctx.state : "none", left: playingLeft() };
   /* a line with no sound has nothing left to play, but the officer can't have heard it: words count as an answer only once it would have finished (5:34 PM call, Oct 31: "Save it." 1.4 s after a soundless next-step line was taken as the answer) */
   rec.sayS = rec.audioS < 0.3 ? String(text).trim().split(/\s+/).length / 2.6 : 0; /* how long it would have taken to say */
+  if (G.appResp === G.respSeq) { rec.app = true; rec.line = G.lastForcedText || text; rec.from = G.forceStartAt || rec.at; rec.cut = status === "cancelled" && !(speechAt() > rec.from) && !((G.cancelAt || 0) >= rec.from); } /* the app's own line; cut: the service stopped it, not the officer */
   G.lastLine = rec; G.outPeak = 0;
-  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; rec.out = Math.max(rec.out, G.outPeak || 0); rec.state = G.ctx ? G.ctx.state : "none";
+  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; if (rec.cut) { cutLine(rec); return; } rec.out = Math.max(rec.out, G.outPeak || 0); rec.state = G.ctx ? G.ctx.state : "none";
     const prob = heardProblem(rec); if (prob) { act("step", `${/^no voice audio/.test(prob) ? "(no sound) " : ""}Ara's line may not have been heard: ${prob} ("${text.slice(0, 80)}")`); vlog("not heard? " + prob); if (/^no voice audio|^the phone produced no sound/.test(prob) && rec.state === "running") silentLine(rec); }
-    else { G.silentAgain = null; if (rec.audioS >= AUDIO_MIN_S) { G.audioEver = true; lineSaid(text); } } }, Math.max(0, rec.left * 1000) + SILENT_JUDGE_MS);
+    else { G.silentAgain = null; G.cutAgain = null; if (rec.audioS >= AUDIO_MIN_S) { G.audioEver = true; lineSaid(text); } } }, Math.max(0, rec.left * 1000) + SILENT_JUDGE_MS);
+}
+// One voice at a time (Carverhill, Dec 13 1:17 PM call: three times Ara's "Great." or "Saving." came on top of the app's next-step question and he heard
+// neither, then 20 s of silence). The app's own line holds the floor while its sound is still playing on the phone; a reply Ara starts in that time, unasked, is
+// dropped unheard (voice.js). A line that came without sound holds no floor: the soundless-line repair (silentLine) covers it. The officer speaking frees
+// the floor at once.
+// G.appResp (set when the line's reply is done and confirmed as the app's) differs from G.respForcedSeq (set when a reply is first taken for it).
+const floorHeld = () => { const r = G.lastLine; return !!(r && r.app && r.audioS >= AUDIO_MIN_S && G.live && !(speechAt() > r.from) && playingLeft() > 0); }; /* the line is still playing on the phone */
+// the voice service cut the app's line off and the officer didn't: the app says it again, once
+function cutLine(rec) {
+  if (answeredAfter(rec) || speechAt() > rec.from || officerSpeaking() || G.forced || G.pendingForce || G.respSeq !== rec.resp) { act("step", "Collision: the app's line was cut off, but the officer spoke or the app has moved on: not said again"); return; }
+  if (G.cutAgain === sameWords(rec.line)) { G.cutAgain = null; act("step", `Collision: the app's line was cut off again: left for Ara to carry on ("${rec.text.slice(0, 60)}")`); return; }
+  G.cutAgain = sameWords(rec.line); G.lastBot = ""; /* else the repeat is cut as a doubled reply */ watchOff("the app says its cut-off line again");
+  act("step", `Collision: the voice service cut the app's line off after ${rec.audioS.toFixed(1)} s of sound: the app says it again, once ("${rec.line.slice(0, 60)}")`);
+  forceSay(rec.line, undefined, undefined, 0, true);
 }
 // a line counts as said only here, once it was heard with sound (Carverhill, Oct 30 4:50 PM call: the A to E ranges came as text only, and the
 // next rating question was the short "A to E?"): the once-per-call flags are set from the heard line, never when a line is built or sent

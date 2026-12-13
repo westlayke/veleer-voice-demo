@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 2:03 PM",
+        "change": "Preview: one voice at a time. While the app's own line is still playing, a reply Ara starts on her own is dropped unheard (any tool call in it still gets its answer) and doesn't take the line's place; the officer speaking frees the floor at once; a line the voice service cuts off is said again in full, once; every collision is logged as \"Collision: ...\".",
+        "area": "Voice",
+        "requestedBy": "Carverhill",
+        "why": "How on first scenario can you check that nothing from Ara can be said over top of words from the app ... like never let one party speak over the other? Feels like we need a generic solution - perhaps tracking state of who is speaking? (1:17 PM driveway call: three times Ara's \"Great.\"/\"Saving.\" came over the app's next-step question and he had to ask \"are you there?\")"
+      },
+      {
         "date": "Dec 13, 12:35 PM",
         "change": "Live: the Dec 13, 12:29 PM ET preview: no bug icon at the top of forms; Bug report stays under the + menu.",
         "area": "Go live",
