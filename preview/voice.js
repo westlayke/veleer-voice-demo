@@ -504,7 +504,7 @@ function playPcm(i16) {
 function overDecide(done) {
   const b = G.overBuf; if (G.overResp !== G.respSeq || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
   G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) return;
-  G.overResp = 0; G.appResp = G.respSeq; act("step", "Not a collision after all: the reply is the app's own line, so it plays");
+  G.overResp = 0; G.appResp = G.audibleResp = G.respSeq; act("step", "Not a collision after all: the reply is the app's own line, so it plays");
   b.forEach(e => { if (e.pcm) playPcm(e.pcm); else playChunk(e.delta); });
 }
 // stop one reply's queued audio and nothing else (Oct 28 10:06 PM: cutting a late scripted copy with stopPlayback() also cut the read-back Ara was still saying)
@@ -732,7 +732,7 @@ async function startCall(opening) {
   G.rangesSaidAt = 0;
   G.entityListAt = 0;
   G.soundEver = false;
-  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false; G.openQ = null;
+  G.audioRetried = false; G.micLetGoN = 0; G.audioRestartAt = 0; G.micRestarted = false; G.openQ = null; G.audibleResp = 0; G.copyAt = 0;
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
@@ -1035,7 +1035,7 @@ function onEvent(e) {
     if (!took && typeof nextStepNo === "function") nextStepNo(e.transcript);
     if (typeof yesNoHeard === "function") yesNoHeard(e.transcript);
     if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(e.transcript);
-    if (!took && typeof openQHeard === "function") openQHeard(e.transcript); /* a command or answer the app took is never also a non-answer */
+    if (typeof openQHeard === "function") openQHeard(e.transcript, took); /* a command or answer the app took is never also a non-answer */
     const oq = openQ(); if (typeof heardAsk === "function" && heardAsk(e.transcript)) guide(oq ? `The officer asked whether you are there. Say "I'm here." and then ask this question again, in your own words: "${oq.line}"` : "The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); }
   if (G.forced) forcedEvent(t, e);
   if (t === "response.done" && G.bot && G.unheardResp === G.respSeq) G.unheard = G.bot; /* said into a paused sound engine: said again when it is back */
@@ -1083,7 +1083,7 @@ function onEvent(e) {
     G.respItems = [];
     G.bot = "";
     G.caps = (G.caps || []).filter(c => c.t1 && G.ctx && c.t1 > G.ctx.currentTime).concat([{ text: "", t0: null, t1: null }]); }
-  else if (/audio\.delta$/.test(t) && (e.delta || e.pcm)) { if (G.overResp === G.respSeq && G.overBuf) G.overBuf.push(e); /* undecided yet: kept */ else if (G.muteResp === G.respSeq || G.overResp === G.respSeq) { /* a cut late copy, or a reply over the app's line: its audio is dropped, not played */ } else { if (e.pcm) playPcm(e.pcm); else playChunk(e.delta);
+  else if (/audio\.delta$/.test(t) && (e.delta || e.pcm)) { if (G.overResp === G.respSeq && G.overBuf) G.overBuf.push(e); /* undecided yet: kept */ else if (G.muteResp === G.respSeq || G.overResp === G.respSeq) { /* a cut late copy, or a reply over the app's line: its audio is dropped, not played */ } else { G.audibleResp = G.respSeq; /* a reply the officer hears (heard.js cutLine: only such a reply moves the talk on) */ if (e.pcm) playPcm(e.pcm); else playChunk(e.delta);
     const paused = !G.ctx || G.ctx.state !== "running";
     if (paused) G.unheardResp = G.respSeq;
     const want = paused ? "Ara is talking, but the phone's sound is paused" : "Speaking";
@@ -1130,7 +1130,7 @@ function copyAfterAra(e) {
 /* a copy: logged, kept out of the answer checks, Ara told; true when it was one */
 function copyHeard(e) {
   const why = copyAfterAra(e); if (!why) return false;
-  G.copyHeardN = G.heardN || 0; G.heardWait = null; /* the words came: a tool call isn't held for them */
+  G.copyHeardN = G.heardN || 0; G.copyAt = Date.now(); G.heardWait = null; /* the words came: a tool call isn't held for them */
   act("user", e.transcript);
   act("step", `The voice service sent the officer's last words again ("${String(e.transcript).slice(0, 60)}") after Ara spoke (${why}): not an answer to her line`);
   appNote(`(The app noticed this; the officer didn't speak again) "${e.transcript}" was the voice service repeating the officer's earlier words, which you already had. It is not an answer to anything you said after them; if you asked a question since, their answer is still to come.`);

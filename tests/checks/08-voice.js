@@ -452,8 +452,8 @@ test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks
   ok(await p.evaluate(() => G.openQ && /do that now, yes or no\?$/.test(G.openQ.q) && !(playingLeft() > 0)) && /Talked over: the officer started speaking before the end of/.test(await p.log()), "the talked-over question wasn't kept open: " + (await p.log()).slice(-300));
   // 2. not an answer: Ara is asked to ask it again, in her words; a second copy of the same words doesn't ask twice
   await p.evaluate(() => { __sent.length = 0; }); await said(p, "Save it. Save it."); await p.waitForTimeout(300);
-  ok(/Not an answer to the talked-over question \("Save it\. Save it\."\): Ara asks it again \(1 of 2\)/.test(await p.log()), "the open question wasn't asked again after \"Save it\": " + (await p.log()).slice(-300));
-  ok(await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /talked over this question/.test(s) && /create an opportunity/.test(s))), "Ara wasn't given the open question to ask again"); /* sent with her next reply (guide) */
+  ok(/Not an answer to the open question \("Save it\. Save it\."\): Ara asks it again \(1 of 2\)/.test(await p.log()), "the open question wasn't asked again after \"Save it\": " + (await p.log()).slice(-300));
+  ok(await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /hasn't answered this question yet/.test(s) && /create an opportunity/.test(s))), "Ara wasn't given the open question to ask again"); /* sent with her next reply (guide) */
   await said(p, "Save it. Save it."); await p.waitForTimeout(200);
   ok(!/Ara asks it again \(2 of 2\)/.test(await p.log()), "a repeat of the same words asked the question twice");
   // 3. Ara's save_form with her "Saving Kyle now.": refused (already saved), her words dropped, and she isn't asked to say anything of her own
@@ -468,7 +468,31 @@ test("Carverhill's 3:47 PM call (Dec 13): a yes-or-no question the officer talks
   ok(await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /ask this question again/.test(s) && /create an opportunity/.test(s))), "\"Are you there?\" didn't bring the open question back: " + (await p.evaluate(() => __sent.slice(-3).join(" | ").slice(0, 400))));
   // 5. a yes answers it: the question is closed
   await p.waitForTimeout(100); await said(p, "Yes."); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => G.openQ === null) && /The officer answered the question they had talked over \(yes/.test(await p.log()), "a yes didn't close the talked-over question");
+  ok(await p.evaluate(() => G.openQ === null) && /The officer answered the open question \(yes/.test(await p.log()), "a yes didn't close the talked-over question");
+});
+test("Carverhill's 4:23 PM call (Dec 13): a copy of the officer's yes cuts the app's question before any sound; the dropped reply isn't moving on, so the question is said again; an open question comes back after the officer asks something else", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) }; /* 0.5 s of sound */
+  await p.evaluate(() => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; G.openQ = null; G.cutAgain = null; });
+  const q = "Opportunity created for George. Say undo if that's wrong. The next step in the process to move George to Cultivation is to log a substantive interaction. Do you want to do that now, yes or no?";
+  // 1. the app's question starts; the service's copy of "Yes." sets off a reply of Ara's that cuts the question off before any sound
+  await p.evaluate((q) => { __sent.length = 0; G.asked = false; forceSay(q, undefined, undefined, 0, true); }, q);
+  await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 }); await p.waitForTimeout(50);
+  await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: q }, { type: "response.done", response: { status: "cancelled" } }]); await p.waitForTimeout(100);
+  await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Saving it." }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+  ok(/Collision: Ara's "Saving it\." came while the app's line held the floor/.test(await p.log()), "Ara's reply over the cut question wasn't dropped: " + (await p.log()).slice(-300));
+  // 2. the dropped reply isn't the talk moving on: the cut question is said again, in full
+  await p.waitForFunction(() => G.forced, null, { timeout: 8000 }).catch(() => {});
+  ok(/Collision: the voice service cut the app's line off after 0\.0 s of sound: the app says it again, once/.test(await p.log()) && await p.evaluate((q) => G.forced && G.forced.text === q, q), "the cut question wasn't said again: " + (await p.log()).slice(-400));
+  await p.fire([{ type: "response.created" }, ...Array(10).fill(audio), { type: "response.output_audio_transcript.delta", delta: q }]); await p.evaluate(() => { G.audioSamples = 120000; G.outPeak = 0.2; });
+  await p.fire([{ type: "response.done", response: { status: "completed" } }]);
+  // 3. heard to its end with no form open: the question is open; the officer asks something else; Ara answers and asks it again
+  await p.waitForFunction(() => G.openQ && /log a substantive interaction/.test(G.openQ.line), null, { timeout: 12000 }).catch(() => {});
+  ok(await p.evaluate(() => !!G.openQ), "the heard question wasn't kept open");
+  await p.evaluate(() => { __sent.length = 0; G.qGuide = ""; }); await said(p, "Did you save the prior form?"); await p.waitForTimeout(300);
+  ok(/Not an answer to the open question \("Did you save the prior form\?"\): Ara asks it again \(1 of 2\)/.test(await p.log()) && await p.evaluate(() => [G.qGuide || "", ...__sent].some(s => /hasn't answered this question yet/.test(s) && /answer it in a sentence/.test(s) && /log a substantive interaction/.test(s))), "the open question didn't come back after the officer's question: " + (await p.log()).slice(-300));
+  await p.waitForTimeout(4200); await said(p, "Yes."); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => G.openQ === null), "a yes didn't close the open question");
 });
 test("Said means heard (Oct 30): the A to E ranges count as read only once heard with sound; a late copy of an earlier answer doesn't stand the resend down", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
