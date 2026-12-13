@@ -625,7 +625,7 @@ function contactScreen() {
     <div class="flags">${c.dnc ? '<span class="flag no dnc">✕ Do Not Contact</span>' : flag(c.permEmail, "Email") + flag(c.permCalls, "Calls") + flag(c.permText, "Texts")}${c.ally ? '<span class="flag no">✕ Do not solicit</span>' : ""}</div>
     ${c.permText && c.permSource ? `<div style="font-size:12.5px;color:var(--muted)">Texting permission source: ${esc(c.permSource)}</div>` : ""}
   </div>
-  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0)}${nextBlock()}${givingTiles(c)}</section>`;
+  ${trackHTML(o ? STAGES.indexOf(o.stage) + 1 : 0, null, { ...dashTo(c, o), open: false } /* no deferred-Cultivation click on the contact */)}${nextBlock()}${givingTiles(c)}</section>`;
   const oppCard = o ? `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">1 open</span></div><div class="row tap" data-opp="${o.id}"><div class="t"><span class="lnk">${esc(o.name)}</span>${awaitingReview(o) ? " " + alertPill({ tone: "warn", text: "Awaiting review" }) : ""}<div class="s">${esc(stageName(o))}${o.fund ? " · " + esc(o.fund) : ""}${o.potential ? " · potential " + money(o.potential) : ""}</div></div><span class="chev">${CHEV}</span></div></section>`
     : `<section class="panel"><div class="ph"><h2>Opportunities</h2><span class="meta">None open</span></div>${firstTodo < 0 ? `<div class="row"><div class="t">No open opportunity<div class="s">Create one to begin Qualification. You give it a name and an owning officer; the entity, campaign and amount are filled in later.</div></div><button class="btn blue" data-form="opportunity" data-cid="${c.id}">Create opportunity</button></div>`
       : `<div class="s" style="padding:10px 14px 0">To create an opportunity:</div><ul class="gate inpanel">${checks.map((x, i) => { const st = x.ok ? "yes" : i === firstTodo && !c.dnc && !c.ally ? "gnext" : "no"; return `<li class="${st}"><span class="gk" aria-hidden="true">${{ yes: "✓", gnext: "→", no: "!" }[st]}</span><span>${esc(x.need)}<small>${x.ok ? esc(x.now) : "To do: " + esc(x.todo)}</small></span></li>`; }).join("")}</ul>`}</section>`;
@@ -688,6 +688,7 @@ function stageAction(o, a) {
 // the one thing to do next on an opportunity: the same button its record shows
 function oppPrimary(o) {
   if (!o || o.stage === "Closed" || awaitingReview(o)) return null; /* an assigned opportunity's one button is Accept (assignPanel) */
+  if (readyForCultivation(o)) return { label: "Move to Cultivation", cult: o.id }; /* the panel's move, one tap (Carverhill, Dec 13: was Log interaction beside the panel) */
   const c = contactById(o.contactId), a = latestAsk(o);
   const { outright, label, sayIt } = stageAction(o, a);
   return label ? { label, form: FORM_FOR[sayIt] || "gift", cid: c.id, oppId: o.id } : null;
@@ -706,10 +707,18 @@ function journeyNext(c, ints = S.interactions.filter(i => c && i.contactId === c
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
-/* a next-step or stage button from journeyNext or oppPrimary: opens a form, the rating picker or the opportunity */
-const stepBtn = (b) => b ? `<button type="button" class="btn blue" ${b.rate ? `data-rate="${b.rate}"` : b.open ? `data-opp="${b.open}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${b.label}</button>` : "";
-function trackHTML(idx, closed, avail) { /* avail: Cultivation drawn dashed once it is available; after a defer a click brings the prompt back */
-  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : avail && s === "Cultivation" ? "avail" : ""}"${avail === "open" && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
+/* a next-step or stage button from journeyNext or oppPrimary: opens a form, the rating picker or the opportunity, or moves it to Cultivation */
+const stepBtn = (b) => b ? `<button type="button" class="btn blue" ${b.rate ? `data-rate="${b.rate}"` : b.open ? `data-opp="${b.open}"` : b.cult ? `data-act2="cultmove" data-oppid="${b.cult}"` : `data-form="${b.form}" data-cid="${b.cid}"`}>${b.label}</button>` : "";
+/* the stage the blue button moves the record to, drawn dashed (Carverhill, Dec 13: "one tap away", for every stage move, not only Cultivation).
+   None when the button doesn't move the stage (Log interaction before the criteria, Record the response). open: a deferred Cultivation, whose click brings the prompt back */
+function dashTo(c, o) {
+  if (!o) { const n = journeyNext(c); return n && n.btn && n.btn.form === "opportunity" ? { stage: "Qualification" } : null; }
+  if (o.stage === "Qualification") return cultMissing(c).length ? null : { stage: "Cultivation", open: !readyForCultivation(o) };
+  const pb = oppPrimary(o);
+  return !pb || pb.form === "response" ? null : { stage: o.stage === "Ask Made" && pb.form === "gift" ? "Closed" : STAGES[STAGES.indexOf(o.stage) + 1] };
+}
+function trackHTML(idx, closed, dash) {
+  return `<div class="track">${JOURNEY.map((s, i) => `<div class="${i < idx ? "done" : i === idx ? "on" : dash && dash.stage === s ? "avail" : ""}"${dash && dash.open && s === "Cultivation" ? ' data-act2="cultopen" role="button" tabindex="0" aria-label="Move to Cultivation?"' : ""}>${s === "Closed" && closed ? (closed === "Lost" ? "Lost" : "Won") : s.replace("Qualification", "Qualif.").replace("Cultivation", "Cultiv.").replace("Ask Planning", "Plan ask").replace("Commitment", "Commit")}</div>`).join("")}</div>`;
 }
 /* one row of the opportunity's Ask history (guide item 6.6, previous design): every ask kept, newest first, with its response.
    later is the next newer ask, earlier the next older: a counter's follow-on sits directly newer than it, and carries the terms */
@@ -794,7 +803,7 @@ function oppScreen() {
   const head = `<section class="panel"><div class="hero"><div class="herotop otop"><h2>${esc(o.name)}</h2>${btn ? `<div class="sbtns">${btn}</div>` : ""}<div class="hbtns">
       <button type="button" class="actbtn" data-oppactions="${o.id}" aria-haspopup="menu">Actions <span aria-hidden="true">▾</span></button></div></div>
     <div style="color:var(--muted);font-size:13px"><span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> · ${OFFICER}${o.fund ? " · " + esc(o.fund) + (o.campaign ? ", " + esc(o.campaign) + " campaign" : "") : ""}</div>${alert ? `<div>${alert}</div>` : ""}</div>
-    ${trackHTML(idx + 1, o.closed, met && (readyForCultivation(o) ? "on" : "open"))}${nextBlock()}${assignPanel(o)}${cultPanel(o, c, met)}
+    ${trackHTML(idx + 1, o.closed, dashTo(c, o))}${nextBlock()}${assignPanel(o)}${cultPanel(o, c, met)}
     <div class="tiles t4">${tile("Potential", o.potential)}${tile("Asked", asked, first ? `first ask ${money(first.amount)} · countered` : "")}${tile("Committed", p ? p.amount : o.gift ? o.gift.amount : 0, verbal ? `${money(verbal)} verbal` : "")}${tile("Received", received)}</div></section>`;
   const paid = (pl) => pl.payments.map(x => `${money(x.amount)} on ${fmtDate(x.date)} (${esc(String(x.method).toLowerCase())})`).join("<br>");
   const commit = (p && p.implied ? `<section class="panel"><div class="ph"><h2>Commitment</h2></div><dl class="kv"><dt>Type</dt><dd>Implied commitment: the gift arrived while the ask was open, with no pledge</dd><dt>Amount</dt><dd>${money(p.amount)}</dd><dt>Entity</dt><dd>${esc(p.fund)}</dd><dt>Received</dt><dd>${paid(p)}</dd><dt>Status</dt><dd>${esc(p.status)}</dd></dl></section>`

@@ -54,6 +54,9 @@ const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true }, { k
 /* Subject is required on the typed form; once voice fills any of it the app writes it from the type and the contact, "Call with Maria Chen", instead of Ara asking (Carverhill, Dec 12) */
 const subjectFor = (d, c) => d.meetingType && c ? `${SUBJECT_WORD[d.meetingType] || "Meeting"} with ${nameOf(c)}` : "";
 const F_SUBJECT = () => ({ k: "subject", label: "Subject", reqWhen: () => !!V && !viaVoice(), place: "For example: Call with Maria Chen", dflt: (d) => V && viaVoice() ? subjectFor(d, V.target.contact) : "" });
+/* on Record the ask, an answer other than Declined needs a next step and its due date (starred since Carverhill, Dec 13; the save already
+   asked for them); the officer's spoken no to setting one now still skips it (Oct 30 rule) */
+const askNeedsNext = (d) => !!d.response && d.response !== "Declined";
 const F_NEXT = () => [{ k: "nextStep", label: "Next step (creates one Task)" }, { k: "nextDue", label: "Next step due", type: "date" }];
 /* a field's when: the switch it follows (a key), or a condition on the draft (the counter) */
 const shownWhen = (f, d) => !f.when || (typeof f.when === "function" ? f.when(d) : !!d[f.when]);
@@ -146,7 +149,7 @@ const ACTIONS = {
       { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
       ...F_COUNTER(),
       F_LOST(),
-      ...F_NEXT().map(f => Object.assign(f, { off: (d) => !d.response && "Choose a response first" })),
+      ...F_NEXT().map(f => Object.assign(f, { off: (d) => !d.response && "Choose a response first", reqWhen: (d) => askNeedsNext(d) && !(V && V.nextSkipped) })),
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
     pairs: [["status", "meetingType"], ["amount", "response", "fund"], ["agreedAmount", "counterFund"]],
     left: (d) => countered(d) ? `Saving marks the ${money(d.amount)} ask Countered and adds the counter as a new ask${counterOutright() ? ": an outright gift agreed, so the opportunity moves to Commitment, waiting for the gift" : ": Agreed, pledge to follow"}.`
@@ -223,8 +226,8 @@ const VOICE_RULES = {
   editContact: { optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
   interaction: { alwaysAsk: "substantive", optional: [], requiredWhen: (d) => outcomeDue("interaction", d) ? ["outcome"] : [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
   editInteraction: { optional: [], nextStepWhen: (d, t) => needsNextStep("editInteraction", d, t) },
-  ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
-  response: { optional: [], nextStepWhen: (d) => !!d.response && d.response !== "Declined", followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
+  ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: askNeedsNext, followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
+  response: { optional: [], nextStepWhen: askNeedsNext, followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
   cultivate: { optional: [], requiredWhen: (d) => d.decision === "Defer" ? ["reason", "reconsiderOn"] : [], ownWords: true },
   opportunity: { optional: ["fund", "campaign", "potential", "notes"] },
   plan: { secondYes: "amount", optional: ["askType"] }, /* the amount checked once more after the yes, as gifts and pledges (Carverhill, Oct 31 5:23 PM) */

@@ -127,6 +127,8 @@ details.trouble > summary { list-style: none; cursor: pointer; } details.trouble
 .herotop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; } .editbtn { flex: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--brand); background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0 4px; margin: -10px -4px 0 0; cursor: pointer; }
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 12px; font-size: 16px; font-weight: 700; border: 0; cursor: pointer; padding: 0 16px; }
 .btn.blue { background: var(--brand); color: #fff; }
+/* Save is pale until the form has everything it needs, and can still be tapped to see what is missing (Carverhill, Dec 13) */
+.savebar .btn.blue.pale { background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 0 0 0 1px var(--brand-line); }
 .btn.out { background: var(--surface); color: var(--brand); border: 1.5px solid var(--brand); }
 .btn.quiet { background: var(--surface2); color: var(--fg); border: 1px solid var(--line); font-weight: 600; }
 .btn:disabled { opacity: .5; cursor: default; }

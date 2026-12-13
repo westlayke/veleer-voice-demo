@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 12:10 PM",
+        "change": "Live: the Dec 13, 11:43 AM ET preview: Save pale until a form has what it needs; Move to Cultivation as the stage button when ready; Next step and due starred on Record the ask unless Declined; no Outcome list reopening and no red from a next-step suggestion on Meeting or call; the next stage dashed wherever the blue button moves the record.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "Move all the changes on preview to live"
+      },
+      {
         "date": "Dec 13, 11:43 AM",
         "change": "Preview: the stage bar draws the next stage as a dashed circle whenever the blue button would move the record there, so dashes always mean one tap away: Cultivation when ready, Plan ask on + Add planned ask, Ask Made on Record the ask, Commit on Record pledge, Closed on Record gift, and Qualif. on a contact's Create opportunity. Nothing is dashed when the button doesn't move the stage (Log interaction before the criteria, Record the response). Same on the Contact's stage bar.",
         "area": "Opportunities",
