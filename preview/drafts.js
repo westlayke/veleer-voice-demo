@@ -244,14 +244,20 @@ document.addEventListener("keydown", (e) => { if (!isPeopleQ(e.target)) return;
   if (e.key === "Escape") { peopleOpen(e.target, false); e.stopPropagation(); }
   else if (e.key === "Enter") { e.preventDefault(); if (first) first.click(); } /* Enter adds the first match */
   else if (e.key === "ArrowDown" && first) { e.preventDefault(); first.focus(); } }, true);
+/* red on a required field only once it matters (Carverhill, Dec 12): after a Save tap, or once the officer leaves it empty; the star shows before that */
+const missShown = (k) => !!V && (V.tried || (!!V.left && V.left.has(k)));
+function markMiss(el, on) { const fld = el && el.closest(".fld.rq"); if (!fld) return; fld.classList.toggle("miss", on); const k = el.id.slice(2); V.left = V.left || new Set(); if (on) V.left.add(k); else V.left.delete(k); }
+const reqBox = (el) => !!V && !!el && /^f_/.test(el.id || "") && el.type !== "checkbox" && !!el.closest(".fld.rq");
+document.addEventListener("focusout", (e) => { if (reqBox(e.target) && !e.target.value.trim()) markMiss(e.target, true); });
+["input", "change"].forEach(t => document.addEventListener(t, (e) => { if (reqBox(e.target) && e.target.value.trim()) markMiss(e.target, false); }));
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
-  const req = isReq(f, d), missing = req && fieldBlank(f, v);
+  const req = isReq(f, d), missing = req && fieldBlank(f, v) && missShown(f.k);
   const same = V && V.action === "editContact" && V.target.contact && (V.target.contact[f.k] || "") === (v || ""); // unchanged on an edit: nothing to check
   /* Check this: only on what voice filled in (Carverhill, Dec 11): a spoken email, or a date Ara worked out from words like "next Tuesday" */
   const check = !voiced || !v || same ? "" : f.check || (f.type === "date" && V.worked && V.worked[f.k] === v ? `Worked out from what you said. Check it's ${dateSaid(v)}.` : "");
-  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : ""].join(" ");
+  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : "", req ? "rq" : ""].join(" ");
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed && !ACTIONS[V.action].plain ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
   const pill = f.tag ? f.tag(d) : "", off = f.off ? f.off(d) : "";
@@ -458,6 +464,7 @@ function saveDraft() {
   const d = readDraft(), A = ACTIONS[V.action];
   if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; }); /* the hidden report is not saved; switching back to Held before saving keeps it */
   const miss = A.fields.filter(f => isReq(f, d) && fieldBlank(f, d[f.k]) && !["nextStep", "nextDue"].includes(f.k)); /* their star follows the substantive rule; the check below says why they are needed */
+  if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
   if (!miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && d.response !== "Declined"))) { /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
     const need = [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean);
     if (need.length) {

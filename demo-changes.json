@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 11:26 PM",
+        "change": "Preview: on every form, a required field shows only its red star until it matters. The red edge now appears only after you tap Save with it empty, or after you leave it empty; typing in it takes the red away. The Save message under the first missing field stays.",
+        "area": "Forms",
+        "requestedBy": "Carverhill",
+        "why": "On the plan the ask form, are the red lines necessary? Is that standard feature these days in a ux?"
+      },
+      {
         "date": "Dec 12, 10:52 PM",
         "change": "Preview: the Participants in the ask picker shows no names until 2 letters are typed, then at most 8 matches, staff first (ready for thousands of contacts; the CRM build searches SpiceCRM). The Attachments button on Plan the ask is now a greyed line: \"Attachments come with the CRM build\".",
         "area": "Plan the ask",

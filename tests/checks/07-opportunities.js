@@ -232,6 +232,13 @@ test("Plan the ask (Dec 11, Screen Mockups Figure 16; plain Dec 12): on a comput
   const txt = await p.textContent("#app .inlineform");
   ok(!(await p.$("#app .inlineform .checkband")) && !(await p.$("#app .inlineform .vh")) && !/Fields marked|Check before you save/.test(txt) && !(await p.$("#app .inlineform .via")) && !(await p.$("#f_officer")), "the plain Plan the ask still shows a top note, the check band, a filled in tag or the Gift officer field (Carverhill, Dec 12)");
   ok(/Plan the ask/.test(txt) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")) && /Optional · can be filled in later/.test(txt) && /7 days before the planned ask date/.test(txt), "the heading, the amount's hint, the optional heading or the reminder line is missing");
+  ok(!(await p.$("#app .inlineform .fld.miss")), "a fresh form shows required fields in red before anything was done (Carverhill, Dec 12: the star only)");
+  await p.focus("#f_amount"); await p.keyboard.press("Tab"); await p.waitForTimeout(100);
+  ok(await p.$("#app .inlineform .fld.miss #f_amount") && !(await p.$("#app .inlineform .fld.miss #f_plannedDate")), "leaving Amount empty didn't turn it red, or turned another field red");
+  await p.tap("#app .inlineform [data-act=save]"); await p.waitForTimeout(200);
+  ok(await p.$("#app .inlineform .fld.miss #f_plannedDate"), "a Save tap didn't show the empty Planned ask date in red");
+  await p.fill("#f_amount", "1"); await p.waitForTimeout(100);
+  ok(!(await p.$("#app .inlineform .fld.miss #f_amount")), "typing in Amount didn't take its red away");
   ok(await p.isVisible("#app .inlineform .attach.off:has-text('Attachments come with the CRM build')") && !(await p.$("#app .inlineform [data-act=attach]")), "Attachments isn't the greyed line");
   await p.click("#f_participants"); await p.keyboard.type("l"); await p.waitForTimeout(150);
   ok(!(await p.$("#pp_participants .ppopt")) && /Type 2 letters/.test(await p.textContent("#pp_participants")), "the picker lists names before 2 letters are typed (thousands of contacts)");
