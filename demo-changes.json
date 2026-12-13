@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 11:42 PM",
+        "change": "Live: the Dec 12, 11:26 PM ET preview: the participants picker waits for 2 letters and shows up to 8 matches, staff first; the greyed \"Attachments come with the CRM build\" line on Plan the ask; required fields red only after a Save tap or when left empty, on every form.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "Yes build it on preview and then if the tests pass build all the most recent changes on live"
+      },
+      {
         "date": "Dec 12, 11:26 PM",
         "change": "Preview: on every form, a required field shows only its red star until it matters. The red edge now appears only after you tap Save with it empty, or after you leave it empty; typing in it takes the red away. The Save message under the first missing field stays.",
         "area": "Forms",

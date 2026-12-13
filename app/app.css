@@ -510,7 +510,7 @@ main .actpanel > .panel { border: 0; border-top: 1px solid var(--line); border-r
 .checkband { background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--fg); }
 .fhint { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .famline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 4px 0 10px; } .famline .ctick { color: var(--ok); font-size: 13px; }
-.attach { background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; text-align: left; color: var(--muted); font: inherit; cursor: pointer; }
+.attach { background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; text-align: left; color: var(--muted); font: inherit; } .attach.off { background: var(--surface2); font-size: 13.5px; }
 .askempty { border: 1px dashed var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
 @media (min-width: 768px) {
   .inlineform .two.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }

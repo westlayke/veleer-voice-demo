@@ -210,8 +210,9 @@ const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field propert
 const infoTip = (k, label, info) => `<button type="button" class="finfo" data-act="info" data-for="${k}" title="${esc(info)}" aria-label="About ${esc(label)}" aria-expanded="false">ⓘ</button>`;
 const infoNote = (k, info) => `<div class="left finote" id="info_${k}" hidden>${esc(info)}</div>`;
 const infoBtn = (f) => infoTip(f.k, f.label, f.info) + infoNote(f.k, f.info);
-/* Participants in the ask (Carverhill, Dec 12): chips, and a search box that lists staff and contacts to tap; up to PEOPLE_MAX names */
-const PEOPLE_MAX = 4, STAFF = () => [OFFICER, "Luis Ortega"]; /* the officers the proof of concept knows; no staff directory yet */
+/* Participants in the ask (Carverhill, Dec 12): chips, and a search box that lists staff and contacts to tap; up to PEOPLE_MAX names.
+   No names until PEOPLE_MIN_Q letters are typed, then at most PEOPLE_SHOWN, staff first (thousands of contacts; the real build asks SpiceCRM's search) */
+const PEOPLE_MAX = 4, PEOPLE_MIN_Q = 2, PEOPLE_SHOWN = 8, STAFF = () => [OFFICER, "Luis Ortega"]; /* the officers the proof of concept knows; no staff directory yet */
 const namesOf = (v) => Array.isArray(v) ? v.slice() : String(v || "").split(/,\s*/).filter(Boolean);
 const chipsHTML = (k, list) => list.map((x, i) => `<span class="scchip" data-v="${esc(x)}">${esc(x)}<button type="button" data-act="chipx" data-for="${k}" data-i="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("");
 const chipNames = (el) => [...el.closest(".chips").querySelectorAll(".scchip")].map(x => x.dataset.v);
@@ -219,9 +220,9 @@ function peopleMatches(k, q) {
   const staff = STAFF(), skip = new Set(namesOf(V.data[k]).concat(V.target.contact ? [nameOf(V.target.contact)] : []));
   const all = staff.map(n => ({ n, kind: "Staff" })).concat(S.contacts.map(c => ({ n: nameOf(c), kind: "Contact" })).filter(x => !staff.includes(x.n)));
   q = q.trim().toLowerCase(); /* a match is a name with a word starting with what was typed */
-  return all.filter(x => !skip.has(x.n) && (!q || x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q)))).slice(0, 6);
+  return q.length < PEOPLE_MIN_Q ? [] : all.filter(x => !skip.has(x.n) && x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q))).slice(0, PEOPLE_SHOWN);
 }
-const peopleList = (k, q) => { const m = peopleMatches(k, q); return m.length ? m.map(x => `<button type="button" class="ppopt" role="option" data-act="ppadd" data-for="${k}" data-v="${esc(x.n)}">${esc(x.n)}<small>${x.kind}</small></button>`).join("") : `<div class="ppnone">No staff member or contact matches</div>`; };
+const peopleList = (k, q) => { const m = peopleMatches(k, q); return m.length ? m.map(x => `<button type="button" class="ppopt" role="option" data-act="ppadd" data-for="${k}" data-v="${esc(x.n)}">${esc(x.n)}<small>${x.kind}</small></button>`).join("") : `<div class="ppnone">${q.trim().length < PEOPLE_MIN_Q ? `Type ${PEOPLE_MIN_Q} letters of a name` : "No staff member or contact matches"}</div>`; };
 function peopleHTML(f, v) {
   const list = namesOf(v), full = list.length >= PEOPLE_MAX, id = "f_" + f.k;
   return `<div class="chips people">${chipsHTML(f.k, list)}<input type="text" id="${id}" class="ppq" enterkeyhint="done" autocomplete="off" placeholder="${full ? `Up to ${PEOPLE_MAX} people` : esc(f.place || "")}"${full ? " disabled" : ""} role="combobox" aria-expanded="false" aria-controls="pp_${f.k}"></div><div class="ppick" id="pp_${f.k}" role="listbox" aria-label="${esc(f.label)}" hidden></div>`;
@@ -243,14 +244,20 @@ document.addEventListener("keydown", (e) => { if (!isPeopleQ(e.target)) return;
   if (e.key === "Escape") { peopleOpen(e.target, false); e.stopPropagation(); }
   else if (e.key === "Enter") { e.preventDefault(); if (first) first.click(); } /* Enter adds the first match */
   else if (e.key === "ArrowDown" && first) { e.preventDefault(); first.focus(); } }, true);
+/* red on a required field only once it matters (Carverhill, Dec 12): after a Save tap, or once the officer leaves it empty; the star shows before that */
+const missShown = (k) => !!V && (V.tried || (!!V.left && V.left.has(k)));
+function markMiss(el, on) { const fld = el && el.closest(".fld.rq"); if (!fld) return; fld.classList.toggle("miss", on); const k = el.id.slice(2); V.left = V.left || new Set(); if (on) V.left.add(k); else V.left.delete(k); }
+const reqBox = (el) => !!V && !!el && /^f_/.test(el.id || "") && el.type !== "checkbox" && !!el.closest(".fld.rq");
+document.addEventListener("focusout", (e) => { if (reqBox(e.target) && !e.target.value.trim()) markMiss(e.target, true); });
+["input", "change"].forEach(t => document.addEventListener(t, (e) => { if (reqBox(e.target) && e.target.value.trim()) markMiss(e.target, false); }));
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
-  const req = isReq(f, d), missing = req && fieldBlank(f, v);
+  const req = isReq(f, d), missing = req && fieldBlank(f, v) && missShown(f.k);
   const same = V && V.action === "editContact" && V.target.contact && (V.target.contact[f.k] || "") === (v || ""); // unchanged on an edit: nothing to check
   /* Check this: only on what voice filled in (Carverhill, Dec 11): a spoken email, or a date Ara worked out from words like "next Tuesday" */
   const check = !voiced || !v || same ? "" : f.check || (f.type === "date" && V.worked && V.worked[f.k] === v ? `Worked out from what you said. Check it's ${dateSaid(v)}.` : "");
-  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : ""].join(" ");
+  const cls = ["fld", voiced ? "v" : "", missing ? "miss" : "", check ? "chk" : "", req ? "rq" : ""].join(" ");
   const tag = voiced ? `<span class="via">${mic(12)} <span class="vt">from voice</span></span>` : (f.fixed && !ACTIONS[V.action].plain ? `<span class="via" style="color:var(--muted)">filled in</span>` : "");
   const oppTag = f.opp ? `<span class="opptag" title="Optional now, needed before you can create an opportunity">${OPP_MARK} For opportunity</span>` : "";
   const pill = f.tag ? f.tag(d) : "", off = f.off ? f.off(d) : "";
@@ -289,7 +296,7 @@ function draftHTML() {
     body += unit.length > 1 ? `<div class="two n${unit.length}">${unit.map(x => fieldHTML(x, d, fv)).join("")}</div>` : fieldHTML(f, d, fv);
     unit.forEach(x => { if (x.ideas) body += `<div class="ideas"><span>${x.ideasLabel || "Suggestions"}</span>${(typeof x.ideas === "function" ? x.ideas() : x.ideas).map(i => `<button type="button" class="idea" data-act="idea" data-for="${x.k}">${esc(i)}</button>`).join("")}</div>`; });
     if (V.action === "plan" && f.k === "participants") body += `<div class="famline"><span>Family members expected at the ask</span><span class="ctick">✓ ${esc(nameOf(V.target.contact))}</span></div>
-      <div class="fld"><div class="lbl">Attachments</div><button type="button" class="attach" data-act="attach">+ Attach a proposed deck, proposal document or strategy notes</button></div>`; /* no households or files in the proof of concept */
+      <div class="fld"><div class="lbl">Attachments</div><div class="attach off">Attachments come with the CRM build</div></div>`; /* no households or files in the proof of concept: a greyed line, not a button (Carverhill, Dec 12) */
     if (V.action === "pledge" && f.k === "frequency") body += scheduleHTML(d); /* the schedule preview, under the fields that make it */
     if (V.action === "contact" && f.k === "dnc") body += ownerField(); /* the owning gift officer, last (Carverhill, Dec 12; was after Mobile) */
     if (V.action === "opportunity" && f.k === "name") body = investorField(V.target.contact) + body; /* the contact, marked Investor, above the name (Carverhill, Dec 11) */
@@ -421,7 +428,6 @@ function formClick(e) {
   else if (a.dataset.act === "chipadd") repaintForm(readDraft());
   else if (a.dataset.act === "chipx") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); list.splice(+a.dataset.i, 1); d[k] = Array.isArray(d[k]) ? list : list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "ppadd") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); if (!list.includes(a.dataset.v) && list.length < PEOPLE_MAX) list.push(a.dataset.v); d[k] = list.join(", "); repaintForm(d); focusPeople(k); }
-  else if (a.dataset.act === "attach") toast("Attachments are not in the proof of concept yet");
   else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
   else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
   else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
@@ -458,6 +464,7 @@ function saveDraft() {
   const d = readDraft(), A = ACTIONS[V.action];
   if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; }); /* the hidden report is not saved; switching back to Held before saving keeps it */
   const miss = A.fields.filter(f => isReq(f, d) && fieldBlank(f, d[f.k]) && !["nextStep", "nextDue"].includes(f.k)); /* their star follows the substantive rule; the check below says why they are needed */
+  if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
   if (!miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && d.response !== "Declined"))) { /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
     const need = [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean);
     if (need.length) {
