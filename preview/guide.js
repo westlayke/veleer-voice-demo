@@ -158,7 +158,6 @@ document.addEventListener("click", (e) => {
   const cm2 = e.target.closest("[data-cmail]"); if (cm2) { contactMail(cm2); return; }
   const cp = e.target.closest("[data-cphone]"); if (cp) { contactPhone(cp); return; }
   const ca = e.target.closest("[data-cactions]"); if (ca) { contactActions(ca); return; }
-  const cn = e.target.closest("[data-cnote]"); if (cn) { toast("Notes come with the CRM build: SpiceCRM's Notes module. Use an interaction report for now."); return; }
   const op = e.target.closest("[data-opp]"); if (op) { const o = oppById(op.dataset.opp); if (o) afterNet(op, () => openOppFrom(o)); return; }
   const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } goNet(g, g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 8:50 PM",
+        "change": "Preview: the Interaction report button and the \"Add interaction report\" menu item are gone from the Contact, the Opportunity and the board card menu (they opened the same Meeting or call form as Meeting). The Add buttons are now Call, Meeting, Task, Note, Email; Note opens the note form. Both records' Actions menus now list the same items: Log call (the form with Phone call), Log meeting, Add task, Add note, Send email; the Contact keeps Schedule a meeting. The Log interaction stage button stays.",
+        "area": "Opportunity and Contact records",
+        "requestedBy": "Carverhill",
+        "why": "Why not just drop it completely, since we just came up with the word interaction as a catch all for activities like email, meeting etc for encounters with a donor"
+      },
+      {
         "date": "2026-12-12",
         "change": "Preview: when an opportunity is created, the contact's open next-step tasks move onto it and show under its Next steps (a data upgrade moves tasks already stranded on phones); the Substantive \u24d8 says the task goes on the contact until there is an opportunity; a Cultivation opportunity's No ask yet panel no longer repeats + Add planned ask (the header's stage button stays).",
         "area": "Keyboard trial",

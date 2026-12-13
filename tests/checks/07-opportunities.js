@@ -9,7 +9,7 @@ test("On a phone, Activities is a headed panel with the Add bar and icons, above
     return { hs, bar: !!(act && act.querySelector(".addbar")), icons: act ? act.querySelectorAll(".addbar .btn svg").length : 0, lists: act ? act.textContent.includes("Next steps") : false,
       contact: !!(cact && cact.querySelector(".addbar")) }; });
   ok(r.hs.indexOf("Activities") > -1 && r.hs.indexOf("Activities") < r.hs.indexOf("People and details"), "Activities is not a panel above People and details: " + r.hs.join(", "));
-  ok(r.bar && r.icons === 6 && r.lists, "the Activities panel lacks the Add bar, its 6 icons or the Next steps list");
+  ok(r.bar && r.icons === 5 && r.lists, "the Activities panel lacks the Add bar, its 5 icons or the Next steps list");
   ok(r.contact, "the Contact record has no Activities panel with the Add bar");
 });
 test("A save is acknowledged by Ara and listed for her, and a gift on a pledge sets off confetti and balloons", async (p) => {
@@ -262,7 +262,7 @@ test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeti
   ok(st.interactions.some(i => i.oppId === o.id && i.kind === "ask" && i.subject === "Lunch at the Harbor Grill") && st.history.some(h => /terms: Over three years/.test(h.text)), "the meeting or the terms didn't reach History");
   // Ruth: Cultivation, no planned ask; a meeting ticks the ask in and out
   await p.evaluate(() => { const c = S.contacts.find(x => x.first === "Ruth"); S.sel.opp = S.opps.find(o => o.contactId === c.id).id; S.oTab = "activities"; go("opp"); }); await p.waitForTimeout(400);
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   await p.fill(F + " #f_subject", "Coffee"); await p.check(F + " #f_includesAsk"); await p.waitForTimeout(300);
   ok(await p.isVisible(F + " #f_amount") && /unplanned/.test(await p.inputValue(F + " #f_askLine")) && await p.inputValue(F + " #f_subject") === "Coffee", "ticking the ask on a meeting didn't turn it into the ask form for an unplanned ask");
   await p.uncheck(F + " #f_includesAsk"); await p.waitForTimeout(300);
@@ -373,14 +373,14 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
     MIGRATIONS[6](st); return st.tasks.map(t => [t.oppId, t.text, t.due]); });
   ok(mig.length === 2 && mig[0][1] === "Check on the answer to the $8,000 ask" && mig[0][2] === "2026-10-24" && mig[1][1] === "Check on the answer to the $30,000 ask" && mig[1][2] === "2026-10-24", "the data upgrade didn't add or rename the check tasks: " + JSON.stringify(mig));
 });
-test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Add note (Dec 12), Open opportunity; the card itself still opens", async (p) => {
+test("Board card menu (guide v1.14, Dec 8; Dec 12): Log call, Log meeting, Add task, Add note, Open opportunity; the card itself still opens", async (p) => {
   await signIn(p); await tab(p, "Opportunities");
   await p.tap('.seg button:has-text("Board")'); await p.waitForTimeout(250);
   const n = (await p.$$("main .card[data-opp]")).length;
   ok(n > 0 && (await p.$$("main .card .cmenu")).length === n, "not every board card has a menu button");
   await p.tap("main .card .cmenu >> nth=0"); await p.waitForTimeout(200);
   const items = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim()));
-  ok(items.join("|") === "Add interaction report|Add task|Add note|Open opportunity", "menu items: " + items.join("|"));
+  ok(items.join("|") === "Log call|Log meeting|Add task|Add note|Open opportunity", "menu items: " + items.join("|"));
   ok(await titleOf(p) === "Opportunities", "the menu button opened the card");
   await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
@@ -391,19 +391,32 @@ test("Board card menu (guide v1.14, Dec 8): Add interaction report, Add task, Ad
   await p.tap("main .card[data-opp] b >> nth=0"); await p.waitForTimeout(300);
   ok(await titleOf(p) === "Opportunity", "the card no longer opens the opportunity");
 });
+test("No Interaction report button or menu item (Carverhill, Dec 12): the Contact's Actions menu has the Add bar's items, Log call opens the form with Phone call, Note opens the note form", async (p) => {
+  await signIn(p);
+  await p.evaluate(() => { const d = window.__demo.state, c = d.contacts.find(x => x.last === "Abernathy"); d.sel.contact = c.id; go("contact"); }); await p.waitForTimeout(300);
+  ok(!/Interaction report/.test(await p.$eval("main .addbar", e => e.textContent)), "the Add bar still has Interaction report");
+  await p.tap("main [data-cactions]"); await p.waitForTimeout(200);
+  const t = await p.$$eval(".cmpop [data-pm]", bs => bs.map(b => b.textContent.trim()));
+  ok(t.slice(-6).join("|") === "Log call|Log meeting|Add task|Add note|Send email|Schedule a meeting" && !t.some(x => /interaction report/i.test(x)), "Contact Actions: " + t.join("|"));
+  await p.tap('.cmpop [data-pm]:has-text("Log call")'); await p.waitForTimeout(300);
+  ok(await p.$eval("#f_meetingType", e => e.value) === "Phone call", "Log call did not open the form with Phone call");
+  await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
+  await p.tap('main .addbar [data-form=note]'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#overlay h3:has-text("Add note")'), "the Note button did not open the note form");
+});
 test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list, greyed when it doesn't fit the stage", async (p) => {
   await signIn(p);
   const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
     await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); return p.$$eval(".cmpop [data-pm]", bs => bs.map(b => (b.disabled ? "-" : "") + b.textContent.trim())); };
-  const ALL = "Add ask|Record pledge|Record gift|Add interaction report|Add task|Add note|Add participant|Move stage back…|Close as lost…|New opportunity from this one";
+  const ALL = "Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|New opportunity from this one";
   let t = await items("Ito");
   ok(t.map(x => x.replace(/^-/, "")).join("|") === ALL, "the menu isn't the previous design's list: " + t.join("|"));
-  ok(t.join("|") === "-Add ask|Record pledge|Record gift|Add interaction report|Add task|Add note|Add participant|Move stage back…|Close as lost…|-New opportunity from this one", "Ask Made awaiting: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|-New opportunity from this one", "Ask Made awaiting: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
   await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
   t = await items("Okafor");
-  ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Add interaction report|Add task|Add note|Add participant|-Move stage back…|Close as lost…|-New opportunity from this one", "Qualification: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|-Move stage back…|Close as lost…|-New opportunity from this one", "Qualification: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Close as lost")'); await p.waitForTimeout(250);
   ok(await p.isVisible('#overlay h3:has-text("Close as lost")'), "Close as lost didn't open its form"); await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
   await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); await p.tap('.cmpop [data-pm]:has-text("Record gift")', { force: true }); await p.waitForTimeout(200);

@@ -71,7 +71,7 @@ test("Ending a conversation with a form open brings back the voice button, keepi
 });
 test("The Meeting or call form (Dec 11): no capacity rating; the report shows only when Held; Planned hands over to Schedule a meeting; chips fill the next step", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   ok(!(await p.$("#f_capacity")) && await p.inputValue("#f_status") === "Held" && await p.isVisible("#f_substantive") && await p.isVisible(".rephead"), "the form has a capacity rating, or isn't Held with the report showing");
   await p.tap('.ideas .idea:has-text("Send a proposal")'); ok(await p.inputValue("#f_nextStep") === "Send a proposal", "a suggestion didn't fill the next step");
   await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250);
@@ -80,13 +80,13 @@ test("The Meeting or call form (Dec 11): no capacity rating; the report shows on
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   const st = await state(p), i = st.interactions[0];
   ok(st.interactions.length === before + 1 && i.held === false && !i.substantive && !st.tasks.some(t => t.text === "Send a proposal"), "a meeting not held saved wrong: " + JSON.stringify(i));
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   await p.fill("#f_subject", "Coffee at the club"); await p.selectOption("#f_status", "Planned"); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("Schedule a meeting")') && await p.inputValue("#f_title") === "Coffee at the club", "Planned didn't hand over to Schedule a meeting with the subject");
 });
 test("The Meeting or call form (Dec 12): Subject and Outcome required, a calendar icon in both dates, the substantive rule in an ⓘ, next step starred only while substantive, a voice draft gets its subject from the app", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   const star = (k) => p.evaluate((k) => !!document.querySelector(`#f_${k}`).closest(".fld").querySelector(".req"), k);
   ok(await star("subject") && await star("outcome") && !(await star("nextStep")) && !(await star("nextDue")), "Subject and Outcome aren't starred, or the next step is starred before Substantive is ticked");
   ok(await p.locator("#overlay .dpick").count() === 2, "the two date fields don't both have a calendar icon");
@@ -110,7 +110,7 @@ test("The Meeting or call form (Dec 12): Subject and Outcome required, a calenda
 test("On a computer the Meeting or call form opens inside Activities: Ara's fills show, Held -> Not held -> Held keeps the report, Not held saves without Notes, another tab turns it into a pop-up", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300);
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   ok(await p.isVisible("#app .inlineform #f_status") && !(await p.$("#overlay .sheet")), "the form didn't open inline");
   await p.fill("#f_subject", "Lunch"); await p.fill("#f_nextStep", "Send the plan");
   await p.evaluate(() => { V.data = Object.assign(readDraft(), { outcome: "Interested" }); V.fromVoice.add("outcome"); renderOverlay(); });
@@ -120,7 +120,7 @@ test("On a computer the Meeting or call form opens inside Activities: Ara's fill
   await p.selectOption("#f_status", "Not held"); await p.waitForTimeout(250); await p.selectOption("#f_meetingType", "Phone call"); const before = (await state(p)).interactions.length;
   await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   ok((await state(p)).interactions.length === before + 1, "a meeting not held wouldn't save without Notes");
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300); await p.fill("#f_subject", "Kept");
+  await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300); await p.fill("#f_subject", "Kept");
   await p.tap('.rtabs button:has-text("Details")'); await p.waitForTimeout(400);
   ok(await p.isVisible("#overlay .sheet #f_subject") && await p.inputValue("#f_subject") === "Kept", "leaving Activities lost the open form");
 });
@@ -134,7 +134,7 @@ test("Adding a task from a contact puts it on the Tasks list", async (p) => {
 test("Log a meeting will not save without its required fields", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   const before = (await state(p)).interactions.length;
-  await p.tap("[data-form=interaction]:not([data-type])"); await p.waitForTimeout(300); /* Interaction report: no Type yet (Meeting fills In person) */
+  await p.tap("main .addbar [data-form=interaction]"); await p.waitForTimeout(300); /* Meeting (Carverhill, Dec 12: no Interaction report button) */
   await p.tap("[data-act=save]"); await p.waitForTimeout(300);
   ok((await state(p)).interactions.length === before, "an empty interaction report was saved");
 });

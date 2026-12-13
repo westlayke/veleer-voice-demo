@@ -552,7 +552,7 @@ function callDoneModal() {
   h.innerHTML = `<div class="scrim center"><div class="wmodal" role="dialog" aria-modal="true" aria-labelledby="cdTitle">
     <span class="wl-mic">${PHONE_SVG}</span>
     <h2 id="cdTitle">How did the call with ${esc(c.first)} go?</h2>
-    <p>Log it now. The Interaction report opens with Phone call and today's date${voiceOff() ? "" : ", and the assistant helps you write it up"}.</p>
+    <p>Log it now. The Meeting or call form opens with Phone call and today's date${voiceOff() ? "" : ", and the assistant helps you write it up"}.</p>
     <button class="btn blue" id="cdLog">${vmic(16)} Log the call</button><button class="btn quiet" id="cdX">Not now</button></div></div>`;
   document.getElementById("cdLog").onclick = () => {
     delete S.pendingCall; save(); h.innerHTML = "";
@@ -625,29 +625,34 @@ function contactScreen() {
   return topbar("Contact", "contacts") + `<main>${head}${activitiesPanel(c, actTab)}${oppsTab}
     <details class="panel secfold"><summary><h2>Details</h2></summary>${details}</details><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
-// the Add bar of the Contact and the Opportunity (guide): Meeting and Interaction report open the Meeting or call form, Call places the call first.
-// Each button has a small icon and stays outlined, so the record's one stage button stays the main one (Carverhill, Dec 12)
-const ADD_ICONS = { Call: PHONE_P, Meeting: CAL_ICON, Task: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>', Note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
-  Email: MAIL_P, "Interaction report": '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>' };
-const addBarHTML = (c) => `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="interaction" data-type="In person" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
-    ["Note", `data-cnote="${c.id}"`], ["Email", `data-cmail="${c.id}"`], ["Interaction report", `data-form="interaction" data-cid="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${ICON(ADD_ICONS[l], 16)}<span>${l}</span></button>`).join("")}</section>`;
+// the Add bar of the Contact and the Opportunity (guide): Call places the call first, Meeting opens the Meeting or call form, Note the note form.
+// Each button has a small icon and stays outlined, so the record's one stage button stays the main one. No Interaction report button: it opened
+// the same form as Meeting, and "interaction" is the word for all of these (Carverhill, Dec 12)
+const ADD_ICONS = { Call: PHONE_P, Meeting: CAL_ICON, Task: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>', Note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', Email: MAIL_P };
+const addBarHTML = (c, o) => `<section class="addbar"><span class="lab">Add:</span>${[["Call", `data-cphone="${c.id}"`], ["Meeting", `data-form="interaction" data-type="In person" data-cid="${c.id}"`], ["Task", `data-form="task" data-cid="${c.id}"`],
+    ["Note", `data-form="note" data-cid="${c.id}"${o ? ` data-item="${o.id}"` : ""}`], ["Email", `data-cmail="${c.id}"`]].map(([l, at]) => `<button type="button" class="btn out" ${at}>${ICON(ADD_ICONS[l], 16)}<span>${l}</span></button>`).join("")}</section>`;
 /* on a phone, Activities is one headed panel holding the Add bar and the lists under it (Carverhill, Dec 12: it was a small grey label between panels) */
-const activitiesPanel = (c, lists) => `<section class="panel actpanel"><div class="ph"><h2>Activities</h2></div>${addBarHTML(c)}${lists}</section>`;
+const activitiesPanel = (c, lists, o) => `<section class="panel actpanel"><div class="ph"><h2>Activities</h2></div>${addBarHTML(c, o)}${lists}</section>`;
 /* a typed Meeting or call form on a computer, inside the record's Activities tab (drafts.js inlineForm) */
 const inlineFormHTML = () => V && V.inline ? `<section class="panel inlineform" aria-label="${esc(ACTIONS[V.action].heading || ACTIONS[V.action].title)}">${draftHTML()}</section>` : "";
 // the record header's menus: email (Write in Gmail or Copy, guide), phone (call), Actions (every record action)
-function contactMail(btn) {
-  const c = contactById(btn.dataset.cmail); if (!c) return;
+function contactMail(btn, c = contactById(btn.dataset.cmail)) {
+  if (!c) return;
   if (!c.email) return popMenu(btn, "Email", [["Add email", () => openForm("editContact", c.id)]]);
   const gm = "https://mail.google.com/mail/?view=cm&to=" + encodeURIComponent(c.email);
   popMenu(btn, c.email, [...(c.permEmail && !c.dnc ? [["Write in Gmail", () => window.open(gm, "_blank", "noopener")]] : []), ["Copy " + c.email, () => { navigator.clipboard && navigator.clipboard.writeText(c.email); toast("Email address copied"); }]]);
 }
-const contactPhone = (btn) => { const c = contactById(btn.dataset.cphone); if (!c) return; if (!c.mobile) return toast(`No phone number for ${c.first} yet. Add one with Edit details.`); if (c.dnc || !c.permCalls) return toast(`${c.first} is not to be called.`); callPromptModal(c); };
+const contactPhone = (btn, c = contactById(btn.dataset.cphone)) => { if (!c) return; if (!c.mobile) return toast(`No phone number for ${c.first} yet. Add one with Edit details.`); if (c.dnc || !c.permCalls) return toast(`${c.first} is not to be called.`); callPromptModal(c); };
 function contactActions(btn) {
   const c = contactById(btn.dataset.cactions); if (!c) return;
   const canOpp = oppReady(c);
   popMenu(btn, `Actions for ${nameOf(c)}`, [["Edit", () => openForm("editContact", c.id)], ...(canOpp ? [["Create opportunity", () => openForm("opportunity", c.id)]] : []), null,
-    ["Add interaction report", () => openForm("interaction", c.id)], ["Schedule a meeting", () => openForm("meeting", c.id)], ["Add task", () => openForm("task", c.id)]]);
+    ...activityItems(btn, c), ["Schedule a meeting", () => openForm("meeting", c.id)]]);
+}
+/* the Add bar's items in the record's Actions menus, so both offer the same (Carverhill, Dec 12): Log call logs one already made; the Call button places it first */
+function activityItems(btn, c, o, off = false) {
+  const log = (type) => () => openForm("interaction", c.id, o && o.id, { meetingType: type });
+  return [["Log call", log("Phone call"), off], ["Log meeting", log("In person"), off], ["Add task", () => openForm("task", c.id), off], ["Add note", () => openForm("note", c.id, o && o.id), o ? awaitingReview(o) : false], ["Send email", () => contactMail(btn, c), off]];
 }
 const STAGE_BTN = { Qualification: "Log interaction", Cultivation: "+ Add planned ask", "Ask Planning": "Record the ask", "Ask Made": "Record pledge", Commitment: "Record gift" };
 const STAGE_SAY = { Qualification: "Log a meeting", Cultivation: "Plan an ask", "Ask Planning": "Record the ask", "Ask Made": "Record a pledge", Commitment: "Record a gift" };
@@ -781,9 +786,9 @@ function oppScreen() {
   const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
   const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
-  if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
+  if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c, o) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
     return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
-  return topbar("Opportunity", "board") + `<main>${head}${giving}${activitiesPanel(c, acts)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
+  return topbar("Opportunity", "board") + `<main>${head}${giving}${activitiesPanel(c, acts, o)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
@@ -840,7 +845,7 @@ const openOppFrom = (o) => { S.sel.opp = o.id; go("opp"); tellPicked("opp"); }; 
 // money and stage actions stay on the record (guide v1.14); an assignment not yet accepted opens only
 function cardMenu(btn) {
   const o = oppById(btn.dataset.cardmenu); if (!o) return; const wait = awaitingReview(o);
-  popMenu(btn, o.name, [["Add interaction report", () => openForm("interaction", o.contactId), wait], ["Add task", () => openForm("task", o.contactId), wait], ["Add note", () => openForm("note", o.contactId, o.id), wait], null, ["Open opportunity", () => afterNet(null, () => openOppFrom(o))]]);
+  popMenu(btn, o.name, [...activityItems(btn, contactById(o.contactId), o, wait).slice(0, 4) /* no Send email on a card */, null, ["Open opportunity", () => afterNet(null, () => openOppFrom(o))]]);
 }
 // the opportunity's Actions menu (Carverhill, Dec 11: the previous design's list, always the same items; one that doesn't fit the stage is greyed,
 // one the proof of concept doesn't have yet says so). An assignment not yet accepted greys them all: Accept or Decline comes first (guide v1.17)
@@ -852,7 +857,7 @@ function oppActions(btn) {
   /* the forms work on the contact's open opportunity, so a closed record greys them all */
   const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id, o.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
   popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
-    form("Add interaction report", "interaction", true), form("Add task", "task", true), ["Add note", () => openForm("note", c.id, o.id), wait] /* a note also goes on a closed opportunity */, form("Add participant", "participant", true), null,
+    ...activityItems(btn, c, o, !open) /* a note also goes on a closed opportunity */, form("Add participant", "participant", true), null,
     form("Move stage back…", "stageBack", STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning") && !backWaits(o)), form("Close as lost…", "closeLost", true), later("New opportunity from this one", o.stage === "Closed")]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
