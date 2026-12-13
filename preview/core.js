@@ -71,7 +71,7 @@ const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Cl
 const ALLY_INFO = "While this is on, no opportunity can be created and no ask planned or recorded for this person. The person who set it, or the Chief Gift Officer, can turn it off.";
 const CAL_ICON = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
 const SUBST_SHOWN = "Substantive: advanced the relationship"; /* was "a real conversation" (Carverhill, Dec 12); Ara's question uses the same words */
-const SUBST_INFO = "Tick it when the call or meeting advanced the relationship with the investor or a participant. A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere. Saving creates the next step as a task on the opportunity.";
+const SUBST_INFO = "Tick it when the call or meeting advanced the relationship with the investor or a participant. A substantive interaction needs a next step and its due date, unless the outcome is Not interested or Referred elsewhere. Saving creates the next step as a task: on the opportunity, or on the contact while there is none yet (it moves onto the opportunity when one is created).";
 const CAP_INFO = "Your estimate of what this person could give, from A (the most) to E. It's optional here, but an opportunity can't be created until it's set.";
 const OWNER_INFO = "The gift officer who owns this contact. A Chief Gift Officer chooses; anyone else owns the contacts they add.";
 const DNC_INFO = "While this is on, this person can't be contacted or asked, and no opportunity can be created. Only the Chief Gift Officer can turn it off.";
@@ -368,6 +368,8 @@ try {
   if (/[#&]keyboard\b/.test(h)) { S.settings.voiceOff = true; history.replaceState(null, "", location.pathname + location.search); } })(); /* the keyboard trial link: the app's address ending in #keyboard */
 // Data on each phone carries a version number. Each step below upgrades saved data by one version, in order;
 // on load only the steps above the phone's version run. Add new steps at the end, never change old ones.
+/* a contact's open next steps belong to its open opportunity (Carverhill, Dec 12: Manny Smith's Dec 31 task, logged before the opportunity, was missing from its Next steps) */
+const tasksToOpp = (st, o, ownOnly) => (st.tasks || []).forEach(k => { if (k.contactId === o.contactId && !k.oppId && !k.done && !(ownOnly && k.example)) k.oppId = o.id; });
 const MIGRATIONS = [
   // 1: contacts added by voice before the permission defaults were fixed came out with email and calls off; the guide has them on
   (S) => { if (!S.permFix1) { S.contacts.forEach(ct => { if (!ct.example && !ct.permEmail && !ct.permCalls) { ct.permEmail = true; ct.permCalls = true; } }); S.permFix1 = true; } },
@@ -405,6 +407,8 @@ const MIGRATIONS = [
   (S) => { (S.meetings || []).filter(m => m.example && m.invited == null).forEach(m => { const k = /Ruth/.test(m.title) ? "Ruth" : "Priya"; Object.assign(m, EX_MTG[k]); if (k === "Priya" && m.date > addDays(todayISO(), 7)) m.date = addDays(todayISO(), 6); }); },
   // 11 (Dec 12, Carverhill): the keyboard trial's Path B example, Daniel Reyes with an opportunity Luis Ortega assigned and not yet accepted
   (S) => { if (S.contacts.some(c => c.example && c.first === "Daniel" && c.last === "Reyes")) return; const f = fresh(), c = f.contacts.find(x => x.first === "Daniel" && x.last === "Reyes"); S.contacts.push(c); S.opps.push(f.opps.find(o => o.contactId === c.id)); },
+  // 12 (Dec 12, Carverhill): open next steps logged on a contact before its opportunity was created move onto that opportunity
+  (S) => { (S.opps || []).filter(o => o.stage !== "Closed").forEach(o => tasksToOpp(S, o, true)); }, /* the example tasks keep where they were seeded */
 ];
 const DATA_VERSION = MIGRATIONS.length;
 // phones saved before versioning have no number and run every step once (each step is safe to repeat)

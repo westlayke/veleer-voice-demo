@@ -226,8 +226,8 @@ test("Move to Cultivation? (Dec 11, guide Figure 26): a panel under the stage ba
 test("Plan the ask (Dec 11, Screen Mockups Figure 16): on a computer it opens inside Fundraising with the check band and the amount's hint; the optional row, attachments and manager review; saving moves to Ask Planning with a reminder", async (p) => {
   await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ruth Abernathy >> nth=0"); await p.waitForTimeout(400);
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
-  ok(await p.isVisible(".askempty [data-form=plan]"), "a Cultivation opportunity with no ask doesn't offer + Add planned ask");
-  await p.tap(".askempty [data-form=plan]"); await p.waitForTimeout(300);
+  ok(await p.isVisible(".askempty") && !(await p.$(".askempty [data-form=plan]")) && await p.isVisible("main .btn.blue[data-form=plan]"), "a Cultivation opportunity with no ask doesn't show No ask yet with + Add planned ask only as the stage button (Carverhill, Dec 12: one button, not two)");
+  await p.tap("main .btn.blue[data-form=plan]"); await p.waitForTimeout(300);
   ok(await p.isVisible("#app .inlineform .checkband") && !(await p.$("#overlay .sheet")), "Plan the ask didn't open inline with the check band");
   ok(/Plan the ask/.test(await p.textContent("#app .inlineform")) && /Ask Planning/.test(await p.textContent("#app .inlineform")) && /lifetime giving/.test(await p.textContent("#app .inlineform .fhint")), "the heading, the Ask Planning line or the amount's hint is missing");
   ok(/Open pledge balance on other opportunities: none/.test(await p.textContent(".checkband")) && /Optional · can be filled in later/.test(await p.textContent("#app .inlineform")) && /7 days before the planned ask date/.test(await p.textContent("#app .inlineform")), "the check band, optional heading or reminder line is wrong");

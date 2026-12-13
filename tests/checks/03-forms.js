@@ -315,6 +315,27 @@ test("Two Maria Chens (Carverhill, Dec 12): the duplicate check follows the typi
   await p.evaluate(() => { V = null; renderOverlay(); }); await p.waitForTimeout(200);
   const dl = await p.textContent(".kv"); ok(/Do Not ContactNo/.test(dl) && /How we metNot given/.test(dl), "Details lacks the Do Not Contact row or Not given: " + dl);
 });
+test("Manny Smith (Carverhill, Dec 12): a next step logged before the opportunity existed moves onto it when it is created, and shows under its Next steps", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
+  await p.fill("#f_first", "Manny"); await p.fill("#f_last", "Smith"); await p.fill("#f_email", "manny.smith@example.org");
+  await p.selectOption("#f_capacity", { index: 2 }); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  const cid = (await state(p)).contacts.find(c => c.last === "Smith").id;
+  await p.evaluate((id) => openForm("interaction", id), cid); await p.waitForTimeout(300);
+  await p.fill("#f_subject", "Coffee with Manny"); await p.selectOption("#f_meetingType", { label: "In person" }); await p.check("#f_substantive");
+  await p.selectOption("#f_outcome", { label: "Interested, continue cultivation" }); await p.fill("#f_nextStep", "Send the Idaho brief"); await p.fill("#f_nextDue", "2026-12-31");
+  await p.tap("#overlay [data-act=save]"); await p.waitForTimeout(400);
+  ok((await state(p)).tasks.some(k => k.contactId === cid && k.text === "Send the Idaho brief" && !k.oppId), "the next step was not saved on the contact");
+  await p.evaluate((id) => openForm("opportunity", id), cid); await p.waitForTimeout(300); await p.tap("#overlay [data-act=save]"); await p.waitForTimeout(500);
+  const st = await state(p), o = st.opps.find(x => x.contactId === cid), k = st.tasks.find(x => x.text === "Send the Idaho brief");
+  ok(o && k.oppId === o.id, "the open task did not move onto the new opportunity: " + JSON.stringify(k));
+  const panel = await p.evaluate(() => [...document.querySelectorAll("main section")].find(s => /Next steps/.test(s.textContent)).textContent);
+  ok(/Send the Idaho brief/.test(panel) && /1 open/.test(panel), "the opportunity's Next steps doesn't show it: " + panel);
+  await p.evaluate((id) => { S.sel.contact = id; go("contact"); }, cid); await p.waitForTimeout(200);
+  ok(/Send the Idaho brief/.test(await p.textContent("main")), "the task left the contact's record");
+  // a phone that already has Manny's opportunity and the stranded task: the data upgrade moves it
+  const up = await p.evaluate((id) => { const st = JSON.parse(JSON.stringify(S)); st.tasks.forEach(k => { if (k.contactId === id) k.oppId = null; }); MIGRATIONS[11](st); const o = st.opps.find(x => x.contactId === id); return st.tasks.filter(k => k.contactId === id).every(k => k.oppId === o.id); }, cid);
+  ok(up, "the data upgrade did not move the stranded task onto the open opportunity");
+});
 test("Contact form: Texting permission source shows only while Texting permitted is ticked", async (p) => {
   await signIn(p);
   await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee.park@example.org" });

@@ -566,6 +566,7 @@ const APPLY = {
     const c = t.contact;
     const op = { id: uid(), contactId: c.id, name: (d.name || "").trim() || `${c.last}, ${c.first} - ${YEAR}`, stage: "Qualification", fund: d.fund || null, campaign: d.campaign || null, potential: d.potential, notes: d.notes, asks: [], pledge: null, created: todayISO() };
     op.via = viaVoice(); S.opps.push(op); log("Opportunity created in Qualification", { contactId: c.id, oppId: op.id });
+    tasksToOpp(S, op); /* the contact's open next steps move onto it */
     S.sel.opp = op.id; S.screen = "opp"; return { contact: c, opp: op };
   },
   plan(d, t) {

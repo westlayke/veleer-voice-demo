@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "2026-12-12",
+        "change": "Preview: when an opportunity is created, the contact's open next-step tasks move onto it and show under its Next steps (a data upgrade moves tasks already stranded on phones); the Substantive \u24d8 says the task goes on the contact until there is an opportunity; a Cultivation opportunity's No ask yet panel no longer repeats + Add planned ask (the header's stage button stays).",
+        "area": "Keyboard trial",
+        "requestedBy": "Carverhill",
+        "why": "Manny Smith's Dec 31 next step did not show under his new opportunity's Next steps; + Add planned ask showed twice (Yes, keep one)"
+      },
+      {
         "date": "Dec 12, 8:20 PM",
         "change": "Preview: on a phone, Activities on the Opportunity and the Contact is now one panel with a bold heading, holding the Add buttons (Call, Meeting, Task, Note, Email, Interaction report, each with a small icon and still outlined) and the Next steps, Upcoming meetings and past activities lists. On the Opportunity it sits above People and details; on the Contact it sits right under the header, before Opportunities, as the Activities tab comes first on a computer. Computers get the icons too.",
         "area": "Opportunity and Contact records",

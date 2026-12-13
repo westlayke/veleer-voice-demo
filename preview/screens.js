@@ -776,7 +776,7 @@ function oppScreen() {
   const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
   const people = `<section class="panel"><div class="ph"><h2>People and details</h2></div><dl class="kv">${kv("Investor", `<span class="lnk" data-contact="${c.id}" role="button" tabindex="0">${esc(nameOf(c))}</span> (primary)`)}${kv("Gift officer", esc(OFFICER))}${kv("Participants", (o.participants || []).length ? o.participants.map(x => `${esc(x.name)} (${esc(x.role)})`).join("<br>") : "None yet")}
     ${kv("Entity", esc(o.fund || "Not chosen yet"))}${kv("Campaign", esc(o.campaign || "Not chosen yet"))}${kv("Potential", o.potential ? money(o.potential) : "Not given")}${o.notes ? kv("Notes", esc(o.notes)) : ""}</dl></section>`;
-  const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet <button type="button" class="btn out" data-form="plan" data-cid="${c.id}">+ Add planned ask</button></div>` : "";
+  const noAsk = o.stage === "Cultivation" && !o.asks.some(a => a.status === "Planned" || a.status === "Made") && !(V && V.inline) ? `<div class="empty askempty">No ask yet</div>` /* + Add planned ask is the header's stage button; one button, not two (Carverhill, Dec 12) */ : "";
   const giving = commit + noAsk + asks + nopledge, fund = giving + people;
   const acts = tasksPanel(S.tasks.filter(t => t.oppId === o.id), "Next steps") + meetingsPanel(c) + interactionsPanel(S.interactions.filter(i => i.oppId === o.id || (i.contactId === o.contactId && !i.oppId)).concat(notesOf(n => n.oppId === o.id || (n.contactId === o.contactId && !n.oppId))), true);
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
