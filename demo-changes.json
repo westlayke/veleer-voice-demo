@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 8:54 AM",
+        "change": "Live: the Dec 13, 8:36 AM ET preview: the Contact record's next-step button (Log interaction, Set capacity rating, Create opportunity, then the open opportunity's own button) and Details always open on the Contact and the Opportunity, showing every setting.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "Make it live please"
+      },
+      {
         "date": "Dec 13, 8:36 AM",
         "change": "Preview: Details is always open on the Contact and the Opportunity, showing every setting, set or not. On a phone the Contact's Details is no longer folded. It now lists email, mobile, how we met, capacity rating, gift officer, email, calls and texting permitted, texting permission source, Ally - Do Not Solicit and Do Not Contact (permissions read No (Do Not Contact) when that flag is on). The Opportunity's People and details always shows Notes (None when empty).",
         "area": "Contacts",
