@@ -280,6 +280,7 @@ test("The opportunity at Ask Made (Dec 11, guide item 6.6): the verbal amount un
   const rows = await p.$$eval(".askrow", rs => rs.map(r => r.innerText.replace(/\s+/g, " ")));
   ok(rows.length === 2 && /Agreed, pledge to follow/.test(rows[0]) && /Record pledge/.test(rows[0]) && /Countered → \$20,000/.test(rows[1]) && /Over two years/.test(rows[1]), "Ask history is wrong: " + JSON.stringify(rows));
   ok(/2 · newest first/.test(await p.textContent(".ph:has(h2:text(\"Ask history\")) .meta")) && await p.isVisible("text=Recording the pledge moves the opportunity to Commitment."), "no Ask history count or empty pledges panel");
+  ok(await p.isVisible(".hero .btn.blue[data-form=pledge]") && !(await p.$(".askempty [data-form=pledge]")) && await p.isVisible(".askempty [data-form=gift]"), "Record pledge is repeated in the Pledges panel, or Record gift is missing there (Carverhill, Dec 12: one stage button)");
 });
 test("Recording the pledge (Dec 11, guide item 6.7): the schedule preview splits the total by frequency, soft credit chips, the first payment received with the pledge closes it as Closed Won", async (p) => {
   await signIn(p); await tab(p, "Opportunities"); await p.tap("text=Ken Ito >> nth=0"); await p.waitForTimeout(400);

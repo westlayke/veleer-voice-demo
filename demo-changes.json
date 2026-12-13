@@ -10,6 +10,13 @@
       },
       {
         "date": "2026-12-12",
+        "change": "Preview: at Ask Made, the Pledges panel no longer repeats Record pledge (the header's stage button stays); Record gift stays in the panel.",
+        "area": "Keyboard trial",
+        "requestedBy": "Carverhill",
+        "why": "Go ahead and make those changes (Record pledge showed twice at Ask Made, like + Add planned ask at Cultivation)"
+      },
+      {
+        "date": "2026-12-12",
         "change": "Preview: when an opportunity is created, the contact's open next-step tasks move onto it and show under its Next steps (a data upgrade moves tasks already stranded on phones); the Substantive \u24d8 says the task goes on the contact until there is an opportunity; a Cultivation opportunity's No ask yet panel no longer repeats + Add planned ask (the header's stage button stays).",
         "area": "Keyboard trial",
         "requestedBy": "Carverhill",
