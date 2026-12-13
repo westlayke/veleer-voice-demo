@@ -208,6 +208,19 @@ test("Record the ask: Next step and its due date are starred unless the answer i
   ok(r.awaiting.every(Boolean), "Next step or its due date isn't starred for Awaiting: " + JSON.stringify(r));
   ok(!r.declined.some(Boolean), "Next step is still starred for Declined: " + JSON.stringify(r));
 });
+test("Stage bar: the stage the blue button moves to is dashed, on the Opportunity and the Contact; none when the button doesn't move it (Carverhill, Dec 13)", async (p) => {
+  await signIn(p);
+  const r = await p.evaluate(() => { const S = window.__demo.state, out = {}, dashed = () => [...document.querySelectorAll("main .track div.avail")].map(d => d.textContent);
+    for (const o of S.opps.filter(o => o.stage !== "Closed")) { S.sel.opp = o.id; go("opp"); const btn = (document.querySelector("main .sbtns .btn") || {}).textContent;
+      S.sel.contact = o.contactId; go("contact"); out[o.stage + " / " + btn] = { opp: dashed(), contact: dashed() }; }
+    return out; });
+  const want = { "+ Add planned ask": "Plan ask", "Record the ask": "Ask Made", "Record pledge": "Commit", "Move to Cultivation": "Cultiv." };
+  for (const [k, v] of Object.entries(r)) { const btn = k.split(" / ")[1], w = want[btn];
+    if (btn === "Record gift") ok(v.opp.length === 1 && /Won|Closed|Commit/.test(v.opp[0]), k + ": " + JSON.stringify(v));
+    else if (w) ok(v.opp.join() === w && v.contact.join() === w, k + " should dash " + w + ": " + JSON.stringify(v));
+    else if (/Log interaction|Record the response|Accept/.test(btn || "")) ok(!v.opp.length, k + " dashes a stage the button doesn't move to: " + JSON.stringify(v)); }
+  ok(Object.keys(r).length >= 3, "too few open opportunities to judge: " + JSON.stringify(r));
+});
 test("Opportunities and Tasks have search and filter chips like Contacts, and Ara can open a view", async (p) => {
   await signIn(p);
   await tab(p, "Opportunities");

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 11:43 AM",
+        "change": "Preview: the stage bar draws the next stage as a dashed circle whenever the blue button would move the record there, so dashes always mean one tap away: Cultivation when ready, Plan ask on + Add planned ask, Ask Made on Record the ask, Commit on Record pledge, Closed on Record gift, and Qualif. on a contact's Create opportunity. Nothing is dashed when the button doesn't move the stage (Log interaction before the criteria, Record the response). Same on the Contact's stage bar.",
+        "area": "Opportunities",
+        "requestedBy": "Carverhill",
+        "why": "When a contact is ready to move to cultivation, we show cultivation step in stage bar as broken circles. Should we adopt that ux convention for all stage moves?"
+      },
+      {
         "date": "Dec 13, 11:12 AM",
         "change": "Preview fix: on the Meeting or call form, ticking Substantive or choosing an Outcome no longer redraws the form, so the Outcome list no longer pops up again on an iPhone after a choice. The required stars on Next step and its due date still follow at once.",
         "area": "Fix",
