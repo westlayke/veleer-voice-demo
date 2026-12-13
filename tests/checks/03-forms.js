@@ -124,6 +124,19 @@ test("On a computer the Meeting or call form opens inside Activities: Ara's fill
   await p.tap('.rtabs button:has-text("Details")'); await p.waitForTimeout(400);
   ok(await p.isVisible("#overlay .sheet #f_subject") && await p.inputValue("#f_subject") === "Kept", "leaving Activities lost the open form");
 });
+test("Save is pale until the required fields are filled, still tappable, and dark blue once they are (Carverhill, Dec 13)", async (p) => {
+  await signIn(p); await tab(p, "Contacts"); await p.tap(".phbtn"); await p.waitForTimeout(300);
+  const pale = () => p.evaluate(() => document.querySelector(".savebar [data-act=save]").classList.contains("pale"));
+  ok(await pale(), "an empty New contact form's Save is not pale");
+  await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok(/Fill in/.test(await p.textContent("#draftErr")) && (await state(p)).contacts.every(c => c.first !== "Paleo"), "a pale Save tap did not say what's missing, or saved");
+  await p.fill("#f_first", "Paleo"); await p.fill("#f_last", "Test"); ok(await pale(), "Save turned dark blue with the email still empty");
+  await p.fill("#f_email", "paleo@example.org"); await p.waitForTimeout(100); ok(!(await pale()), "Save stayed pale with every required field filled");
+  await p.fill("#f_email", ""); await p.waitForTimeout(100); ok(await pale(), "Save did not go pale again when a required field was emptied");
+  await p.tap("[data-act=close]"); await p.waitForTimeout(300);
+  await p.evaluate(() => { const S = window.__demo.state; openForm("task", S.contacts[0].id); });
+  ok(await pale(), "the task form's Save is not pale before the task is typed");
+});
 test("Adding a task from a contact puts it on the Tasks list", async (p) => {
   await signIn(p); await tab(p, "Contacts"); await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   await p.tap("[data-form=task]"); await p.waitForTimeout(300);

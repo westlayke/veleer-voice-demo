@@ -249,7 +249,7 @@ const missShown = (k) => !!V && (V.tried || (!!V.left && V.left.has(k)));
 function markMiss(el, on) { const fld = el && el.closest(".fld.rq"); if (!fld) return; fld.classList.toggle("miss", on); const k = el.id.slice(2); V.left = V.left || new Set(); if (on) V.left.add(k); else V.left.delete(k); }
 const reqBox = (el) => !!V && !!el && /^f_/.test(el.id || "") && el.type !== "checkbox" && !!el.closest(".fld.rq");
 document.addEventListener("focusout", (e) => { if (reqBox(e.target) && !e.target.value.trim()) markMiss(e.target, true); });
-["input", "change"].forEach(t => document.addEventListener(t, (e) => { if (reqBox(e.target) && e.target.value.trim()) markMiss(e.target, false); }));
+["input", "change"].forEach(t => document.addEventListener(t, (e) => { if (reqBox(e.target) && e.target.value.trim()) markMiss(e.target, false); if (e.target.id && e.target.id.startsWith("f_")) paintSave(); }));
 function fieldHTML(f, d, fromVoice) {
   const v = d[f.k] || (f.dflt ? f.dflt(d) : d[f.k]);
   const voiced = fromVoice.has(f.k) && !f.fixed;
@@ -315,7 +315,7 @@ function draftHTML() {
     ${left ? `<div class="left">${esc(left)}</div>` : ""}
     <div class="err" id="draftErr" hidden></div>
   </div>
-  <div class="savebar"><button class="btn blue" data-act="save">${V.dupeOk ? "Save anyway" : A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
+  <div class="savebar"><button class="btn blue${blocked(formGaps(Object.assign({}, V.data))) ? " pale" : ""}" data-act="save">${V.dupeOk ? "Save anyway" : A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
 }
 function readDraft() {
   const out = Object.assign({}, V.data);
@@ -405,6 +405,7 @@ let painting = false, paintAgain = false;
 function renderOverlay() {
   if (painting) { paintAgain = true; return; } painting = true; /* once the paint is done, paint again with what that change did */
   try { do { paintAgain = false; paintOverlay(); } while (paintAgain); } finally { painting = false; }
+  paintSave(); /* again from the fields on screen, which hold the form's defaults */
 }
 function paintOverlay() {
   if (!V && G.hfForm) { G.hfForm = false; setTimeout(() => { if (!V && hfUnchecked().length) hfCheckModal(); }, 0); } // a fix opened from the hands-free check returns to it
@@ -460,24 +461,32 @@ function needsNextStep(action, d, t) {
 }
 function hfNotice(text) { if (V && ACTIONS[V.action].typedOnly) return; /* no voice tool fills these */ if (G.hfTry) G.hfTry.msg = text; else guide(text); }
 const DEFER_NEEDS_REASON = "Add a reason before saving. Deferring needs a reason, which the Chief Gift Officer can see.";
-function saveDraft() {
-  const d = readDraft(), A = ACTIONS[V.action];
-  if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; }); /* the hidden report is not saved; switching back to Held before saving keeps it */
+/* what still stops a save: empty required fields, a missing next step, or a rule the form breaks (also Save's pale look, Carverhill Dec 13).
+   A meeting not held has its hidden report emptied first, as that is not saved; switching back to Held before saving keeps it */
+function formGaps(d, A = ACTIONS[V.action]) {
+  if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; });
   const miss = A.fields.filter(f => isReq(f, d) && fieldBlank(f, d[f.k]) && !["nextStep", "nextDue"].includes(f.k)); /* their star follows the substantive rule; the check below says why they are needed */
-  if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
-  if (!miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && d.response !== "Declined"))) { /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
-    const need = [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean);
-    if (need.length) {
-      const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. A substantive interaction needs a next step and its due date.`;
-      formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
-      if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that a substantive interaction needs a next step and its due date, ask what it is and when it's due, then call the draft tool again.`);
-      return;
-    }
-  }
-  const ruleMsg = miss.length ? "" : V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
+  /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
+  const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && d.response !== "Declined"))
+    ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
+  const ruleMsg = miss.length || need.length ? "" : V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
     : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
     : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
+  return { miss, need, ruleMsg };
+}
+/* Save looks pale until nothing stops the save, and dark blue then; a pale Save can still be tapped, and says what's missing */
+const blocked = (g) => !!(g.miss.length || g.need.length || g.ruleMsg);
+function paintSave() { const b = V && document.querySelector(".savebar [data-act=save]"); if (b) b.classList.toggle("pale", blocked(formGaps(readDraft()))); }
+function saveDraft() {
+  const d = readDraft(), A = ACTIONS[V.action], { miss, need, ruleMsg } = formGaps(d, A);
+  if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
+  if (need.length) {
+    const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. A substantive interaction needs a next step and its due date.`;
+    formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that a substantive interaction needs a next step and its due date, ask what it is and when it's due, then call the draft tool again.`);
+    return;
+  }
   if (ruleMsg) {
     formErr(ruleMsg[1], "f_" + ruleMsg[0]);
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but ${ruleMsg[2]}, then call the draft tool again.`);

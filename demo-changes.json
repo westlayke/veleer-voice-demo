@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 10:30 AM",
+        "change": "Preview: on every form, Save looks pale (light blue) until everything the form needs is filled in, including a next step where one is required and rules such as a reason for a declined ask, then turns dark blue. A pale Save can still be tapped: it marks the missing fields and goes to the first one, as before.",
+        "area": "Forms",
+        "requestedBy": "Carverhill",
+        "why": "Can we make it so that save button is not active (active = dark blue with white letters) until mandatory fields are filled in on a form?"
+      },
+      {
         "date": "Dec 13, 8:54 AM",
         "change": "Live: the Dec 13, 8:36 AM ET preview: the Contact record's next-step button (Log interaction, Set capacity rating, Create opportunity, then the open opportunity's own button) and Details always open on the Contact and the Opportunity, showing every setting.",
         "area": "Go live",
