@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 13, 12:35 PM",
+        "change": "Live: the Dec 13, 12:29 PM ET preview: no bug icon at the top of forms; Bug report stays under the + menu.",
+        "area": "Go live",
+        "requestedBy": "Carverhill",
+        "why": "If tests pass move to live"
+      },
+      {
         "date": "Dec 13, 12:29 PM",
         "change": "Preview: the bug icon is gone from the top right of every form; Bug report stays under the + menu (Something wrong? > Bug report).",
         "area": "Look",

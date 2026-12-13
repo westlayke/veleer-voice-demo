@@ -555,7 +555,6 @@ body.voiceoff .vsec > [inert] { opacity: .45; filter: grayscale(1); } body.voice
 .bugctx summary { cursor: pointer; font-size: 13.5px; font-weight: 600; } .bugctx ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 /* Dec 12 bug fixes: New contact in the list heading; the form's bug icon; ⓘ notes; a form error under its field */
 .ph .phbtn { margin-left: auto; min-height: 0; align-self: center; }
-.bugx { display: flex; align-items: center; justify-content: center; } .bugx + .x { margin-left: 6px; }
 .finfo { border: 0; background: none; color: var(--brand); font-size: 17px; line-height: 1; padding: 4px 6px; cursor: help; vertical-align: middle; }
 .fld.info { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } .fld.info > .tg { width: auto; flex: 0 1 auto; } .fld.info > .finote { flex-basis: 100%; }
 .finote { margin-top: 4px; line-height: 1.4; } /* with .left's note box */

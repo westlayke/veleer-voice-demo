@@ -317,7 +317,7 @@ function draftHTML() {
   const sub = V.action === "contact" ? `Contact · added by ${OFFICER}` : V.action === "editContact" ? esc(nameOf(V.target.contact)) : V.action === "opportunity" ? `For ${esc(nameOf(V.target.contact))}` : V.action === "task" ? `For ${esc(nameOf(V.target.contact))}${V.target.opp ? " · open opportunity " + esc(V.target.opp.name) : ""}` : (V.target.contact ? esc(nameOf(V.target.contact)) + (V.target.opp ? " · " + esc(V.target.opp.name) : "") : esc(V.target.opp ? V.target.opp.name : ""));
   const dupe = V.action === "contact" ? `<div id="dupe">${dupeInner(d)}</div>` : "";
   return `<div class="grab"></div>
-  <div class="sh"><div style="min-width:0">${typed && A.plain ? "" : typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button type="button" class="x bugx" data-act="bug" aria-label="Report a bug" title="Report a bug">${ICON(BUG_ICON, 18)}</button><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="sh"><div style="min-width:0">${typed && A.plain ? "" : typed ? `<div class="vh">${V.action === "editContact" ? "Change and save" : "Fill in and save"}</div>` : `<div class="vh">${mic(15)} Draft from voice · check and save</div>`}<h3>${esc(A.heading || A.title)}</h3><div class="s">${sub}</div></div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="sb">
     ${G.live || typed ? "" : `<button type="button" class="vfill vc" data-act="voicefill">${mic(16)} Continue by voice</button>`}
     ${A.plain ? "" : `<div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}</div>`}
@@ -441,7 +441,6 @@ function formClick(e) {
   else if (a.dataset.act === "chipx") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); list.splice(+a.dataset.i, 1); d[k] = Array.isArray(d[k]) ? list : list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "ppadd") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); if (!list.includes(a.dataset.v) && list.length < PEOPLE_MAX) list.push(a.dataset.v); d[k] = list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
-  else if (a.dataset.act === "bug") bugForm(); /* over the form, which stays as it is (Carverhill, Dec 12) */
   else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
 }
 /* Status decides the rest: Held shows the interaction report, Planned hands over to Schedule a meeting (Google Calendar) */
