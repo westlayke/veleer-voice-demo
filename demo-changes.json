@@ -2,7 +2,7 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
-        "date": "Dec 13, 2:40 PM",
+        "date": "Dec 13, 2:25 PM",
         "change": "Preview: when the phone keeps the mic muted for 5 s with the app in view and its sound back (a headset glitch), the screen shows \"Mic reconnecting…\" with a toast, the phone says \"Mic reconnecting. One moment.\" (new recording, same phone voice as the other status lines) and starts the mic afresh, once per call, instead of waiting 45 s. Under an iOS system alert (no focus) the 45 s wait stands.",
         "area": "Voice",
         "requestedBy": "Carverhill",
