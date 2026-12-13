@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
       {
+        "date": "Dec 12, 11:50 PM",
+        "change": "Preview: the Opportunity header no longer has Edit; a small Edit sits on the People and details panel instead (it still says editing isn't in the proof of concept yet). Interaction rows no longer carry their own Edit button: tapping a row opens it (type, date, status, substantive, outcome, notes) with Edit inside; a note or an ask made opens without Edit.",
+        "area": "Opportunity and Contact records",
+        "requestedBy": "Carverhill",
+        "why": "Is there a reason to have an edit button on the opportunity? ... and why is there an edit button in the interactions section?"
+      },
+      {
         "date": "Dec 12, 11:42 PM",
         "change": "Live: the Dec 12, 11:26 PM ET preview: the participants picker waits for 2 letters and shows up to 8 matches, staff first; the greyed \"Attachments come with the CRM build\" line on Plan the ask; required fields red only after a Save tap or when left empty, on every form.",
         "area": "Go live",

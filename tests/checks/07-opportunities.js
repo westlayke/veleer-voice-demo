@@ -433,6 +433,12 @@ test("Contact (Carverhill, Dec 12): Opportunities and Asks, pledges and gifts co
   const n = await p.evaluate(() => { const b = document.querySelector("main .showall"); return { rows: b.closest(".panel").querySelectorAll(":scope > .row").length, label: b.textContent }; });
   ok(n.rows >= 10 && n.label === "Show the latest 5", "Show all didn't open the rest: " + JSON.stringify(n));
 });
+test("Opportunity (Carverhill, Dec 12): no Edit in the header; Edit sits on the People and details panel", async (p) => {
+  await signIn(p);
+  await p.evaluate(() => { const d = window.__demo.state, c = d.contacts.find(x => x.last === "Abernathy"); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }); await p.waitForTimeout(300);
+  ok(await p.locator("main .hero [data-act2=oppedit], main .hero .editbtn").count() === 0, "the Opportunity header still has Edit");
+  ok(await p.evaluate(() => { const b = document.querySelector("main [data-act2=oppedit]"); return !!b && /People and details/.test(b.closest(".ph").textContent); }), "no Edit on the People and details panel");
+});
 test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list, greyed when it doesn't fit the stage", async (p) => {
   await signIn(p);
   const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);

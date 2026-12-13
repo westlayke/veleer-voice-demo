@@ -230,7 +230,10 @@ test("Edit a saved meeting, task and planned ask, by tapping and by voice; recor
   ok(r.ok === false && /Chief Gift Officer/.test(r.error), "a recorded ask could be edited: " + JSON.stringify(r).slice(0, 160));
   // meeting, typed: Ruth's latest report
   await tab(p, "Contacts"); await p.tap("text=Abernathy, Ruth"); await p.waitForTimeout(300);
-  await p.tap("[data-form=editInteraction] >> nth=0"); await p.waitForTimeout(300);
+  ok(!(await p.$("main .rowedit[data-form=editInteraction]")), "an interaction row still has its own Edit button");
+  await p.tap("main [data-iopen] >> nth=0"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#icTitle") && /Held/.test(await p.textContent(".hmodal")), "tapping an interaction row did not open it");
+  await p.tap("#icEdit"); await p.waitForTimeout(300); /* Edit inside the opened interaction (Carverhill, Dec 12) */
   await p.fill("#f_summary", "Edited summary for the test."); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   st = await state(p); const ruth = st.contacts.find(c => c.first === "Ruth");
   ok(st.interactions.some(i => i.contactId === ruth.id && i.summary === "Edited summary for the test."), "typed meeting edit not saved");
