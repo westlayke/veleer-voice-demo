@@ -24,6 +24,19 @@ test("Older saved data is upgraded once, in order, and newer data is left alone"
   ok(a.response === "Yes", "data at the latest version should not be upgraded again, got " + a.response);
 });
 
+test("Check-on-the-answer tasks saved under the 30-day rule move to 14 days after the ask, with no upgrade failing (Dec 14)", async (p) => {
+  const warns = []; p.on("console", m => { if (/Data upgrade \d+ failed/.test(m.text())) warns.push(m.text()); });
+  await signIn(p);
+  await p.evaluate(() => { const S = JSON.parse(JSON.stringify(window.__demo.state)); S.dataVersion = 7;
+    const o = S.opps.find(o => o.asks && o.asks.length); o.asks[0].askedOn = "2026-12-01"; localStorage.setItem("__t_oid", o.id);
+    S.tasks.unshift({ id: "t-askcheck", contactId: o.contactId, oppId: o.id, text: "Check on the answer to the $5,000 ask", askCheck: true, due: "2026-12-31", done: false });
+    localStorage.setItem("veleer-voice-demo-v1", JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700);
+  const t = (await state(p)).tasks.find(x => x.id === "t-askcheck");
+  ok(!warns.length, "a data upgrade failed: " + warns.join(" | "));
+  ok(t && t.due === "2026-12-15", "the check-on-the-answer task should be due 14 days after the ask (2026-12-15), got " + (t && t.due));
+});
+
 test("Entities saved under their old names (\"C.A. Idaho C4\") take the new short names, in records and texts (Dec 9)", async (p) => {
   await signIn(p);
   await p.evaluate(() => { const S = JSON.parse(JSON.stringify(window.__demo.state)); S.dataVersion = 8;

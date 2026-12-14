@@ -434,7 +434,7 @@ const contactById = (id) => S.contacts.find(c => c.id === id);
 const oppById = (id) => S.opps.find(o => o.id === id);
 const nameOf = (c) => c ? `${c.first} ${c.last}` : "";
 const openOpp = (cid) => S.opps.find(o => o.contactId === cid && o.stage !== "Closed");
-const latestAsk = (o) => o && o.asks.length ? o.asks[0] : null;
+function latestAsk(o) { return o && o.asks.length ? o.asks[0] : null; } /* a declaration, not a const: the data upgrades above run before this line (upgrade 8 failed on new phones, Dec 14) */
 const askedOf = (o) => { const a = latestAsk(o); return a && a.status !== "Planned" ? a.amount : 0; };
 const agreed = (a) => !!a && (a.status === "Accepted" || /Agreed/.test(a.status));
 const subCount = (c) => S.interactions.filter(i => i.contactId === c.id && i.substantive).length;

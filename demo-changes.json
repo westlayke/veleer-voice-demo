@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 14, 7:31 AM",
+      "change": "Preview: fixed a phone data upgrade that failed in the background (it moves \"Check on the answer\" tasks to 14 days after the ask); it called a helper before the page had defined it. New check for it.",
+      "area": "Data",
+      "requestedBy": "Carverhill",
+      "why": "Yes fix the data upgrade bug"
+    },
+    {
       "date": "Dec 13, 10:18 PM",
       "change": "Preview (no change in what you hear): three tidy-ups in the voice code. One shared \"line playing now\" helper for the talked-over question and the read-back talk-over; the \"Mic reconnecting\" wait now runs inside the muted-mic check; the early mic restart and the 45 s restart share one once-per-call record instead of two flags.",
       "area": "Voice",
