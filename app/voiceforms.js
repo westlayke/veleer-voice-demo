@@ -8,6 +8,8 @@ const dueSaid = (s) => s.own ? `due on ${fmtDate(s.due)} as you said` : `due in 
 const FOLLOW_Q = (t) => { const s = followUpSuggestion(t); return `An ask that's still waiting for an answer needs a follow-up task, which becomes a Task for you. I suggest "${s.text}", ${dueSaid(s)}. Shall I use that, yes or no?`; }; /* a yes-or-no decision like every other app question (Carverhill, Oct 30: "Use that" wasn't taken as a yes) */
 const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is it due?`; /* after a no to the suggestion: the officer's own words and date */
 // the officer's answer to the suggested follow-up task: "yes" when a short answer that isn't a no (the rule every yes-or-no question uses), "no" on a no, else null (not answered yet)
+/* "Save it" after a save is still about that form, never a yes to the step offered after it (5:34 PM call, Oct 31; 3:47 PM call, Dec 13) */
+const stepAnswer = (t) => /\bsave\b/i.test(String(t)) ? null : followAnswer(t);
 const followAnswer = (last) => { if (!last) return null; const t = String(last).toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); if (/^(no|nope|nah)\b/.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return "no"; return appYes(last) ? "yes" : null; };
 const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
@@ -248,9 +250,11 @@ function nextStepNo(text) {
 // Ara's own yes-or-no question that the officer's words answer, with what each answer means (Carverhill, Oct 31: Ara, not the app, follows the
 // answer, so the guidance names the question and both branches; Patient Pat's 20-machine run: "The officer just said: Yes. Answer that now"
 // gave no hint what the yes was for, and 31% of the "are you there?"s came after such a reply)
-function yesNoPending() {
-  const r = G.recent || []; let i = r.length - 1; while (i >= 0 && r[i].startsWith("Officer: ")) i--; if (i < 0) return null;
-  const line = r[i].replace(/^[^:]+: /, "").trim(), q = lastQuestionOf(line); if (!/\?$/.test(q)) return null;
+function yesNoPending(given) { /* given: a line to judge; else the question the officer talked over (heard.js talkedOver), else the last line said */
+  let line = given || "";
+  if (!line) { const r = G.recent || []; let i = r.length - 1; while (i >= 0 && r[i].startsWith("Officer: ")) i--; line = i < 0 ? "" : r[i].replace(/^[^:]+: /, "");
+    const o = typeof openQ === "function" && openQ(); if (o && !/\?\s*$/.test(line.trim())) line = o.line; /* a newer question wins; a line without one (Ara's "Saving Kyle now.") doesn't */ }
+  line = String(line).trim(); if (!line) return null; const q = lastQuestionOf(line); if (!/\?$/.test(q)) return null;
   if (/do that now(, yes or no)?\?$/i.test(q)) { /* the step offer after a save; an "already saved" re-ask doesn't name the step, the saved line does */
     const offer = /next step|next on your list/i.test(line) ? line : (G.lastSaved && G.lastSaved.nextLine) || line, step = offer.replace(/\s*Do you want to do that now(, yes or no)?\?\s*$/i, "").replace(/^That was already saved\.\s*/i, "").trim();
     return { kind: "step", q, step, yes: `That is a yes to this step: "${step}". Open that step now by calling its tool (never save_form), with no question first; the app asks the first question.`, no: `That is a no to that step: don't open it. If they named something else, do that; otherwise ask what they'd like to do.` }; }
@@ -263,7 +267,7 @@ function yesNoPending() {
 }
 // the guidance for a reply to the officer's yes or no, and the watch that checks the reply follows it (one firmer nudge, never an app re-ask)
 function answerGuide(heard) {
-  const p = yesNoPending(), a = p ? followAnswer(heard) : null; if (!p || !a) return "";
+  const p = yesNoPending(), a = p ? (p.kind === "step" ? stepAnswer(heard) : followAnswer(heard)) : null; if (!p || !a) return "";
   const g = `The officer just said "${String(heard).trim()}", answering your question "${p.q}". ${a === "yes" ? p.yes : p.no}`;
   if (p.kind === "list") { act("step", `The officer said ${a} to hearing what's next on the list`); if (a === "yes") sayWatch(p.say, g); guide(g); return g; } /* Ara doesn't know the list: the app hands it to her */
   if (p.kind !== "other") checkStart("ynWatch", { what: p.kind, ans: a, step: p.step || "", guide: g, heardN: G.heardN || 0 });
@@ -467,12 +471,18 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
     // the officer has said something since the save: they heard the save line, so it is never said again (7:41 PM call, Oct 29: a late save_form 16 s after
     // the save re-said the next step)
     const spokeSince = recentSave && G.lastHeard && (G.lastHeard.at > G.savedAt + HF_YES_AGAIN_MS || (G.forceStartAt > G.savedAt && G.lastHeard.at > G.forceStartAt + LINE_HEARD_MS) || (G.lastBotAt > G.savedAt && G.lastHeard.at > G.lastBotAt && new RegExp(NEXT_Q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$").test(String(G.lastBot || "").trim()))) ? G.lastHeard : null; /* said after the save line began playing: an answer to it, not the saving yes heard again */
-    if (spokeSince) { const bot = String(G.lastBot || G.savedByWordsLine || "").trim(), nextQ = new RegExp(NEXT_Q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$").test(bot), saveWords = /\bsave\b/i.test(spokeSince.text), yes = appYes(spokeSince.text) && !saveWords; /* "Save it" after a save is still about that form, never a yes to the next step (5:34 PM call, Oct 31: it opened the interaction report) */
+    if (spokeSince) { const bot = String(G.lastBot || G.savedByWordsLine || "").trim(), nextQ = new RegExp(NEXT_Q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$").test(bot), saveWords = /\bsave\b/i.test(spokeSince.text), yes = stepAnswer(spokeSince.text) === "yes"; /* "Save it" after a save is still about that form, never a yes to the next step (5:34 PM call, Oct 31: it opened the interaction report) */
       guardFired("late save_form after the save, officer had spoken", `"${spokeSince.text}" ${nextQ ? "to the next-step question" : "since the save line"}`);
+      /* the words that came with the refused save presume it ("Saving Kyle now." on the 3:47 PM call, Dec 13, over the open question): never heard */
+      const o = openQ(), deferred = saveWords && o && Date.now() - o.askedAt < 2 * OPEN_Q_GAP_MS, reask = saveWords && !deferred && (o || nextQ);
+      const about = `That form was already saved (${G.savedLine}) and closed. The officer's "${spokeSince.text}" was about that form, not an answer to`;
+      if (saveWords && G.bot) { stopResp(G.respSeq); act("step", `Ara's words with the refused save are dropped, not heard ("${String(G.bot).slice(0, 60)}")`); }
       toolReply(callId, { ok: true, saved: true, already: true, note: nextQ && yes ? `That form was already saved (${G.savedLine}) and closed; nothing to save. The officer's "${spokeSince.text}" answers the app's question "${bot.replace(/^.*?(The next step in the process)/, "$1")}": a yes to the next step. Open that step now with its tool. Don't say the save line again.`
         : yes && G.lastSaved && G.lastSaved.nextLine ? lateYesNote() /* a yes with her last line gone (10:36 AM call, Oct 30: Ara answered "What's next?"): it was already saved, the next step is said again */
-        : saveWords ? `That form was already saved (${G.savedLine}) and closed. The officer's "${spokeSince.text}" was about that form, not an answer to the next step. Say nothing and open nothing; wait for the officer.`
-        : `That form was already saved (${G.savedLine}) and closed; the officer heard it. Don't say it again. Answer their last words instead: "${spokeSince.text}"` }, !saveWords); return; }
+        : deferred ? `${about} "${o.q}", which they talked over. The app has asked you separately to ask it again: do only that, once.`
+        : reask ? `${about} this question, which is still open: "${o ? o.line : lastQuestionOf(bot)}". Say in a few words that it's already saved, then ask that question again in your own words, ending with "yes or no?". Open nothing.`
+        : saveWords ? `${about} the next step. Say nothing and open nothing; wait for the officer.`
+        : `That form was already saved (${G.savedLine}) and closed; the officer heard it. Don't say it again. Answer their last words instead: "${spokeSince.text}"` }, !saveWords || !!reask); return; }
     if (G.savedByWords && Date.now() - G.savedByWords < SAVE_ECHO_MS) { guardFired("save_form within 8 s of a save by words");
       toolReply(callId, { ok: true, saved: true, already: true, said: G.savedByWordsLine, note: `The app already saved it on the officer's yes (${G.savedLine}) and said so itself. Say nothing; wait for the officer.` }, false);
       return; } /* the yes was taken from the officer's words (hfYesHeard) */

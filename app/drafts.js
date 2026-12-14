@@ -458,7 +458,7 @@ function askSwitch(on) {
   const d = readDraft(), keep = {}; ASK_SHARED.forEach(k => { if (d[k] != null) keep[k] = d[k]; });
   const action = on ? "ask" : "interaction";
   if (!on) Object.assign(keep, { status: "Held", substantive: true });
-  V = Object.assign({}, V, { action, data: prefill(action, keep, V.target), fromVoice: new Set() }); renderOverlay();
+  V = Object.assign({}, V, { action, data: prefill(action, keep, V.target), fromVoice: new Set() }); smSend("Q_CLOSE"); /* another form: its open question ends */ renderOverlay();
 }
 ["overlay", "app"].forEach(id => document.getElementById(id).addEventListener("click", formClick));
 // while Ara saves hands-free, what's wrong with the form goes back in her tool reply instead of as a notice

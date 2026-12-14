@@ -54,15 +54,41 @@ function heardProblem(r) {
   return "";
 }
 const heardWords = (r) => `${r.audioS.toFixed(1)} s of voice audio, speaker level ${r.out.toFixed(3)}, mic heard ${r.echo.toFixed(3)} while it played, sound ${r.state}`;
-// at the end of a line Ara said: keep its readings, and check them once it should have finished playing
-function lineHeard(text) {
-  const rec = { text, at: Date.now(), resp: G.respSeq, audioS: (G.audioSamples || 0) / 24000, out: G.outPeak || 0, echo: G.echoPeak || 0, state: G.ctx ? G.ctx.state : "none", left: playingLeft() };
+// at the end of a line Ara said (status: the reply's, "cancelled" when it was stopped): keep its readings, and check them once it should have finished playing
+function lineHeard(text, status) {
+  const rec = { text, at: Date.now(), resp: G.respSeq, heardN: G.heardN || 0, audioS: (G.audioSamples || 0) / 24000, out: G.outPeak || 0, echo: G.echoPeak || 0, state: G.ctx ? G.ctx.state : "none", left: playingLeft() };
   /* a line with no sound has nothing left to play, but the officer can't have heard it: words count as an answer only once it would have finished (5:34 PM call, Oct 31: "Save it." 1.4 s after a soundless next-step line was taken as the answer) */
   rec.sayS = rec.audioS < 0.3 ? String(text).trim().split(/\s+/).length / 2.6 : 0; /* how long it would have taken to say */
+  if (replyFate() === "app") { rec.app = true; rec.line = G.lastForcedText || text; rec.from = G.forceStartAt || rec.at; rec.cut = status === "cancelled" && !(speechAt() > rec.from) && !((G.cancelAt || 0) >= rec.from); } /* the app's own line; cut: the service stopped it, not the officer */
   G.lastLine = rec; G.outPeak = 0;
-  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; rec.out = Math.max(rec.out, G.outPeak || 0); rec.state = G.ctx ? G.ctx.state : "none";
+  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; if (rec.cut) { cutLine(rec); return; } /* said again, or stood down: either way the no-sound repair and the heard-line flags are not for a cut line */ rec.out = Math.max(rec.out, G.outPeak || 0); rec.state = G.ctx ? G.ctx.state : "none";
     const prob = heardProblem(rec); if (prob) { act("step", `${/^no voice audio/.test(prob) ? "(no sound) " : ""}Ara's line may not have been heard: ${prob} ("${text.slice(0, 80)}")`); vlog("not heard? " + prob); if (/^no voice audio|^the phone produced no sound/.test(prob) && rec.state === "running") silentLine(rec); }
-    else { G.silentAgain = null; if (rec.audioS >= AUDIO_MIN_S) { G.audioEver = true; lineSaid(text); } } }, Math.max(0, rec.left * 1000) + SILENT_JUDGE_MS);
+    else { G.silentAgain = null; smSend("CUT_SAID", { line: null }); if (rec.audioS >= AUDIO_MIN_S) { G.audioEver = true; lineSaid(text); openAsked(rec); } } }, Math.max(0, rec.left * 1000) + SILENT_JUDGE_MS);
+  if (!rec.app && status !== "cancelled") smSend("FLOOR_FREE"); /* a line of Ara's came after the app's: the app's no longer holds the floor */
+}
+// One voice at a time (Carverhill, Dec 13 1:17 PM call: three times Ara's "Great." or "Saving." came on top of the app's next-step question and he heard
+// neither, then 20 s of silence). The app's own line holds the floor while its sound is still playing on the phone; a reply Ara starts in that time, unasked, is
+// dropped unheard (voice.js), unless its words turn out to be the app's line itself (its late or sounded copy). The officer speaking frees the floor at once.
+// The floor itself is the state machine's (machine.js: APP_LINE when a reply is done and confirmed as the app's line, which differs from
+// G.respForcedSeq, set when a reply is first taken for it); this adds how long the line holds it.
+const appLine = () => { smSend("REPLY_FATE", { seq: G.respSeq, fate: "app" }); smSend("APP_LINE"); };
+const floorHeld = () => { const r = G.lastLine; if (floorState() !== "app" || !r || !r.app || !G.live || speechAt() > r.from) return false;
+  if (r.audioS >= AUDIO_MIN_S || r.text.trim().split(/\s+/).length < 2 || !(G.audioEver || G.soundEver)) return playingLeft() > 0; /* still playing on the phone; a soundless line holds it only where the no-sound repair runs (silentLine) */
+  return Date.now() < r.at + (r.sayS || 0) * 1000 + SILENT_JUDGE_MS || !!(G.silentWait && G.silentWait.rec === r); }; /* came without sound: held until it is judged and its repair is done (1:47 PM call, Dec 13) */
+// the words so far are the start of the line (or the line the start of them): the same line, however much of it has come
+const lineStart = (said, want) => !!said && !!want && (want.startsWith(said.slice(0, 40)) || said.startsWith(want.slice(0, 40)));
+// the voice service cut the app's line off and the officer didn't: the app says it again, once. Only words of the officer's or a reply they heard move the
+// talk on: a copy of their last words and the reply it set off, dropped as a collision, don't (Carverhill's 4:23 PM call, Dec 13: the copied "Yes." cut the
+// next-step question before any sound, the dropped reply was taken as moving on, and 13 s of silence followed).
+function cutLine(rec) {
+  /* speech since the line counts unless the only words it brought were the service's copy or noise (a transcript still to come counts) */
+  const spoke = answeredAfter(rec) || officerSpeaking() || (speechAt() > rec.from && (heardSince(rec) || !((G.wordsAt || 0) > speechAt())));
+  const moved = G.forced || G.pendingForce || heardResp() > rec.resp || (G.respSeq !== rec.resp && !respDropped()); /* a newer reply not dropped, sounded yet or not */
+  if (spoke || moved) { act("step", `Collision: the app's line was cut off, but ${spoke ? "the officer spoke" : "the app has moved on"}: not said again`); return; }
+  if (cutSaid() === sameWords(rec.line)) { smSend("CUT_SAID", { line: null }); act("step", `Collision: the app's line was cut off again: left for Ara to carry on ("${rec.text.slice(0, 60)}")`); return; }
+  smSend("CUT_SAID", { line: sameWords(rec.line) }); G.lastBot = ""; /* else the repeat is cut as a doubled reply */ watchOff("the app says its cut-off line again");
+  act("step", `Collision: the voice service cut the app's line off after ${rec.audioS.toFixed(1)} s of sound: the app says it again, once ("${rec.line.slice(0, 60)}")`);
+  forceSay(rec.line, undefined, undefined, 0, true);
 }
 // a line counts as said only here, once it was heard with sound (Carverhill, Oct 30 4:50 PM call: the A to E ranges came as text only, and the
 // next rating question was the short "A to E?"): the once-per-call flags are set from the heard line, never when a line is built or sent
@@ -74,6 +100,7 @@ function lineSaid(text) {
 }
 // the officer answered the line: only a new utterance of theirs after the line would have finished playing counts (the service transcribes the same
 // words two or three times over a few seconds; on the 4:50 PM call a late copy of "No." to the question before made the resend stand down)
+const heardSince = (rec) => (G.heardN || 0) > rec.heardN; /* words of the officer's since the line (the service's copies and noise don't count) */
 const answeredAfter = (rec) => !!(G.lastHeard && !G.lastHeard.repeat && G.lastHeard.at > rec.at + Math.max(rec.left, rec.sayS || 0) * 1000);
 // her line came with words but no sound (Carverhill, Oct 28: 33 s of silence until "are you there?"): the phone says "Ara's taking a moment", then asks for the line again,
 // once; a second silent copy means the line is dead and the phone reconnects. Only once a line of hers has been heard in this call (a typed test sends no audio).
@@ -87,7 +114,7 @@ function silentLine(rec) {
   const w = { rec, at: Date.now() }; G.silentWait = w;
   w.resend = setTimeout(() => { if (!G.live || G.silentWait !== w) return; G.silentWait = null; if (answeredAfter(rec)) { act("step", "Ara's line came without sound, but the officer answered after it: the resend stands down"); return; }
     const same = (t) => typeof sameWords === "function" && t && sameWords(t) === sameWords(rec.text);
-    if (G.respSeq !== rec.resp || playingLeft() > 0 || araSounding() || same(G.forced && G.forced.text) || same(G.pendingForce)) { act("step", "Ara's line is being said again already: the phone's resend stands down"); return; } /* 10:05 AM call: the app's own copy was already on its way */
+    if ((G.respSeq !== rec.resp && replyFate() !== "over") || G.lastLine !== rec || playingLeft() > 0 || araSounding() || G.forced || same(G.pendingForce)) { /* a reply dropped over the line (one voice at a time) leaves the resend armed */ act("step", "Ara's line is being said again already: the phone's resend stands down"); return; } /* 10:05 AM call: the app's own copy was already on its way */
     const own = typeof sameWords === "function" ? sameWords(rec.text) === sameWords(G.lastForcedText || "") : rec.text === G.lastForcedText; G.lastBot = ""; /* else the resend is cut as a doubled reply */ /* the transcript's trailing space made every app line "not own" (diagnostic run, Oct 30): the resend went as a reply request the service never answered, and the line reconnected */
     act("step", `No sound for Ara's line in ${Math.round((Date.now() - rec.at) / 1000)} s: asked for it again, once (a late copy of either telling is cut)`); G.resend = { text: rec.text, at: Date.now(), seq: G.respSeq, resp: 0, firstAudio: 0, viaForce: own };
     if (own) forceSay(rec.text, undefined, undefined, 0, true); else askReply(`Your last line reached the officer as text only, with no sound. Say it again now, word for word: "${rec.text}"`); }, SILENT_RESEND_MS);
@@ -96,6 +123,43 @@ function silentLine(rec) {
 function silentSoundArrived(text) {
   const w = G.silentWait; if (!w || sameWords(w.rec.text) !== sameWords(text)) return;
   clearTimeout(w.resend); G.silentWait = null; G.silentAgain = null; act("step", `The sound for Ara's line arrived ${((Date.now() - w.rec.at) / 1000).toFixed(1)} s after the words: nothing asked again`);
+}
+// A yes-or-no question the officer talked over stays open until they answer it (Carverhill, Dec 13 3:47 PM call: "Save it" and a "David" from the room came
+// a second into the app's "...create an opportunity? Yes or no?", the speaker stopped, Ara's "Saving Kyle now." followed and the question never came back;
+// his rule, 3:58 PM: the speaker stops, and anything that still needs your answer comes back). Any speaker, the app or Ara; only yes-or-no questions,
+// whose answers the app can judge (followAnswer). A new form replaces it (openForm); "Are you there?" has Ara ask it again (voice.js).
+const OPEN_Q_ASKS = 2, OPEN_Q_GAP_MS = 4000; /* asked again at most twice, never twice within 4 s (the service sends one utterance two or three times) */
+function talkedOver() {
+  if (!(playingLeft() > 0)) return;
+  const r = G.lastLine, line = r && Date.now() < r.at + r.left * 1000 ? (r.line || r.text) : araSounding() ? String(G.bot || "") : "";
+  const p = openQFor(line); if (p) act("step", `Talked over: the officer started speaking before the end of "${p.q}": the speaker stops, and the question stays open until they answer it`);
+}
+// the open question (the state machine's question part), while it still stands: words came after it (a start of sound that was only noise opens
+// nothing) and no newer question has been said; the machine ends it on a new form, the end of its form, OPEN_Q_MAX_MS or the call's end
+const OPEN_Q_MAX_MS = 90000;
+function openQ() {
+  const o = questionNow(); if (!o) return null;
+  if (G.lastBotAt > o.at && /\?\s*$/.test(String(G.lastBot || "").trim()) && sameWords(G.lastBot) !== sameWords(o.line)) { smSend("Q_CLOSE"); return null; }
+  return o.heard ? o : null;
+}
+// a yes-or-no line becomes the open question (not a list question, not the one already open); returns the pending question it opened
+function openQFor(line) {
+  const p = line ? yesNoPending(line) : null; if (!p || p.kind === "list") return null;
+  const o = questionNow(); if (o && o.line === line) return null;
+  smSend("Q_OPEN", { q: { q: p.q, kind: p.kind, line } }); return p;
+}
+// a yes-or-no question heard to its end with no form open is open too, until answered (4:23 PM call: "Did you save the prior form?" was answered and the
+// next-step question never came back). In a form, only a talked-over one: the form's own questions follow their own rules.
+function openAsked(rec) { if (!formNow() && !answeredAfter(rec) && !heardSince(rec)) openQFor(rec.line || rec.text); }
+function openQHeard(text, took) {
+  if (questionNow()) smSend("Q_HEARD"); const o = openQ(); if (!o || !G.live || (G.lastHeard && G.lastHeard.repeat)) return;
+  const a = o.kind === "step" ? stepAnswer(text) : followAnswer(text); if (took) { if (a) smSend("Q_CLOSE"); return; } /* a command the app took: closes the question only if it answers it */
+  if (a) { smSend("Q_CLOSE"); act("step", `The officer answered the open question (${a}: "${o.q}")`); return; }
+  if (HEARD_WORDS.test(text) || Date.now() - o.askedAt < OPEN_Q_GAP_MS) return; /* "Are you there?" asks it again itself */
+  if (o.asks >= OPEN_Q_ASKS) { smSend("Q_CLOSE"); act("step", `The open question was asked again ${OPEN_Q_ASKS} times without an answer: left to the officer ("${o.q}")`); return; }
+  smSend("Q_ASKED");
+  act("step", `Not an answer to the open question ("${String(text).trim().slice(0, 40)}"): Ara asks it again (${o.asks + 1} of ${OPEN_Q_ASKS}): "${o.q}"`);
+  guide(`The officer hasn't answered this question yet: "${o.line}" (their words now: "${String(text).trim()}"). If their words ask something, answer it in a sentence; if they ask you to do something, do that and nothing more. Otherwise, or after your answer, ask the question again in your own words, ending with "yes or no?". Never save or open anything for this question.`);
 }
 // the officer asks whether Ara is there: log what the phone knows about her last line, wake the sound if it's paused, and have her say it again
 function heardAsk(text) {

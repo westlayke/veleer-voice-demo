@@ -1,188 +1,195 @@
 {
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
-      {
-        "date": "Dec 13, 5:09 PM",
-        "change": "Preview (no change in what you hear): the one-voice rule's pieces now live in the app's one state machine instead of loose flags: who holds the floor (the app's line or no one), what became of each of Ara's replies (the app's own line, dropped over it, heard), the cut-off line said again once, and the question still waiting on the officer's yes or no (closed when answered, given up, a form opens, closes or is saved, after 90 s, or at the call's end). Two small differences: a noise over the app's line no longer counts as the officer speaking, so a line the service cut off is still said again; and a voice field filled in a form no longer closes a talked-over question.",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "Are these all new cases we are hitting for the first time today? Why so many issues- has ara's behavior changed? (the floor rule's flags had grown edge cases); \"Yes\" to simplifying them into one state"
-      },
-      {
-        "date": "Dec 13, 4:56 PM",
-        "change": "Preview: when the voice service cuts the app's question off before any sound (its copy of the officer's \"Yes.\" set off a reply), the app now says the question again in full, once. Only the officer speaking or a reply they actually hear counts as moving on; a copy and a dropped reply don't. A yes-or-no question heard in full with no form open now stays open too: if the officer asks something else (\"Did you save the prior form?\"), Ara answers and then asks the question again, at most twice.",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "Look at the last log. There is still some issue where Ara is not prompting to take the next step. Have we introduced a regression? (4:23 PM call: the next-step question was cut before any sound, 13 s of silence until \"are you there?\"). \"Yes\""
-      },
-      {
-        "date": "Dec 13, 4:18 PM",
-        "change": "Preview: a yes-or-no question the officer talks over stays open until they answer it. Their voice stops the speaker (as before); if their words aren't a yes or no (\"Save it\" after a save, a voice in the room), Ara asks the question again in her own words, at most twice; a new request or form replaces it, and a newer question wins. \"Are you there?\" has Ara ask the open question again instead of repeating her last line. Ara's words that come with a save the app refuses as already done (\"Saving Kyle now.\") are dropped unheard.",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "Bug is still there, check the log (3:47 PM call: his \"Save it\" and a voice in the room came a second into the next-step question, Ara said \"Saving Kyle now.\" and the question never came back). \"If I talk over a speaker, what should happen with the words that speaker is saying?\" \"Yes build it\""
-      },
-      {
-        "date": "Dec 13, 3:07 PM",
-        "change": "Preview: the one-voice rule no longer silences the app's own next-step question. A short reply of Ara's (\"Confirmed.\") is no longer taken for the app's line; a reply that starts over the app's line is held until its words decide (the app's own line plays from its start, Ara's filler is dropped); an app line that came without sound holds the floor until its no-sound repair has run, so \"Saving that.\" can't take its place.",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "Look at last log, it is as if Ara has stopped proposing we take the next step in the process (2:45 PM call: the 2:03 PM floor rule dropped the app's next-step question twice). \"Go ahead and fix it on preview\""
-      },
-      {
-        "date": "Dec 13, 2:25 PM",
-        "change": "Preview: when the phone keeps the mic muted for 5 s with the app in view and its sound back (a headset glitch), the screen shows \"Mic reconnecting…\" with a toast, the phone says \"Mic reconnecting. One moment.\" (new recording, same phone voice as the other status lines) and starts the mic afresh, once per call, instead of waiting 45 s. Under an iOS system alert (no focus) the 45 s wait stands.",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "Look at the most recent session log it is as if she could not hear me but could be issue with my headset please check ... Yes build on preview but have message say “mic reconnecting” so user has some clue (2:09 PM call: mic muted 45 s after a wired-headset glitch)"
-      },
-      {
-        "date": "Dec 13, 2:03 PM",
-        "change": "Preview: one voice at a time. While the app's own line is still playing, a reply Ara starts on her own is dropped unheard (any tool call in it still gets its answer) and doesn't take the line's place; the officer speaking frees the floor at once; a line the voice service cuts off is said again in full, once; every collision is logged as \"Collision: ...\".",
-        "area": "Voice",
-        "requestedBy": "Carverhill",
-        "why": "How on first scenario can you check that nothing from Ara can be said over top of words from the app ... like never let one party speak over the other? Feels like we need a generic solution - perhaps tracking state of who is speaking? (1:17 PM driveway call: three times Ara's \"Great.\"/\"Saving.\" came over the app's next-step question and he had to ask \"are you there?\")"
-      },
-      {
-        "date": "Dec 13, 12:35 PM",
-        "change": "Live: the Dec 13, 12:29 PM ET preview: no bug icon at the top of forms; Bug report stays under the + menu.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "If tests pass move to live"
-      },
-      {
-        "date": "Dec 13, 12:29 PM",
-        "change": "Preview: the bug icon is gone from the top right of every form; Bug report stays under the + menu (Something wrong? > Bug report).",
-        "area": "Look",
-        "requestedBy": "Carverhill",
-        "why": "Can you remove bug icon from top right of each screen, let's just leave it under the + sign icon"
-      },
-      {
-        "date": "Dec 13, 12:10 PM",
-        "change": "Live: the Dec 13, 11:43 AM ET preview: Save pale until a form has what it needs; Move to Cultivation as the stage button when ready; Next step and due starred on Record the ask unless Declined; no Outcome list reopening and no red from a next-step suggestion on Meeting or call; the next stage dashed wherever the blue button moves the record.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "Move all the changes on preview to live"
-      },
-      {
-        "date": "Dec 13, 11:43 AM",
-        "change": "Preview: the stage bar draws the next stage as a dashed circle whenever the blue button would move the record there, so dashes always mean one tap away: Cultivation when ready, Plan ask on + Add planned ask, Ask Made on Record the ask, Commit on Record pledge, Closed on Record gift, and Qualif. on a contact's Create opportunity. Nothing is dashed when the button doesn't move the stage (Log interaction before the criteria, Record the response). Same on the Contact's stage bar.",
-        "area": "Opportunities",
-        "requestedBy": "Carverhill",
-        "why": "When a contact is ready to move to cultivation, we show cultivation step in stage bar as broken circles. Should we adopt that ux convention for all stage moves?"
-      },
-      {
-        "date": "Dec 13, 11:12 AM",
-        "change": "Preview fix: on the Meeting or call form, ticking Substantive or choosing an Outcome no longer redraws the form, so the Outcome list no longer pops up again on an iPhone after a choice. The required stars on Next step and its due date still follow at once.",
-        "area": "Fix",
-        "requestedBy": "Carverhill",
-        "why": "When doing an interaction report and you check substantive, the outcome list redisplays after you select an outcome"
-      },
-      {
-        "date": "Dec 13, 11:12 AM",
-        "change": "Preview fix: tapping one of the next-step suggestions no longer leaves a red line beside the Next step box; it counts as typing, which clears the red.",
-        "area": "Fix",
-        "requestedBy": "Carverhill",
-        "why": "On that same part of the form the red line appeared next to the next step field when entering data in the field"
-      },
-      {
-        "date": "Dec 13, 10:41 AM",
-        "change": "Preview: on Record the ask, Next step and Next step due are starred as required whenever the response is anything other than Declined, and Save stays pale until they are filled. The save already refused to go through without them; Ara already asked for them. An officer's spoken no to setting a next step still skips it (Oct 30 rule). Record the response is unchanged: it adds its own follow-up tasks.",
-        "area": "Forms",
-        "requestedBy": "Carverhill",
-        "why": "On the record the ask form, can we make sure that if the outcome is anything other than declined, the next step and due date fields are mandatory?"
-      },
-      {
-        "date": "Dec 13, 10:41 AM",
-        "change": "Preview: when an opportunity in Qualification is ready for Cultivation (the Move to Cultivation? panel is showing), its stage button reads Move to Cultivation and moves it in one tap, instead of Log interaction. The contact's next-step button shows the same. The panel stays, with its ticks and Defer.",
-        "area": "Opportunities",
-        "requestedBy": "Carverhill",
-        "why": "Ended up in this state on a contact - shows log an interaction top left but move to cultivation below"
-      },
-      {
-        "date": "Dec 13, 10:30 AM",
-        "change": "Preview: on every form, Save looks pale (light blue) until everything the form needs is filled in, including a next step where one is required and rules such as a reason for a declined ask, then turns dark blue. A pale Save can still be tapped: it marks the missing fields and goes to the first one, as before.",
-        "area": "Forms",
-        "requestedBy": "Carverhill",
-        "why": "Can we make it so that save button is not active (active = dark blue with white letters) until mandatory fields are filled in on a form?"
-      },
-      {
-        "date": "Dec 13, 8:54 AM",
-        "change": "Live: the Dec 13, 8:36 AM ET preview: the Contact record's next-step button (Log interaction, Set capacity rating, Create opportunity, then the open opportunity's own button) and Details always open on the Contact and the Opportunity, showing every setting.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "Make it live please"
-      },
-      {
-        "date": "Dec 13, 8:36 AM",
-        "change": "Preview: Details is always open on the Contact and the Opportunity, showing every setting, set or not. On a phone the Contact's Details is no longer folded. It now lists email, mobile, how we met, capacity rating, gift officer, email, calls and texting permitted, texting permission source, Ally - Do Not Solicit and Do Not Contact (permissions read No (Do Not Contact) when that flag is on). The Opportunity's People and details always shows Notes (None when empty).",
-        "area": "Contacts",
-        "requestedBy": "Carverhill",
-        "why": "On contacts and opportunities, let's always have the details section be expanded to show all the option settings"
-      },
-      {
-        "date": "Dec 13, 8:16 AM",
-        "change": "Preview: the Contact record has one blue next-step button under the name, where the Opportunity has its stage button: Log interaction (no interaction yet), then Set capacity rating, then Create opportunity, skipping any step already done. Once the contact has an open opportunity, the button is that opportunity's own stage button (for example + Add planned ask) and opens the same form. Allies and Do Not Contact contacts get no button. Everything stays in Actions too.",
-        "area": "Contacts",
-        "requestedBy": "Carverhill",
-        "why": "Shouldn't we do the same for contacts - show in succession each of key next steps before the create opportunity step, like log interaction, set capacity, etc. This way, top left position under name always shows next activity to be completed across contacts and opportunities"
-      },
-      {
-        "date": "Dec 13, 8:10 AM",
-        "change": "Live: the Dec 13, 7:27 AM ET preview: with voice turned off, the Prepare buttons on Home's Upcoming meetings are greyed and a tap starts no briefing.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "Make it live please"
-      },
-      {
-        "date": "Dec 13, 7:27 AM",
-        "change": "Preview: with voice turned off (keyboard-only trial), the Prepare buttons on Home's Upcoming meetings are greyed like the mic and the other voice controls; a tap says voice is turned off and starts no briefing. With voice on, Prepare works as before.",
-        "area": "Home",
-        "requestedBy": "Carverhill",
-        "why": "On the Home Screen, might be a good idea to gray out the prepare buttons? Of course tying them to the voice off flag correct?"
-      },
-      {
-        "date": "Dec 13, 12:14 AM",
-        "change": "Live: the Dec 12, 11:58 PM ET preview: Opportunity Edit in People and details and interaction rows that open on tap (with Edit inside), and the New contact form without the text boxes at the top.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "If the tests pass put all the remaining changes on the live/production site"
-      },
-      {
-        "date": "Dec 12, 11:58 PM",
-        "change": "Preview: the New contact form opens straight on the fields. The \"Fill in and save\" line, the \"Fields marked * are required / For opportunity\" box and the \"Duplicates are checked as you type\" box are gone. The possible-match warning still appears as soon as a typed name or email matches an existing contact.",
-        "area": "New contact",
-        "requestedBy": "Carverhill",
-        "why": "On the new contact form, let's get rid of the two boxes of text at the top"
-      },
-      {
-        "date": "Dec 12, 11:50 PM",
-        "change": "Preview: the Opportunity header no longer has Edit; a small Edit sits on the People and details panel instead (it still says editing isn't in the proof of concept yet). Interaction rows no longer carry their own Edit button: tapping a row opens it (type, date, status, substantive, outcome, notes) with Edit inside; a note or an ask made opens without Edit.",
-        "area": "Opportunity and Contact records",
-        "requestedBy": "Carverhill",
-        "why": "Is there a reason to have an edit button on the opportunity? ... and why is there an edit button in the interactions section?"
-      },
-      {
-        "date": "Dec 12, 11:42 PM",
-        "change": "Live: the Dec 12, 11:26 PM ET preview: the participants picker waits for 2 letters and shows up to 8 matches, staff first; the greyed \"Attachments come with the CRM build\" line on Plan the ask; required fields red only after a Save tap or when left empty, on every form.",
-        "area": "Go live",
-        "requestedBy": "Carverhill",
-        "why": "Yes build it on preview and then if the tests pass build all the most recent changes on live"
-      },
-      {
-        "date": "Dec 12, 11:26 PM",
-        "change": "Preview: on every form, a required field shows only its red star until it matters. The red edge now appears only after you tap Save with it empty, or after you leave it empty; typing in it takes the red away. The Save message under the first missing field stays.",
-        "area": "Forms",
-        "requestedBy": "Carverhill",
-        "why": "On the plan the ask form, are the red lines necessary? Is that standard feature these days in a ux?"
-      },
-      {
-        "date": "Dec 12, 10:52 PM",
-        "change": "Preview: the Participants in the ask picker shows no names until 2 letters are typed, then at most 8 matches, staff first (ready for thousands of contacts; the CRM build searches SpiceCRM). The Attachments button on Plan the ask is now a greyed line: \"Attachments come with the CRM build\".",
-        "area": "Plan the ask",
-        "requestedBy": "Carverhill",
-        "why": "What does the search and tap picker do if we have thousands of contacts - right now it lists them all? And there is no way to add an attachment - which may be fine for the poc"
-      },
+    {
+      "date": "Dec 13, 8:40 PM",
+      "change": "Live: the Dec 13, 5:09 PM ET preview: one voice at a time (the app's line holds the floor; Ara's reply over it is dropped), a line the voice service cuts off is said again once, a talked-over yes-or-no question stays open until answered, \"Mic reconnecting\" when the mic stays muted 5 s, all kept in the app's state machine.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Yes move to live (after his 8:17 PM preview call, new contact to Closed Won with no \"are you there?\")"
+    },
+    {
+      "date": "Dec 13, 5:09 PM",
+      "change": "Preview (no change in what you hear): the one-voice rule's pieces now live in the app's one state machine instead of loose flags: who holds the floor (the app's line or no one), what became of each of Ara's replies (the app's own line, dropped over it, heard), the cut-off line said again once, and the question still waiting on the officer's yes or no (closed when answered, given up, a form opens, closes or is saved, after 90 s, or at the call's end). Two small differences: a noise over the app's line no longer counts as the officer speaking, so a line the service cut off is still said again; and a voice field filled in a form no longer closes a talked-over question.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Are these all new cases we are hitting for the first time today? Why so many issues- has ara's behavior changed? (the floor rule's flags had grown edge cases); \"Yes\" to simplifying them into one state"
+    },
+    {
+      "date": "Dec 13, 4:56 PM",
+      "change": "Preview: when the voice service cuts the app's question off before any sound (its copy of the officer's \"Yes.\" set off a reply), the app now says the question again in full, once. Only the officer speaking or a reply they actually hear counts as moving on; a copy and a dropped reply don't. A yes-or-no question heard in full with no form open now stays open too: if the officer asks something else (\"Did you save the prior form?\"), Ara answers and then asks the question again, at most twice.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Look at the last log. There is still some issue where Ara is not prompting to take the next step. Have we introduced a regression? (4:23 PM call: the next-step question was cut before any sound, 13 s of silence until \"are you there?\"). \"Yes\""
+    },
+    {
+      "date": "Dec 13, 4:18 PM",
+      "change": "Preview: a yes-or-no question the officer talks over stays open until they answer it. Their voice stops the speaker (as before); if their words aren't a yes or no (\"Save it\" after a save, a voice in the room), Ara asks the question again in her own words, at most twice; a new request or form replaces it, and a newer question wins. \"Are you there?\" has Ara ask the open question again instead of repeating her last line. Ara's words that come with a save the app refuses as already done (\"Saving Kyle now.\") are dropped unheard.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Bug is still there, check the log (3:47 PM call: his \"Save it\" and a voice in the room came a second into the next-step question, Ara said \"Saving Kyle now.\" and the question never came back). \"If I talk over a speaker, what should happen with the words that speaker is saying?\" \"Yes build it\""
+    },
+    {
+      "date": "Dec 13, 3:07 PM",
+      "change": "Preview: the one-voice rule no longer silences the app's own next-step question. A short reply of Ara's (\"Confirmed.\") is no longer taken for the app's line; a reply that starts over the app's line is held until its words decide (the app's own line plays from its start, Ara's filler is dropped); an app line that came without sound holds the floor until its no-sound repair has run, so \"Saving that.\" can't take its place.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Look at last log, it is as if Ara has stopped proposing we take the next step in the process (2:45 PM call: the 2:03 PM floor rule dropped the app's next-step question twice). \"Go ahead and fix it on preview\""
+    },
+    {
+      "date": "Dec 13, 2:25 PM",
+      "change": "Preview: when the phone keeps the mic muted for 5 s with the app in view and its sound back (a headset glitch), the screen shows \"Mic reconnecting…\" with a toast, the phone says \"Mic reconnecting. One moment.\" (new recording, same phone voice as the other status lines) and starts the mic afresh, once per call, instead of waiting 45 s. Under an iOS system alert (no focus) the 45 s wait stands.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Look at the most recent session log it is as if she could not hear me but could be issue with my headset please check ... Yes build on preview but have message say “mic reconnecting” so user has some clue (2:09 PM call: mic muted 45 s after a wired-headset glitch)"
+    },
+    {
+      "date": "Dec 13, 2:03 PM",
+      "change": "Preview: one voice at a time. While the app's own line is still playing, a reply Ara starts on her own is dropped unheard (any tool call in it still gets its answer) and doesn't take the line's place; the officer speaking frees the floor at once; a line the voice service cuts off is said again in full, once; every collision is logged as \"Collision: ...\".",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "How on first scenario can you check that nothing from Ara can be said over top of words from the app ... like never let one party speak over the other? Feels like we need a generic solution - perhaps tracking state of who is speaking? (1:17 PM driveway call: three times Ara's \"Great.\"/\"Saving.\" came over the app's next-step question and he had to ask \"are you there?\")"
+    },
+    {
+      "date": "Dec 13, 12:35 PM",
+      "change": "Live: the Dec 13, 12:29 PM ET preview: no bug icon at the top of forms; Bug report stays under the + menu.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "If tests pass move to live"
+    },
+    {
+      "date": "Dec 13, 12:29 PM",
+      "change": "Preview: the bug icon is gone from the top right of every form; Bug report stays under the + menu (Something wrong? > Bug report).",
+      "area": "Look",
+      "requestedBy": "Carverhill",
+      "why": "Can you remove bug icon from top right of each screen, let's just leave it under the + sign icon"
+    },
+    {
+      "date": "Dec 13, 12:10 PM",
+      "change": "Live: the Dec 13, 11:43 AM ET preview: Save pale until a form has what it needs; Move to Cultivation as the stage button when ready; Next step and due starred on Record the ask unless Declined; no Outcome list reopening and no red from a next-step suggestion on Meeting or call; the next stage dashed wherever the blue button moves the record.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Move all the changes on preview to live"
+    },
+    {
+      "date": "Dec 13, 11:43 AM",
+      "change": "Preview: the stage bar draws the next stage as a dashed circle whenever the blue button would move the record there, so dashes always mean one tap away: Cultivation when ready, Plan ask on + Add planned ask, Ask Made on Record the ask, Commit on Record pledge, Closed on Record gift, and Qualif. on a contact's Create opportunity. Nothing is dashed when the button doesn't move the stage (Log interaction before the criteria, Record the response). Same on the Contact's stage bar.",
+      "area": "Opportunities",
+      "requestedBy": "Carverhill",
+      "why": "When a contact is ready to move to cultivation, we show cultivation step in stage bar as broken circles. Should we adopt that ux convention for all stage moves?"
+    },
+    {
+      "date": "Dec 13, 11:12 AM",
+      "change": "Preview fix: on the Meeting or call form, ticking Substantive or choosing an Outcome no longer redraws the form, so the Outcome list no longer pops up again on an iPhone after a choice. The required stars on Next step and its due date still follow at once.",
+      "area": "Fix",
+      "requestedBy": "Carverhill",
+      "why": "When doing an interaction report and you check substantive, the outcome list redisplays after you select an outcome"
+    },
+    {
+      "date": "Dec 13, 11:12 AM",
+      "change": "Preview fix: tapping one of the next-step suggestions no longer leaves a red line beside the Next step box; it counts as typing, which clears the red.",
+      "area": "Fix",
+      "requestedBy": "Carverhill",
+      "why": "On that same part of the form the red line appeared next to the next step field when entering data in the field"
+    },
+    {
+      "date": "Dec 13, 10:41 AM",
+      "change": "Preview: on Record the ask, Next step and Next step due are starred as required whenever the response is anything other than Declined, and Save stays pale until they are filled. The save already refused to go through without them; Ara already asked for them. An officer's spoken no to setting a next step still skips it (Oct 30 rule). Record the response is unchanged: it adds its own follow-up tasks.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "On the record the ask form, can we make sure that if the outcome is anything other than declined, the next step and due date fields are mandatory?"
+    },
+    {
+      "date": "Dec 13, 10:41 AM",
+      "change": "Preview: when an opportunity in Qualification is ready for Cultivation (the Move to Cultivation? panel is showing), its stage button reads Move to Cultivation and moves it in one tap, instead of Log interaction. The contact's next-step button shows the same. The panel stays, with its ticks and Defer.",
+      "area": "Opportunities",
+      "requestedBy": "Carverhill",
+      "why": "Ended up in this state on a contact - shows log an interaction top left but move to cultivation below"
+    },
+    {
+      "date": "Dec 13, 10:30 AM",
+      "change": "Preview: on every form, Save looks pale (light blue) until everything the form needs is filled in, including a next step where one is required and rules such as a reason for a declined ask, then turns dark blue. A pale Save can still be tapped: it marks the missing fields and goes to the first one, as before.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "Can we make it so that save button is not active (active = dark blue with white letters) until mandatory fields are filled in on a form?"
+    },
+    {
+      "date": "Dec 13, 8:54 AM",
+      "change": "Live: the Dec 13, 8:36 AM ET preview: the Contact record's next-step button (Log interaction, Set capacity rating, Create opportunity, then the open opportunity's own button) and Details always open on the Contact and the Opportunity, showing every setting.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Make it live please"
+    },
+    {
+      "date": "Dec 13, 8:36 AM",
+      "change": "Preview: Details is always open on the Contact and the Opportunity, showing every setting, set or not. On a phone the Contact's Details is no longer folded. It now lists email, mobile, how we met, capacity rating, gift officer, email, calls and texting permitted, texting permission source, Ally - Do Not Solicit and Do Not Contact (permissions read No (Do Not Contact) when that flag is on). The Opportunity's People and details always shows Notes (None when empty).",
+      "area": "Contacts",
+      "requestedBy": "Carverhill",
+      "why": "On contacts and opportunities, let's always have the details section be expanded to show all the option settings"
+    },
+    {
+      "date": "Dec 13, 8:16 AM",
+      "change": "Preview: the Contact record has one blue next-step button under the name, where the Opportunity has its stage button: Log interaction (no interaction yet), then Set capacity rating, then Create opportunity, skipping any step already done. Once the contact has an open opportunity, the button is that opportunity's own stage button (for example + Add planned ask) and opens the same form. Allies and Do Not Contact contacts get no button. Everything stays in Actions too.",
+      "area": "Contacts",
+      "requestedBy": "Carverhill",
+      "why": "Shouldn't we do the same for contacts - show in succession each of key next steps before the create opportunity step, like log interaction, set capacity, etc. This way, top left position under name always shows next activity to be completed across contacts and opportunities"
+    },
+    {
+      "date": "Dec 13, 8:10 AM",
+      "change": "Live: the Dec 13, 7:27 AM ET preview: with voice turned off, the Prepare buttons on Home's Upcoming meetings are greyed and a tap starts no briefing.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Make it live please"
+    },
+    {
+      "date": "Dec 13, 7:27 AM",
+      "change": "Preview: with voice turned off (keyboard-only trial), the Prepare buttons on Home's Upcoming meetings are greyed like the mic and the other voice controls; a tap says voice is turned off and starts no briefing. With voice on, Prepare works as before.",
+      "area": "Home",
+      "requestedBy": "Carverhill",
+      "why": "On the Home Screen, might be a good idea to gray out the prepare buttons? Of course tying them to the voice off flag correct?"
+    },
+    {
+      "date": "Dec 13, 12:14 AM",
+      "change": "Live: the Dec 12, 11:58 PM ET preview: Opportunity Edit in People and details and interaction rows that open on tap (with Edit inside), and the New contact form without the text boxes at the top.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "If the tests pass put all the remaining changes on the live/production site"
+    },
+    {
+      "date": "Dec 12, 11:58 PM",
+      "change": "Preview: the New contact form opens straight on the fields. The \"Fill in and save\" line, the \"Fields marked * are required / For opportunity\" box and the \"Duplicates are checked as you type\" box are gone. The possible-match warning still appears as soon as a typed name or email matches an existing contact.",
+      "area": "New contact",
+      "requestedBy": "Carverhill",
+      "why": "On the new contact form, let's get rid of the two boxes of text at the top"
+    },
+    {
+      "date": "Dec 12, 11:50 PM",
+      "change": "Preview: the Opportunity header no longer has Edit; a small Edit sits on the People and details panel instead (it still says editing isn't in the proof of concept yet). Interaction rows no longer carry their own Edit button: tapping a row opens it (type, date, status, substantive, outcome, notes) with Edit inside; a note or an ask made opens without Edit.",
+      "area": "Opportunity and Contact records",
+      "requestedBy": "Carverhill",
+      "why": "Is there a reason to have an edit button on the opportunity? ... and why is there an edit button in the interactions section?"
+    },
+    {
+      "date": "Dec 12, 11:42 PM",
+      "change": "Live: the Dec 12, 11:26 PM ET preview: the participants picker waits for 2 letters and shows up to 8 matches, staff first; the greyed \"Attachments come with the CRM build\" line on Plan the ask; required fields red only after a Save tap or when left empty, on every form.",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Yes build it on preview and then if the tests pass build all the most recent changes on live"
+    },
+    {
+      "date": "Dec 12, 11:26 PM",
+      "change": "Preview: on every form, a required field shows only its red star until it matters. The red edge now appears only after you tap Save with it empty, or after you leave it empty; typing in it takes the red away. The Save message under the first missing field stays.",
+      "area": "Forms",
+      "requestedBy": "Carverhill",
+      "why": "On the plan the ask form, are the red lines necessary? Is that standard feature these days in a ux?"
+    },
+    {
+      "date": "Dec 12, 10:52 PM",
+      "change": "Preview: the Participants in the ask picker shows no names until 2 letters are typed, then at most 8 matches, staff first (ready for thousands of contacts; the CRM build searches SpiceCRM). The Attachments button on Plan the ask is now a greyed line: \"Attachments come with the CRM build\".",
+      "area": "Plan the ask",
+      "requestedBy": "Carverhill",
+      "why": "What does the search and tap picker do if we have thousands of contacts - right now it lists them all? And there is no way to add an attachment - which may be fine for the poc"
+    },
     {
       "date": "Dec 12, 10:40 PM",
       "change": "Live: every preview change since Dec 9 (Dec 11 and 12 previews up to the Dec 12, 10:31 PM ET build): Home, Contacts list, Contact and Opportunity records back to the earlier design, the review badge, search field, keyboard-trial fixes and the Turn voice off switch, bug reports, the email-required rule, duplicate contact check, 44 px tap targets, the Meeting or call form tightening and Outcome by voice, Ara's next-step choices, the calendar icon fix, contact tasks moving onto a new opportunity, single stage buttons, the Activities panel, Interaction report button removed, Actions menus matching the Add bar, Opportunities first on the Contact with Show all, and the simpler Plan the ask form.",
@@ -190,76 +197,76 @@
       "requestedBy": "Carverhill",
       "why": "\"Build all of the changes from the preview on the live/production site\" (Dec 12, 10:32 PM ET)."
     },
-      {
-        "date": "Dec 12, 10:31 PM",
-        "change": "Preview: Plan the ask is simpler. The \"Fill in and save\" line, the \"Fields marked * are required\" box and the yellow \"Check before you save\" band are gone, and so is the \"filled in\" tag beside the opportunity name. The Gift officer field is hidden: the planned ask still saves the opportunity's gift officer, shown on Edit planned ask. Participants in the ask is now a picker: type a few letters, tap a staff member or contact to add them as a chip (up to 4), tap x to remove. A voice draft keeps its Check this notes on values Ara worked out, such as dates.",
-        "area": "Plan the ask",
-        "requestedBy": "Carverhill",
-        "why": "Get rid of the fill in and save text, the fields marked box and the check before you save box, and the filled in text; we don't need the gift officer field here; participants should let us select 1 or 2 names from contacts and not just be a free form field"
-      },
-      {
-        "date": "Dec 12, 9:10 PM",
-        "change": "Preview: on the Contact (phone), the Opportunities panel and the Asks, pledges and gifts panel now come before the Activities panel. History and past activities (Interactions on the Opportunity) show the 5 latest; a Show all (N) button under the list opens the rest in place, and Show the latest 5 folds it again.",
-        "area": "Contact and Opportunity records",
-        "requestedBy": "Carverhill",
-        "why": "On contacts, let's move the opportunities and asks pledges and gifts panels above the activities panel, and let's only show 5 history records but give the user the ability to scroll the list"
-      },
-      {
-        "date": "Dec 12, 8:50 PM",
-        "change": "Preview: the Interaction report button and the \"Add interaction report\" menu item are gone from the Contact, the Opportunity and the board card menu (they opened the same Meeting or call form as Meeting). The Add buttons are now Call, Meeting, Task, Note, Email; Note opens the note form. Both records' Actions menus now list the same items: Log call (the form with Phone call), Log meeting, Add task, Add note, Send email; the Contact keeps Schedule a meeting. The Log interaction stage button stays.",
-        "area": "Opportunity and Contact records",
-        "requestedBy": "Carverhill",
-        "why": "Why not just drop it completely, since we just came up with the word interaction as a catch all for activities like email, meeting etc for encounters with a donor"
-      },
-      {
-        "date": "2026-12-12",
-        "change": "Preview: at Ask Made, the Pledges panel no longer repeats Record pledge (the header's stage button stays); Record gift stays in the panel.",
-        "area": "Keyboard trial",
-        "requestedBy": "Carverhill",
-        "why": "Go ahead and make those changes (Record pledge showed twice at Ask Made, like + Add planned ask at Cultivation)"
-      },
-      {
-        "date": "2026-12-12",
-        "change": "Preview: when an opportunity is created, the contact's open next-step tasks move onto it and show under its Next steps (a data upgrade moves tasks already stranded on phones); the Substantive \u24d8 says the task goes on the contact until there is an opportunity; a Cultivation opportunity's No ask yet panel no longer repeats + Add planned ask (the header's stage button stays).",
-        "area": "Keyboard trial",
-        "requestedBy": "Carverhill",
-        "why": "Manny Smith's Dec 31 next step did not show under his new opportunity's Next steps; + Add planned ask showed twice (Yes, keep one)"
-      },
-      {
-        "date": "Dec 12, 8:20 PM",
-        "change": "Preview: on a phone, Activities on the Opportunity and the Contact is now one panel with a bold heading, holding the Add buttons (Call, Meeting, Task, Note, Email, Interaction report, each with a small icon and still outlined) and the Next steps, Upcoming meetings and past activities lists. On the Opportunity it sits above People and details; on the Contact it sits right under the header, before Opportunities, as the Activities tab comes first on a computer. Computers get the icons too.",
-        "area": "Opportunity and Contact records",
-        "requestedBy": "Carverhill",
-        "why": "Should the activities section containing the meeting, notes etc buttons be changed so activities is more prominent and should the buttons be more prominent"
-      },
-      {
-        "date": "Dec 12, 7:53 PM",
-        "change": "Preview fix: tapping the calendar icon in a date field now opens the date picker on an iPhone. The icon is now only a picture: the tap goes to the date box underneath, which opens the phone's own picker; on a computer a click on the icon opens the browser's picker.",
-        "area": "Meeting or call form",
-        "requestedBy": "Carverhill",
-        "why": "When you touch the calendar icon in the date fields, the calendar does not display"
-      },
-      {
-        "date": "Dec 12, 7:28 PM",
-        "change": "Preview: when a meeting or call is logged by voice, Ara now asks for the Outcome too, right after the substantive question and before the next step (which the outcome decides): \"What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?\" Hands-free, the report isn't read back until the outcome is given. Saying \"continue cultivation\" is not taken as asking for the Cultivation form.",
-        "area": "Meeting or call form",
-        "requestedBy": "Carverhill",
-        "why": "Outcome is required, so a voice report should ask for it too (chose \"Yes, Ara asks it\")"
-      },
-      {
-        "date": "Dec 12, 6:56 PM",
-        "change": "Preview: Meeting or call form. Subject is required on the typed form (once voice fills the form, the app writes it from the type and the contact, e.g. \"Call with Maria Chen\"); Date and Next step due have a calendar icon that opens the date picker; the paragraph about substantive interactions under the form is now an ⓘ note beside the Substantive tick; the tick reads \"Substantive: advanced the relationship\" (was \"a real conversation\"), and Ara's substantive question uses the same words; Outcome is required on the typed form; Next step and its due date are starred while the report is substantive (not for Not interested or Referred elsewhere).",
-        "area": "Meeting or call form",
-        "requestedBy": "Carverhill",
-        "why": "Make it clear what is required and that the dates have a picker, replace the substantive paragraph with an ⓘ, and describe a substantive interaction as one that advanced the relationship"
-      },
-      {
-        "date": "2026-12-12",
-        "change": "Preview: small buttons and links get a 44 px tap area; Santa's (or the owl's) Tap me hint stays off open forms, pop-ups and the keyboard; New contact checks for duplicates as the name and email are typed and asks once more on Save (Save anyway, or open the match); forms opened from a record use that record, never a name lookup (two Maria Chens); Details shows Do Not Contact and Not given for an empty How we met.",
-        "area": "Keyboard trial",
-        "requestedBy": "Carverhill",
-        "why": "Fix tap target and Santa hint issues on preview; Build all 4 fixes (a second Maria Chen got through and her forms said More than one contact matches)"
-      },
+    {
+      "date": "Dec 12, 10:31 PM",
+      "change": "Preview: Plan the ask is simpler. The \"Fill in and save\" line, the \"Fields marked * are required\" box and the yellow \"Check before you save\" band are gone, and so is the \"filled in\" tag beside the opportunity name. The Gift officer field is hidden: the planned ask still saves the opportunity's gift officer, shown on Edit planned ask. Participants in the ask is now a picker: type a few letters, tap a staff member or contact to add them as a chip (up to 4), tap x to remove. A voice draft keeps its Check this notes on values Ara worked out, such as dates.",
+      "area": "Plan the ask",
+      "requestedBy": "Carverhill",
+      "why": "Get rid of the fill in and save text, the fields marked box and the check before you save box, and the filled in text; we don't need the gift officer field here; participants should let us select 1 or 2 names from contacts and not just be a free form field"
+    },
+    {
+      "date": "Dec 12, 9:10 PM",
+      "change": "Preview: on the Contact (phone), the Opportunities panel and the Asks, pledges and gifts panel now come before the Activities panel. History and past activities (Interactions on the Opportunity) show the 5 latest; a Show all (N) button under the list opens the rest in place, and Show the latest 5 folds it again.",
+      "area": "Contact and Opportunity records",
+      "requestedBy": "Carverhill",
+      "why": "On contacts, let's move the opportunities and asks pledges and gifts panels above the activities panel, and let's only show 5 history records but give the user the ability to scroll the list"
+    },
+    {
+      "date": "Dec 12, 8:50 PM",
+      "change": "Preview: the Interaction report button and the \"Add interaction report\" menu item are gone from the Contact, the Opportunity and the board card menu (they opened the same Meeting or call form as Meeting). The Add buttons are now Call, Meeting, Task, Note, Email; Note opens the note form. Both records' Actions menus now list the same items: Log call (the form with Phone call), Log meeting, Add task, Add note, Send email; the Contact keeps Schedule a meeting. The Log interaction stage button stays.",
+      "area": "Opportunity and Contact records",
+      "requestedBy": "Carverhill",
+      "why": "Why not just drop it completely, since we just came up with the word interaction as a catch all for activities like email, meeting etc for encounters with a donor"
+    },
+    {
+      "date": "2026-12-12",
+      "change": "Preview: at Ask Made, the Pledges panel no longer repeats Record pledge (the header's stage button stays); Record gift stays in the panel.",
+      "area": "Keyboard trial",
+      "requestedBy": "Carverhill",
+      "why": "Go ahead and make those changes (Record pledge showed twice at Ask Made, like + Add planned ask at Cultivation)"
+    },
+    {
+      "date": "2026-12-12",
+      "change": "Preview: when an opportunity is created, the contact's open next-step tasks move onto it and show under its Next steps (a data upgrade moves tasks already stranded on phones); the Substantive ⓘ says the task goes on the contact until there is an opportunity; a Cultivation opportunity's No ask yet panel no longer repeats + Add planned ask (the header's stage button stays).",
+      "area": "Keyboard trial",
+      "requestedBy": "Carverhill",
+      "why": "Manny Smith's Dec 31 next step did not show under his new opportunity's Next steps; + Add planned ask showed twice (Yes, keep one)"
+    },
+    {
+      "date": "Dec 12, 8:20 PM",
+      "change": "Preview: on a phone, Activities on the Opportunity and the Contact is now one panel with a bold heading, holding the Add buttons (Call, Meeting, Task, Note, Email, Interaction report, each with a small icon and still outlined) and the Next steps, Upcoming meetings and past activities lists. On the Opportunity it sits above People and details; on the Contact it sits right under the header, before Opportunities, as the Activities tab comes first on a computer. Computers get the icons too.",
+      "area": "Opportunity and Contact records",
+      "requestedBy": "Carverhill",
+      "why": "Should the activities section containing the meeting, notes etc buttons be changed so activities is more prominent and should the buttons be more prominent"
+    },
+    {
+      "date": "Dec 12, 7:53 PM",
+      "change": "Preview fix: tapping the calendar icon in a date field now opens the date picker on an iPhone. The icon is now only a picture: the tap goes to the date box underneath, which opens the phone's own picker; on a computer a click on the icon opens the browser's picker.",
+      "area": "Meeting or call form",
+      "requestedBy": "Carverhill",
+      "why": "When you touch the calendar icon in the date fields, the calendar does not display"
+    },
+    {
+      "date": "Dec 12, 7:28 PM",
+      "change": "Preview: when a meeting or call is logged by voice, Ara now asks for the Outcome too, right after the substantive question and before the next step (which the outcome decides): \"What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?\" Hands-free, the report isn't read back until the outcome is given. Saying \"continue cultivation\" is not taken as asking for the Cultivation form.",
+      "area": "Meeting or call form",
+      "requestedBy": "Carverhill",
+      "why": "Outcome is required, so a voice report should ask for it too (chose \"Yes, Ara asks it\")"
+    },
+    {
+      "date": "Dec 12, 6:56 PM",
+      "change": "Preview: Meeting or call form. Subject is required on the typed form (once voice fills the form, the app writes it from the type and the contact, e.g. \"Call with Maria Chen\"); Date and Next step due have a calendar icon that opens the date picker; the paragraph about substantive interactions under the form is now an ⓘ note beside the Substantive tick; the tick reads \"Substantive: advanced the relationship\" (was \"a real conversation\"), and Ara's substantive question uses the same words; Outcome is required on the typed form; Next step and its due date are starred while the report is substantive (not for Not interested or Referred elsewhere).",
+      "area": "Meeting or call form",
+      "requestedBy": "Carverhill",
+      "why": "Make it clear what is required and that the dates have a picker, replace the substantive paragraph with an ⓘ, and describe a substantive interaction as one that advanced the relationship"
+    },
+    {
+      "date": "2026-12-12",
+      "change": "Preview: small buttons and links get a 44 px tap area; Santa's (or the owl's) Tap me hint stays off open forms, pop-ups and the keyboard; New contact checks for duplicates as the name and email are typed and asks once more on Save (Save anyway, or open the match); forms opened from a record use that record, never a name lookup (two Maria Chens); Details shows Do Not Contact and Not given for an empty How we met.",
+      "area": "Keyboard trial",
+      "requestedBy": "Carverhill",
+      "why": "Fix tap target and Santa hint issues on preview; Build all 4 fixes (a second Maria Chen got through and her forms said More than one contact matches)"
+    },
     {
       "date": "Dec 12, 11:34 AM",
       "change": "Tidy-up, no visible change: the ten places that read the officer's last words each in their own way now use the one helper that already did it (officerLines).",
