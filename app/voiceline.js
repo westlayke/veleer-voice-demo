@@ -670,7 +670,7 @@ function lockPause(why) { // close the line while the phone is locked; the conve
 function clocksFresh(why) { G.lastAct = G.quietAt = Date.now(); vlog(`quiet clocks started again: ${why}`); }
 async function lockResume() { // the app is back: reopen the line on the same conversation, no tone, no "line dropped" recording
   if (!G.live || G.ws) return;
-  G.status = "Reconnecting…"; G.lockResume = true; G.lastMsg = Date.now(); G.spokeInGap = false; G.audioRetried = false; G.micLetGoN = 0; paintCall();
+  G.status = "Reconnecting…"; G.lockResume = true; G.lastMsg = Date.now(); G.spokeInGap = false; if (G.freshStarts) G.freshStarts.delete("audio"); G.micLetGoN = 0; paintCall();
   if (typeof restartAudio === "function") await restartAudio(); // iOS brings the sound back on the earpiece after a lock: a fresh start puts it on the speaker again (Carverhill, Oct 26)
   clocksFresh("the app is back after the lock");
   if (G.live && typeof keepAwake === "function") keepAwake(); // the wake lock was released at the lock: ask for it again
@@ -694,19 +694,24 @@ function soundPaused(ctx, limit = SOUND_BACK_MS) { // limit: how long to wait fo
 }
 // the same for the mic: an iPhone mutes it for a moment (seen Oct 24, 4 s into a call); end only if it stays muted
 // one fresh start of the sound and mic when the phone keeps either held after it is visible again; a second time in the same call the call ends
+// firstTime(kind): true the first time this call (G.freshStarts holds the kinds used: "audio" the hard start, "mic" the early "Mic reconnecting"
+// start); a reconnect after a lock gives the hard one back
+const firstTime = kind => { const done = G.freshStarts || (G.freshStarts = new Set()); if (done.has(kind)) return false; done.add(kind); return true; };
 function audioRetry(why) {
-  if (G.audioRetried || document.visibilityState !== "visible" || typeof restartAudio !== "function") return false;
-  G.audioRetried = true; act("step", `Starting the sound and mic afresh ${why}`);
+  if (document.visibilityState !== "visible" || typeof restartAudio !== "function" || !firstTime("audio")) return false;
+  act("step", `Starting the sound and mic afresh ${why}`);
   restartAudio(why).then(ok => { if (!ok && G.live) interrupted("sound and mic couldn't be started afresh " + why, "Your phone kept the sound and microphone after it came back."); });
   return true;
 }
 function micMuted(tr) {
   if (G.micMutedAt) return; const at = G.micMutedAt = Date.now(); vlog("mic muted by the phone"); netLog("Mic muted by the phone");
   const tick = setInterval(() => {
-    if (!G.live || !G.stream || !G.stream.getAudioTracks().includes(tr)) { clearInterval(tick); if (G.micMutedAt === at) G.micMutedAt = 0; return; } /* a fresh mic's own watch keeps its clock */
-    if (!G.micMutedAt) { clearInterval(tick); return; }
-    if (!tr.muted) { clearInterval(tick); const s = ((Date.now() - G.micMutedAt) / 1000).toFixed(1); G.micMutedAt = 0; micStatusBack(); act("step", "Mic muted by the phone for " + s + " s, then came back"); return; }
-    if (!G.micRestarted && micInView() && Date.now() - G.micMutedAt > MIC_RESTART_MS) { G.micRestarted = true; micRestart(); return; } /* once per call; the 45 s rule below still stands */
+    const stop = () => { clearInterval(tick); G.micMutedAt = 0; G.micWait = 0; micStatusBack(); };
+    if (!G.live || !G.stream || !G.stream.getAudioTracks().includes(tr)) { if (G.micMutedAt === at) stop(); else clearInterval(tick); return; } /* a fresh mic's own watch keeps its clock */
+    if (!G.micMutedAt) { stop(); return; }
+    if (!tr.muted) { const s = ((Date.now() - G.micMutedAt) / 1000).toFixed(1); stop(); act("step", "Mic muted by the phone for " + s + " s, then came back"); return; }
+    if (G.micWait) { if ((playingLeft() > 0 || (G.lineEndAt && Date.now() < G.lineEndAt)) && Date.now() - G.micWait < MIC_PLAY_WAIT_MS) return; G.micWait = 0; micAfresh(); return; } /* "Mic reconnecting" said: once nothing is left to play, the mic starts afresh */
+    if (Date.now() - G.micMutedAt > MIC_RESTART_MS && typeof restartAudio === "function" && micInView() && firstTime("mic")) { micRestart(); return; } /* once per call; the 45 s rule below still stands */
     if (Date.now() - G.micMutedAt > hiddenLimit(MIC_BACK_MS)) { clearInterval(tick); G.micMutedAt = 0;
       if (audioRetry(`after the mic stayed muted for ${Math.round(MIC_BACK_MS / 1000)} s`)) return;
       interrupted("mic muted, didn't come back in " + Math.round(MIC_BACK_MS / 1000) + " s", "Your phone kept the microphone muted."); }
@@ -720,15 +725,13 @@ const micStatusBack = () => { if (G.status === MIC_STATUS) { G.status = "Listeni
 function micRestart() {
   act("step", `Mic muted by the phone for ${MIC_RESTART_MS / 1000} s with the app in view and its sound back: the phone says "${MIC_LINE}" and starts the mic afresh`);
   G.status = MIC_STATUS; paintCall(); toast("Mic reconnecting");
-  sayLocal(MIC_LINE, "mic");
-  const t0 = Date.now(), wait = setInterval(() => {
-    if (!G.live || !G.micMutedAt) { clearInterval(wait); micStatusBack(); return; } /* the mic came back by itself */
-    if ((playingLeft() > 0 || (G.lineEndAt && Date.now() < G.lineEndAt)) && Date.now() - t0 < MIC_PLAY_WAIT_MS) return;
-    clearInterval(wait); if (!micInView()) { micStatusBack(); return; } /* locked or under an alert meanwhile: the lock and 45 s rules take over */
-    restartAudio(`after the mic stayed muted for ${MIC_RESTART_MS / 1000} s`).then(ok => { if (!G.live) return; micStatusBack();
-      if (!ok) { act("step", "The mic couldn't be started afresh: the phone keeps waiting for it"); return; }
-      const tr = G.stream && G.stream.getAudioTracks()[0]; G.micMutedAt = 0; if (tr && tr.muted) micMuted(tr); }); /* a fresh mic that starts muted is watched again (the 45 s rule) */
-  }, 250);
+  sayLocal(MIC_LINE, "mic"); G.micWait = Date.now(); /* micMuted's tick waits for the line to play, then calls micAfresh */
+}
+function micAfresh() {
+  if (!micInView()) { micStatusBack(); return; } /* locked or under an alert meanwhile: the lock and 45 s rules take over */
+  restartAudio(`after the mic stayed muted for ${MIC_RESTART_MS / 1000} s`).then(ok => { if (!G.live) return; micStatusBack();
+    if (!ok) { act("step", "The mic couldn't be started afresh: the phone keeps waiting for it"); return; }
+    const tr = G.stream && G.stream.getAudioTracks()[0]; G.micMutedAt = 0; if (tr && tr.muted) micMuted(tr); }); /* a fresh mic that starts muted is watched again (the 45 s rule) */
 }
 
 /* ---------- scripted lines: xAI speaks the exact words (force_message), then Ara carries on ---------- */

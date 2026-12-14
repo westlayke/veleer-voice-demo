@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 14, 7:49 AM",
+      "change": "Live: the Dec 14, 7:31 AM ET preview: the phone data upgrade fix (\"Check on the answer\" tasks), plus last night's voice-code tidy-ups (no change in what you hear).",
+      "area": "Go live",
+      "requestedBy": "Carverhill",
+      "why": "Move this fix to live"
+    },
+    {
       "date": "Dec 14, 7:31 AM",
       "change": "Preview: fixed a phone data upgrade that failed in the background (it moves \"Check on the answer\" tasks to 14 days after the ask); it called a helper before the page had defined it. New check for it.",
       "area": "Data",
