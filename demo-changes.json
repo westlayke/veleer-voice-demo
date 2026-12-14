@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 13, 10:18 PM",
+      "change": "Preview (no change in what you hear): three tidy-ups in the voice code. One shared \"line playing now\" helper for the talked-over question and the read-back talk-over; the \"Mic reconnecting\" wait now runs inside the muted-mic check; the early mic restart and the 45 s restart share one once-per-call record instead of two flags.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "You should do the 3 tidy ups on preview"
+    },
+    {
       "date": "Dec 13, 8:40 PM",
       "change": "Live: the Dec 13, 5:09 PM ET preview: one voice at a time (the app's line holds the floor; Ara's reply over it is dropped), a line the voice service cuts off is said again once, a talked-over yes-or-no question stays open until answered, \"Mic reconnecting\" when the mic stays muted 5 s, all kept in the app's state machine.",
       "area": "Go live",

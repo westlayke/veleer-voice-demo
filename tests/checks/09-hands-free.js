@@ -322,11 +322,11 @@ test("Turning on hands-free mid-form: Ara says she'll read back all the informat
   // the mic stays muted with the app in view and its sound back (a headset switch, Carverhill's 2:09 PM call, Dec 13): after 5 s the phone shows and says
   // "Mic reconnecting" and starts the mic afresh, instead of waiting 45 s; the call goes on
   // under an iOS system alert (no focus: "Stop audio recording?" needs the officer's tap, Oct 26 drive) the mic is not restarted early: the 45 s wait stands
-  const kept1 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.micRestarted = false;
-    const focus = document.hasFocus; document.hasFocus = () => false; micMuted(tr); await new Promise(r => setTimeout(r, 6000)); const still = G.live && !!G.micMutedAt && !G.micRestarted;
+  const kept1 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.freshStarts = new Set();
+    const focus = document.hasFocus; document.hasFocus = () => false; micMuted(tr); await new Promise(r => setTimeout(r, 6000)); const still = G.live && !!G.micMutedAt && !(G.freshStarts && G.freshStarts.has("mic"));
     tr.muted = false; await new Promise(r => setTimeout(r, 700)); document.hasFocus = focus; return still && G.live && !G.micMutedAt && MIC_BACK_MS >= 30000; });
   ok(kept1, "the mic was restarted early under a system alert, or a 6 s mute ended the call");
-  const kept2 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.micRestarted = false; const focus = document.hasFocus; document.hasFocus = () => true;
+  const kept2 = await p.evaluate(async () => { const tr = { muted: true }; G.stream = { getAudioTracks: () => [tr], getTracks: () => [] }; G.soundPausedAt = 0; G.hiddenAt = 0; G.freshStarts = new Set(); const focus = document.hasFocus; document.hasFocus = () => true;
     let restarted = "", shown = ""; const real = restartAudio, paint = paintCall; paintCall = () => { if (/Mic reconnecting/.test(G.status)) shown = G.status; paint(); };
     restartAudio = async (why) => { restarted = why; G.stream = { getAudioTracks: () => [], getTracks: () => [] }; return true; };
     micMuted(tr); await new Promise(r => setTimeout(r, 4000)); const early = !restarted && !shown;

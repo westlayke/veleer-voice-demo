@@ -578,7 +578,7 @@ const HF_YES_AGAIN_MS = 2500; // the service sends a transcript several times as
 const RB_Q = new RegExp(`(${listEsc(SAVE_Q)}|Is that right\\?)\\s*$`);
 function rbTalkOver() {
   const c = G.saveCheck; if (!c || !G.hands) return; c.overQ = 0;
-  const left = playingLeft(), line = String(G.forced && RB_Q.test(G.forced.text || "") ? G.forced.text : G.bot || G.lastBot || "").trim(); /* the app's read-back can play before any of its words come back */
+  const left = playingLeft(), line = String(G.forced && RB_Q.test(G.forced.text || "") ? G.forced.text : playingText(G.bot || G.lastBot || "")).trim(); /* the app's read-back can play before any of its words come back */
   if (left <= 0.25 || !RB_Q.test(line)) { if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
   const qS = lastQuestionOf(line).split(/\s+/).length / 2.6 + 0.3; /* how long the closing question takes to say */
   if (left <= qS) { c.overQ = Date.now(); act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }

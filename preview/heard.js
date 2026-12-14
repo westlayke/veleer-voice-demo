@@ -129,10 +129,12 @@ function silentSoundArrived(text) {
 // his rule, 3:58 PM: the speaker stops, and anything that still needs your answer comes back). Any speaker, the app or Ara; only yes-or-no questions,
 // whose answers the app can judge (followAnswer). A new form replaces it (openForm); "Are you there?" has Ara ask it again (voice.js).
 const OPEN_Q_ASKS = 2, OPEN_Q_GAP_MS = 4000; /* asked again at most twice, never twice within 4 s (the service sends one utterance two or three times) */
+// the words of the line playing now: the last line while its sound lasts, else Ara's words as they come; fallback when neither (shared by the
+// talked-over question and the read-back talk-over)
+const playingText = (fallback = "") => { const r = G.lastLine; return r && Date.now() < r.at + r.left * 1000 ? (r.line || r.text) : araSounding() ? String(G.bot || fallback) : fallback; };
 function talkedOver() {
   if (!(playingLeft() > 0)) return;
-  const r = G.lastLine, line = r && Date.now() < r.at + r.left * 1000 ? (r.line || r.text) : araSounding() ? String(G.bot || "") : "";
-  const p = openQFor(line); if (p) act("step", `Talked over: the officer started speaking before the end of "${p.q}": the speaker stops, and the question stays open until they answer it`);
+  const p = openQFor(playingText()); if (p) act("step", `Talked over: the officer started speaking before the end of "${p.q}": the speaker stops, and the question stays open until they answer it`);
 }
 // the open question (the state machine's question part), while it still stands: words came after it (a start of sound that was only noise opens
 // nothing) and no newer question has been said; the machine ends it on a new form, the end of its form, OPEN_Q_MAX_MS or the call's end
