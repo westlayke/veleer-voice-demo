@@ -71,8 +71,22 @@ function lineHeard(text, status) {
 // dropped unheard (voice.js), unless its words turn out to be the app's line itself (its late or sounded copy). The officer speaking frees the floor at once.
 // The floor itself is the state machine's (machine.js: APP_LINE when a reply is done and confirmed as the app's line, which differs from
 // G.respForcedSeq, set when a reply is first taken for it); this adds how long the line holds it.
+// One owner (plan v1.1 item 3, Kip's runs Dec 16: three replies to one undo, a stop after the end was confirmed): a moment the app answers
+// itself (FLOOR_OWN: an undo, the end of the call) holds the floor until the officer speaks, up to FLOOR_HOLD_MS. An ordinary line of the app's
+// still holds it only while it plays (Dec 13 rule).
 const appLine = () => { smSend("REPLY_FATE", { seq: G.respSeq, fate: "app" }); smSend("APP_LINE"); };
-const floorHeld = () => { const r = G.lastLine; if (floorState() !== "app" || !r || !r.app || !G.live || speechAt() > r.from) return false;
+const floorOwn = (why) => smSend("FLOOR_OWN", { why });
+// Ara repeats the app's question straight after it, unasked, before the officer has spoken (S6, Flow 6b): her copy is cut as it comes
+const COPY_Q_MS = 8000;
+function copyQuestionCheck() {
+  const r = G.lastLine; if (G.respAsked || replyFate() || !r || !r.app || !/\?\s*$/.test(r.line || "") || Date.now() - r.at > COPY_Q_MS || speechAt() > r.from) return;
+  const said = sameWords(G.bot), q = sameWords(lastQuestionOf(r.line)); if (said.split(" ").length < 5 || wordOverlap(said, q) < 0.6) return;
+  cutReply(`Ara repeated the app's question straight after it ("${G.bot.slice(0, 60)}"): cut, the officer heard it once`); }
+// the rest of Ara's current reply is not played or logged as said; why is the log row
+function cutReply(why) { if (replyFate() === "over" || replyFate() === "app") return; smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); stopResp(G.respSeq); G.cutLoggedSeq = G.respSeq; if (why) act("step", why); }
+const floorHeld = () => { const w = floorWhy(); if (!w || !G.live) return false;
+  if (w.why !== "line") return true; /* the officer's speech or FLOOR_HOLD_MS frees it (machine.js) */
+  const r = G.lastLine; if (!r || !r.app || speechAt() > r.from) return false;
   if (r.audioS >= AUDIO_MIN_S || r.text.trim().split(/\s+/).length < 2 || !(G.audioEver || G.soundEver)) return playingLeft() > 0; /* still playing on the phone; a soundless line holds it only where the no-sound repair runs (silentLine) */
   return Date.now() < r.at + (r.sayS || 0) * 1000 + SILENT_JUDGE_MS || !!(G.silentWait && G.silentWait.rec === r); }; /* came without sound: held until it is judged and its repair is done (1:47 PM call, Dec 13) */
 // the words so far are the start of the line (or the line the start of them): the same line, however much of it has come

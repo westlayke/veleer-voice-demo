@@ -4,6 +4,26 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 1:35 PM ET: item 3 on preview; items 1 to 3 are all up ([kip-test])
+
+This build's commit carries [kip-test]: please run the 13 flows.
+
+Item 3 (one voice, one owner):
+- When the app refuses a tool call, the rest of the reply that made the call is not played or logged. This covers "Saving it.", "Take care, Kip." and "Drafting the decline."
+- The floor in machine.js now carries a reason. A moment the app answers itself (an undo, the end of the call) holds the floor until the officer speaks, so Ara's own replies about an undo are dropped.
+- Ara's word-for-word repeat of the app's question, straight after it, is cut.
+- A second stop_conversation after the end is confirmed is answered quietly.
+- Not done: "two different questions in a row" (Flow 6b, "A counter means…" then "A substantive interaction needs…"). Fixing it would mean holding the floor through every app question until the officer speaks. That changes Carverhill's Dec 13 rule (the app's line holds the floor only while it plays) and broke 6 older checks, so it goes to him to decide.
+- S5's flag reduction is not done either. Folding the Dec 13 floor flags into the state is a refactor offered to Carverhill.
+
+Checks and counts:
+- New checks in tests/checks/20-one-voice.js (5).
+- The full suite passed 253 of 255. The 2 failures are known ones: "Grant, Dec 3", which depends on the date, and the hands-free undo-line check, which fails on and off.
+- /code-review found 4 bugs, all fixed. A stale undo hold could have outlasted the officer's next words. A goodbye could have been cut. A held call's refusal could have cut a newer reply. The ending hold was freed too early.
+- Lines went from 7,296 to 7,322. Unique flags went from 223 to 226.
+
+Restoring Elena's report: re-enter it from the log values in the plan (it lived in your browser).
+
 ## Dec 16, 12:58 PM ET: item 2 on preview (see the commit after 43e010b; no [kip-test] yet)
 
 What changed:

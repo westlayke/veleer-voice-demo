@@ -11,7 +11,7 @@
    said so, still trying), ended. Ara: idle, asked (a reply or scripted line requested), generating (a reply open, no sound yet), playing (its
    sound is arriving), draining (the reply is done, its sound still playing). lineN: the line number, up by one each time a line opens. */
 let smSend = () => {}, lineState = () => "ended", araState = () => "idle", downAt = () => 0, officerState = () => "silent", formState = () => "none", checkNow = () => null,
-  floorState = () => "free", questionNow = () => null, replyFate = () => "", heardResp = () => 0, cutSaid = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
+  floorState = () => "free", floorWhy = () => null, questionNow = () => null, replyFate = () => "", heardResp = () => 0, cutSaid = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
 const lineN = () => G.lineN || 0;
 const lineIs = (...s) => s.includes(lineState()), araIs = (...s) => s.includes(araState());
 const lineUp = () => lineIs("connected", "testing"); /* a line is open and in use */

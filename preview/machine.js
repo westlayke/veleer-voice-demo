@@ -17,13 +17,14 @@
   /* fate: what became of each reply (by G.respSeq): "app" the app's own line, "over" Ara's reply over it (held, then dropped unless it is the app's line);
      heardResp: the last reply whose sound played (only such a reply moves the talk on); cutAgain: the words of the cut-off app line already said again */
   const END_WHY = { SPEECH_START: "the officer spoke", LINE_DROP: "the line dropped", CALL_END: "the call ended", FORM_OPEN: "the form changed", FORM_CLOSED: "the form closed", FORM_SAVED: "the form was saved", ARA_DONE: "Ara's replies were used up" }; /* why the machine ended a check, by the event */
+  const FLOOR_HOLD_MS = 30000; /* the longest a moment the app answers itself holds the floor */
   const TICK_MS = 250, ASKED_MAX_MS = 10000, REFUSED_MS = 6000, NEXT_STEP_MS = 120000, NO_LIMIT_MS = 24 * 3600e3; /* NO_LIMIT_MS: a check kind with no time limit in CHECK_RULES */
 
   /* ---------- the machine ---------- */
   const countsReply = ({ context, event }) => !!event.words && !!context.check && context.check.respN !== facts.respN;
   const machine = createMachine({
     id: "voice", type: "parallel",
-    context: { check: null, question: null },
+    context: { check: null, question: null, floor: null }, /* floor: why the app holds it ({ why, at }: "line", its own line, while it plays; else a moment it answers itself, "undo" or "ending") */
     states: {
       /* the line: the call's first line is "opening"; a line that ended leaves "reconnecting" until a new one opens; "down" once the phone has said so */
       line: { initial: "ended", states: {
@@ -64,12 +65,14 @@
           SPEECH_START: { target: "none", actions: ["machineEnd", "endCheck"], guard: "spokenEnds" }, LINE_DROP: { target: "none", actions: ["machineEnd", "endCheck"] }, CALL_END: { target: "none", actions: ["machineEnd", "endCheck"] },
           FORM_OPEN: { target: "none", actions: ["machineEnd", "endCheck"], guard: "formChanged" }, FORM_CLOSED: { target: "none", actions: ["machineEnd", "endCheck"], guard: "formChanged" }, FORM_SAVED: { target: "none", actions: ["machineEnd", "endCheck"], guard: "formChanged" },
           ARA_DONE: [{ target: "none", actions: ["machineEnd", "endCheck"], guard: "repliesUsed" }, { actions: "countReply", guard: "countsReply" }] } } } },
-      /* the floor (one voice at a time, Dec 13): the app's own line holds it from the moment it is confirmed as the app's (APP_LINE) until the officer
+      /* the floor (one voice at a time, Dec 13; one owner, Dec 16 plan v1.1 item 3): the app's own line holds it from the moment it is confirmed as the app's (APP_LINE) until the officer
          speaks, a line of Ara's is heard after it (FLOOR_FREE) or the call ends (a soundless line's hold lasts over a drop). heard.js floorHeld adds how long it holds: while its
          sound plays, or a soundless line until it is judged */
       floor: { initial: "free", states: {
-        free: { on: { APP_LINE: "app" } },
-        app: { on: { APP_LINE: { target: "app", reenter: true }, FLOOR_FREE: "free", SPEECH_START: "free", CALL_END: "free", CALL_START: "free" } } } },
+        free: { entry: "freeFloor", on: { APP_LINE: { target: "app", actions: "holdFloor" }, FLOOR_OWN: { target: "app", actions: "holdFloor" } } },
+        app: { after: { [FLOOR_HOLD_MS]: "free" }, on: { APP_LINE: { target: "app", reenter: true, actions: "holdFloor" }, FLOOR_OWN: { target: "app", reenter: true, actions: "holdFloor" },
+          FLOOR_FREE: { target: "free", guard: ({ context }) => !context.floor || context.floor.why === "line" }, /* Ara's own line doesn't end a moment the app owns */
+          SPEECH_START: "free", CALL_END: "free", CALL_START: "free" } } } },
       /* the question still waiting on the officer's yes or no (heard.js: talked over, or heard to its end with no form open): it ends when answered or
          given up (Q_CLOSE), when a form opens, closes or is saved (a form came since it was asked: tap saves that open no form too), after OPEN_Q_MAX_MS or with the call */
       question: { initial: "none", states: {
@@ -94,6 +97,8 @@
       countReply: assign({ check: ({ context }) => context.check ? Object.assign({}, context.check, { replies: context.check.replies + 1 }) : null }),
       openQuestion: assign({ question: ({ event }) => Object.assign({ at: Date.now(), asks: 0, askedAt: 0, heard: false }, event.q) }),
       closeQuestion: assign({ question: null }),
+      holdFloor: assign({ floor: ({ context, event }) => { const f = context.floor; return event.type === "APP_LINE" && f && f.why !== "line" ? f : { why: event.why || "line", at: Date.now() }; } }), /* the app's own line inside a moment it owns keeps the moment's hold */
+      freeFloor: assign({ floor: null }),
       questionHeard: assign({ question: ({ context }) => context.question && Object.assign({}, context.question, { heard: true }) }),
       questionAsked: assign({ question: ({ context }) => context.question && Object.assign({}, context.question, { asks: context.question.asks + 1, askedAt: Date.now() }) })
     },
@@ -126,6 +131,7 @@
   officerState = () => state().officer;
   formState = () => state().form;
   floorState = () => state().floor;
+  floorWhy = () => state().floor === "app" ? actor.getSnapshot().context.floor : null;
   questionNow = () => actor.getSnapshot().context.question;
   replyFate = (n) => facts.fate[n == null ? G.respSeq : n] || "";
   heardResp = () => facts.heardResp;

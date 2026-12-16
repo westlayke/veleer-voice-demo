@@ -147,13 +147,13 @@ const TOOL_HANDLERS = {
   },
   stop_conversation(callId, data, name) {
     /* a hang-up can't be undone: only on the officer's own word about ending (Carverhill's 12:25 PM call, Nov 1: Ara ended the call on a bare "No.") */
-    if (G.idleEnding && G.goodbye) { toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
+    if ((G.idleEnding && G.goodbye) || G.ending) { guardFired("stop_conversation after the end was confirmed"); if (G.ending && G.ending.seq !== G.respSeq) dropRefusedWords(callId); /* a later reply's extra goodbye; never the goodbye itself */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
     if (!officerLines(2).some(l => END_WORDS.test(l))) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
       /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
       G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
       toolReply(callId, { ok: false, error: `The officer didn't ask to end the call in so many words. Ask exactly: "${END_Q}" and nothing else; the app acts on their answer.`, next: "Ask the question and wait; don't call this tool again until they say yes." }); return; }
     toolReply(callId, { ok: true }, false);
-    G.status = "Ending…"; paintCall();
+    G.status = "Ending…"; G.ending = { seq: G.respSeq }; paintCall(); floorOwn("ending");
     const waitEnd = Date.now() + 8000;
     const tick = () => { if (!G.live) return; const playing = G.ctx && G.playHead > G.ctx.currentTime; if (playing && Date.now() < waitEnd) setTimeout(tick, 300); else { endCall("Ara said goodbye"); toast("Conversation ended. Tap the mic any time to carry on."); } };
     setTimeout(tick, 1200); return;

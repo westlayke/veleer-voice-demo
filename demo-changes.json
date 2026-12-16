@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 1:32 PM",
+      "change": "Preview: one voice, one owner. The rest of a reply of Ara's whose tool call the app refused is not played or logged (\"Saving it.\", \"Take care, Kip.\", \"Drafting the decline.\"). The floor in the state machine now carries a reason: a moment the app answers itself (an undo, the end of the call) holds it until the officer speaks, so Ara's own replies about an undo are dropped. Ara's word-for-word repeat of the app's question straight after it is cut. A second stop_conversation after the end is confirmed is answered quietly. The app's ordinary lines still hold the floor only while they play (Dec 13 rule).",
+      "area": "Voice",
+      "requestedBy": "Kip (via Carverhill's account), agreed with Claude under Carverhill's agreement rule",
+      "why": "Voice fix plan v1.1 item 3, from Kip's Dec 16 preview runs."
+    },
+    {
       "date": "Dec 16, 1:01 PM",
       "change": "Preview: every save refusal now has one plain sentence for the officer, and only that sentence is spoken (\"The mobile number isn't 10 digits. What should the mobile number be?\"). Ara's instructions stay out of her mouth (she had read \"The officer tapped Save contact but...\" aloud). A form that breaks a rule is never read back; a bad mobile, email or past date is caught when the draft tool sets it. After a refused save Ara's repeat save_form gets silence until the field changes (an ask dated after today had been read back about eight times). A possible duplicate or far-off date is still asked about once, and the same draft then saves on a yes. \"Add Mae Ito as a participant\" is recognised as tap-only. Ara's instructions: state no rule, limit or permission a tool result didn't give; a log-only check notes when she does.",
       "area": "Voice",

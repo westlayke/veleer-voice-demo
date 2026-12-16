@@ -476,7 +476,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
       /* the words that came with the refused save presume it ("Saving Kyle now." on the 3:47 PM call, Dec 13, over the open question): never heard */
       const o = openQ(), deferred = saveWords && o && Date.now() - o.askedAt < 2 * OPEN_Q_GAP_MS, reask = saveWords && !deferred && (o || nextQ);
       const about = `That form was already saved (${G.savedLine}) and closed. The officer's "${spokeSince.text}" was about that form, not an answer to`;
-      if (saveWords && G.bot) { stopResp(G.respSeq); act("step", `Ara's words with the refused save are dropped, not heard ("${String(G.bot).slice(0, 60)}")`); }
+      if (saveWords && G.bot) cutReply(`Ara's words with the refused save are dropped, not heard ("${String(G.bot).slice(0, 60)}")`);
       toolReply(callId, { ok: true, saved: true, already: true, note: nextQ && yes ? `That form was already saved (${G.savedLine}) and closed; nothing to save. The officer's "${spokeSince.text}" answers the app's question "${bot.replace(/^.*?(The next step in the process)/, "$1")}": a yes to the next step. Open that step now with its tool. Don't say the save line again.`
         : yes && G.lastSaved && G.lastSaved.nextLine ? lateYesNote() /* a yes with her last line gone (10:36 AM call, Oct 30: Ara answered "What's next?"): it was already saved, the next step is said again */
         : deferred ? `${about} "${o.q}", which they talked over. The app has asked you separately to ask it again: do only that, once.`
@@ -643,7 +643,7 @@ function undoAsk(s) {
 // Elena's report from 2.5 min before, unnamed). The state before the undo is kept for "put it back" until anything else is saved.
 function undoLastSave(s) {
   if (Date.now() - s.at > UNDO_DIRECT_MS && !s.confirmed) return undoAsk(s);
-  G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr");
+  G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr"); floorOwn("undo"); /* the app's "Undone" is the answer: no reply of Ara's after it (Kip, Dec 16: three) */
   G.lastUndo.after = S.history[0]; G.lastUndo.at = Date.now(); /* put back only while the undo is the last change (putBack) */
   return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?` }; }
 function putBack(text) {

@@ -1068,6 +1068,7 @@ function onEvent(e) {
     act("step", `Ara's line arrived again, this time with sound (${((G.audioSamples || 0) / 24000).toFixed(1)} s): the officer hears it once`);
     if (typeof silentSoundArrived === "function") silentSoundArrived(G.bot);
     if (typeof lineHeard === "function") lineHeard(G.bot, done.status); } /* real Ara run, Oct 29: 13 "said twice" rows were a words-only response followed by its sounded copy */
+  else if (t === "response.done" && G.bot && over && G.cutLoggedSeq === G.respSeq) {} /* dropRefusedWords logged it */
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
@@ -1113,9 +1114,9 @@ function onEvent(e) {
       if (paused && !G.noSoundSaid) { G.noSoundSaid = true;
         act("step", `Ara's voice arrived but the phone played no sound (sound ${G.ctx ? G.ctx.state : "not started"})`); } }
     if (!paused) G.noSoundSaid = false; } }
-  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); }
+  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
-  else if (t === "response.function_call_arguments.done") onTool(e.call_id, e.name, e.arguments);
+  else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
   else if (t === "conversation.created" && e.conversation && e.conversation.id) { if (G.convId !== e.conversation.id) vlog("conversation " + e.conversation.id); G.convId = e.conversation.id; }
   else if (t === "error" && e.error && e.error.code === "conversation_already_has_active_response" && G.forced && G.forced.viaReply && !G.forced.started) { // OpenAI refused the scripted line's reply request: the line goes again after the running reply, not a plain reply in its place
@@ -1277,12 +1278,17 @@ function whenIdle(kind) {
 // Every refusal gives the engine a way out (Oct 27 spoken runs: Gemini asked the same question seven times after a refusal it could
 // not act on). The tool's own error says what to do; this line covers the case where it can't be done at all.
 const ESCAPE = "If you can't do what this asks, tell the officer in one short sentence what's needed or that it can't be done that way, then ask what they'd like to do next. Don't call the same tool again with the same words.";
+// Ara's words in the reply that made a refused call ("Saving it.", "Take care, Kip.", "Drafting the decline.", Kip's runs Dec 16) presume what the app
+// refused: the rest of that reply is not played or logged as said (plan v1.1 item 3). Her next reply, asked with the refusal, says what happens.
+function dropRefusedWords(callId) {
+  if (callId && (G.callSeqs || {})[callId] !== G.respSeq || !araIs("generating", "playing")) return; /* only the reply that made the call, while it is still open (a held call can be answered after it) */
+  cutReply(G.bot && G.bot.trim() ? `Ara's words with the refused call are dropped, not heard ("${G.bot.slice(0, 60)}")` : ""); }
 function toolReply(callId, out, speak = true) {
   const { say, status, instructions, ask_exactly, read_back, keep, ...data } = out || {}; /* keep: a line that stays scripted whichever way the scripted-lines setting goes (a save line) */
   if (ask_exactly) data.asked = ask_exactly; if (read_back) data.read_back = read_back;
   if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
   if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
-  if (data.ok === false) G.toolRefusedSeq = G.respSeq; /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
+  if (data.ok === false) { G.toolRefusedSeq = G.respSeq; dropRefusedWords(callId); } /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
   const output = JSON.stringify(data); if (RULE_WORDS.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
