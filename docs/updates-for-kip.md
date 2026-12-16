@@ -4,6 +4,24 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 1:55 PM ET: item 4 on preview (no [kip-test]; your run on 48b2535 stands)
+
+Carverhill decided at 1:36 PM: keep the Dec 13 floor rule. The app's ordinary lines hold the floor only while they play, not until the officer answers. If your rerun still shows two voices on a specific question, we widen the hold for that question only.
+
+Item 4 (option A, approved by Carverhill at 12:23 PM):
+- When the officer talks over the read-back, their next words (a yes or anything that isn't a command, side question or goodbye) bring the app's line "You missed: <the part they talked over, back to its clause>. <the question they missed>".
+- The amount check is asked again as "Is that right?", not as the save question.
+- No yes counts until that line has played to its end, so a grown copy of the same words can't save. Ara's save_form during it is told to say nothing and wait.
+- Commands ("cancel that", "I'm driving"), side questions and goodbyes said over the read-back are handled as before.
+
+Checks and counts:
+- New checks in tests/checks/21-readback-replay.js (2). The Nov 29 Tiffany check was updated to expect the replay.
+- The full suite passed 256 of 257. The only failure is "Grant, Dec 3", which depends on the date.
+- /code-review found 5 bugs, all fixed (commands swallowed, a yes before the replay played, the timing estimate, "You missed" said twice, the amount check). /simplify: one question lookup, a stored replay line.
+- Lines went from 7,322 to 7,341. Unique flags stayed at 226.
+
+Next: item 5 (the end of the call understood from your words plus Ara's last question), then 6, 7 and the small items.
+
 ## Dec 16, 1:35 PM ET: item 3 on preview; items 1 to 3 are all up ([kip-test])
 
 This build's commit carries [kip-test]: please run the 13 flows.

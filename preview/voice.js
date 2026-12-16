@@ -921,9 +921,11 @@ function formCommand(t) {
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
 function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
-function voiceCommand(text) {
+function cmdOf(text) { /* which voice command the words are, if any */
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
-  const hit = VOICE_CMDS.find(([re]) => re.test(t)), cmd = hit ? hit[1] : formCommand(t); if (!cmd) return false;
+  const hit = VOICE_CMDS.find(([re]) => re.test(t)); return hit ? hit[1] : formCommand(t); }
+function voiceCommand(text) {
+  const cmd = cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
   else if (cmd === "left") { if (!V || !ACTIONS[V.action]) return false; say = fieldsLeft(); }

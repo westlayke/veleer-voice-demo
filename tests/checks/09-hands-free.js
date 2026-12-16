@@ -1387,8 +1387,8 @@ test("Tiffany and Grant (Nov 29-30): no save on a talked-over read-back, the und
   await p.fire([{ type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(150);
   ok(/The officer talked over the read-back/.test(await p.log()), "the talk-over wasn't noticed: " + (await p.log()).slice(-300));
   await said(p, "Actually, Ara."); await p.waitForTimeout(300);
-  r = await ara(p, "save_form", { confirmed: true });
-  ok(r.ok === false && /talked over the read-back/.test(r.error || "") && !(await state(p)).tasks.some(t => t.text === "Send Ruth the board deck"), "the form was saved over the talked-over read-back: " + JSON.stringify(r).slice(0, 300));
+  /* Dec 16 (plan v1.1 item 4): their words bring back the part they talked over and the save question; nothing saves before their answer to it */
+  ok(/You missed: .*Yes to save, or no to change something\?/.test(await p.log()) && !(await state(p)).tasks.some(t => t.text === "Send Ruth the board deck"), "the talked-over read-back wasn't asked again, or it saved: " + (await p.log()).slice(-300));
   ok(await p.evaluate(() => !appYes("Actually, Ara") && !appYes("Actually, wait")), "\"Actually, Ara\" still counts as a yes");
   await p.evaluate(() => { G.playHead = 0; cancelForm(); G.saveCheck = null; }); await p.waitForTimeout(200);
   // 2. "go back" just after a hands-free save: Ara offers the undo, and a yes undoes it

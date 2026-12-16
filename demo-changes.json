@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 1:55 PM",
+      "change": "Preview: when the officer talks over the read-back, the app says again only the part they talked over, back to the start of its clause, then the question they missed (\"You missed: due Dec 30. Yes to save, or no to change something?\"); the amount check is asked again as itself. No yes counts until that line has played to its end. A command, a side question or a goodbye said over the read-back is handled as before. Ara's save_form while the replay plays is told to wait.",
+      "area": "Voice",
+      "requestedBy": "Carverhill (approved option A on Dec 16 at 12:23 PM ET); plan item from Kip (via Carverhill's account)",
+      "why": "Voice fix plan v1.1 item 4: after a talk-over, a yes had to be said twice (Kip's Dec 16 preview runs)."
+    },
+    {
+      "date": "Dec 16, 1:36 PM",
+      "change": "Decision: the app's ordinary lines keep holding the floor only while they play (Dec 13 rule); the floor is not held through every app question until the officer answers. Widen it only for specific questions if Kip's rerun still shows two voices.",
+      "area": "Voice",
+      "requestedBy": "Carverhill (\"let's go with your recommendation\")",
+      "why": "Holding every question would stop Ara's 13 s re-ask, side answers and replies to the room, and broke 6 checks built on the Dec 13 decisions; item 3 already covers the undo and the end of the call."
+    },
+    {
       "date": "Dec 16, 1:32 PM",
       "change": "Preview: one voice, one owner. The rest of a reply of Ara's whose tool call the app refused is not played or logged (\"Saving it.\", \"Take care, Kip.\", \"Drafting the decline.\"). The floor in the state machine now carries a reason: a moment the app answers itself (an undo, the end of the call) holds it until the officer speaks, so Ara's own replies about an undo are dropped. Ara's word-for-word repeat of the app's question straight after it is cut. A second stop_conversation after the end is confirmed is answered quietly. The app's ordinary lines still hold the floor only while they play (Dec 13 rule).",
       "area": "Voice",
