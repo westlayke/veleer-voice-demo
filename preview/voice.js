@@ -495,6 +495,7 @@ function playPcm(i16) {
   const src = G.ctx.createBufferSource(); src.buffer = buf; src.connect(G.out || G.ctx.destination);
   // Ara's audio is queued on the phone's clock: it waits for a phone line still playing ("Still waiting on Ara.") plus LINE_GAP_S so the two never overlap (Carverhill, Oct 28)
   const lineEnd = G.lineEndAt && G.lineEndAt > Date.now() ? G.ctx.currentTime + (G.lineEndAt - Date.now()) / 1000 + LINE_GAP_S : 0;
+  statChunk(G.playHead - G.ctx.currentTime, i16.length); /* audiostats.js: a queue that ran dry mid-line is an underrun */
   const at = Math.max(G.ctx.currentTime + 0.02, G.playHead, lineEnd); src.start(at); G.playHead = at + buf.duration;
   if (G.respAudio) { if (G.respAudio.t0 == null) G.respAudio.t0 = at; G.respAudio.end = G.playHead; } /* where this reply's audio sits on the clock, for a truncate on interruption */
   const cap = G.caps && G.caps[G.caps.length - 1]; if (cap) { if (cap.t0 == null) cap.t0 = at; cap.t1 = G.playHead; }
@@ -611,7 +612,7 @@ async function openAudio() {
         const rms = Math.sqrt(sq / f32.length); G.echoPeak = Math.max(G.echoPeak || 0, rms);
         if (rms < BARGE_RMS) f32 = new Float32Array(f32.length); else G.barge = (G.barge || 0) + 1;
       }
-      if (!(G.playHead > G.ctx.currentTime + 0.03)) { let sq = 0; for (let i = 0; i < f32.length; i += 4) sq += f32[i] * f32[i]; const lvl = window.__quietMic ? 0 : Math.sqrt(sq / (f32.length / 4)); /* __quietMic: the harness's fake mic is loud */
+      if (!(G.playHead > G.ctx.currentTime + 0.03)) { let sq = 0; for (let i = 0; i < f32.length; i += 4) sq += f32[i] * f32[i]; const lvl = window.__quietMic ? 0 : Math.sqrt(sq / (f32.length / 4)); /* __quietMic: the harness's fake mic is loud */ statMic(lvl);
       if (lvl > SPEAK_RMS) { if (!G.speechSince) G.speechSince = Date.now(); G.loudAt = Date.now(); if (lineIs("reconnecting", "down")) { if (!G.gapLoud) G.gapLoud = Date.now(); else if (Date.now() - G.gapLoud > GAP_SPEECH_MS) G.spokeInGap = true; } } else { G.gapLoud = 0; if (G.speechSince && Date.now() - (G.loudAt || 0) > 8000) G.speechSince = 0; } }
     G.buf.push(downsample(f32, G.ctx.sampleRate));
       const total = G.buf.reduce((n, a) => n + a.length, 0);
@@ -994,7 +995,7 @@ function ask(request) {
 const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
 function onEvent(e) {
   const t = e.type || "";
-  if (t === "response.created") smSend("ARA_STARTED"); else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") smSend("ARA_DONE", { words: replyCounts(e.response) }) /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
+  if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
   if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; smSend("SPEECH_START");
@@ -1060,10 +1061,10 @@ function onEvent(e) {
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
-  else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…";
+  else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…"; G.lastSpeechStop = Date.now();
     smSend("SPEECH_STOP");
     G.heardWait = { n: G.heardN || 0, at: Date.now() };
     const stop = Date.now(), from = speechAt(); setTimeout(() => { if (G.live && from && !((G.wordsAt || 0) > from)) act("step", `The officer spoke for ${(stop - from) / 1000 | 0} s but no words came back from the voice service`); }, NO_WORDS_MS); /* Dec 3: Grant's answers left no trace in the log */

@@ -71,4 +71,19 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(/after today/.test(String(await rule("pledge", { amount: "5000", confirmedDate: ahead }))), "a pledge dated a week ahead passed");
     ok(!(await rule("gift", { amount: "500", date: await p.evaluate(() => todayISO()), method: "Check" })), "a gift received today was stopped");
   });
+
+  test("Audio measurements, Dec 16: one row per line of Ara's (first sound, length, largest gap, underruns) with the mic levels before it, and a row when talking over her drops audio", async (p) => {
+    await signIn(p); await live(p);
+    await p.evaluate(() => { G.micTurn = null; statMic(0.2); statMic(0.1); });
+    await p.fire([{ type: "input_audio_buffer.speech_stopped" }, { type: "response.created" }]); await p.waitForTimeout(150);
+    const chunk = btoa(String.fromCharCode(...new Uint8Array(4800))); /* 0.1 s of silence */
+    await p.fire([{ type: "response.output_audio.delta", delta: chunk }]); await p.waitForTimeout(250);
+    await p.fire([{ type: "response.output_audio.delta", delta: chunk }, { type: "response.output_audio_transcript.delta", delta: "Hello there." }, { type: "response.done", response: { status: "completed" } }]);
+    await p.waitForTimeout(200);
+    const row = (await p.log()).split(" | ").find(t => /^Audio: Ara's line: /.test(t)) || "";
+    ok(/first sound \d+\.\d s after her reply started, \d+\.\d s after you stopped speaking; 0\.2 s of audio over \d+\.\d s; largest gap \d{3} ms; 1 underrun, longest \d+ ms\. Your mic before it: loudest 0\.200, average while speaking 0\.150\./.test(row), "the audio row is missing or wrong: " + row);
+    await p.evaluate(() => { G.playHead = G.ctx.currentTime + 2; }); await p.fire([{ type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(150);
+    ok(/Audio: talking over Ara dropped [12]\.\d s of her audio/.test(await p.log()), "talking over Ara left no row");
+    ok(await p.evaluate(() => { try { G.replyStat = { chunks: 1 }; statChunk("x"); statReplyDone(); return true; } catch (e) { return false; } }), "a bad reading threw into the voice path");
+  });
 };

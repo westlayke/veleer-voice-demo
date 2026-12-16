@@ -45,6 +45,8 @@ New to the code? Start with [docs/engineers-guide.md](docs/engineers-guide.md): 
 
 How the voice line survives a dead spot (the signals, the reconnect loop, the phone's spoken lines, picking the form up where it was) is written up in [docs/voice-line.md](docs/voice-line.md).
 
+Every call review starts from [docs/call-review-signatures.md](docs/call-review-signatures.md): the symptom, what the activity log shows, the cause and the fix for each problem seen so far, with the session that confirmed it. The `Audio:` rows (`preview/audiostats.js`) time each line Ara says (first sound, gaps, underruns) and record the mic levels before it.
+
 To publish: `tools/publish.sh preview` stamps the preview with the time, and `tools/publish.sh live` copies the preview to `index.html` and `app/`. Run the test bot after either one, and commit only when every check passes.
 
 ## Test bot

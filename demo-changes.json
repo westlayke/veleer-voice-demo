@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 9:47 AM",
+      "change": "Preview: audio measurements for call reviews (borrowed from the Grok debug-voice skill). Each line Ara says gets one \"Audio:\" row in the activity log: time to first sound (after her reply started and after the officer stopped speaking), seconds of audio, the largest gap between chunks, underruns, and the officer's mic levels before it (loudest, and average while speaking). Talking over Ara logs how much of her audio was dropped. New docs/call-review-signatures.md: symptom, log signature, cause, fix and confirming session for 17 problems seen so far; every call review checks it first.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Go ahead and build this on preview (use the debugging tools for Grok voice to speed up quality work)"
+    },
+    {
       "date": "Dec 16, 9:27 AM",
       "change": "Preview: root fixes from Carverhill's two test calls this morning. (A) Every call starts with fresh settings, so nothing from the call before can leak in (a leftover goodbye setting made five yeses to \"end the call now?\" do nothing). (C) One table says which actions are done by tapping only (accept or decline an assignment, add a note, add a participant, move a stage back, close as lost) and where to tap; Ara's replies and the Process FAQ take their answer from it instead of making up a rule. \"My pipeline\" lists the officer's opportunities, and \"prepare for my next meeting\" uses the calendar. (D) Only what the officer said since the last saved form counts for the next one, and a report, ask, response, pledge or gift can't be dated after today.",
       "area": "Voice",
