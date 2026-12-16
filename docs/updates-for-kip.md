@@ -6,7 +6,7 @@ Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2
 
 ## Dec 16, 12:41 PM ET: how these updates reach you
 
-Carverhill asked for these updates to reach you as they happen. Claude can only post in his project, so this file is pushed right after each message there. If you were added to the project as a member, you could read the thread live, and your requests would carry your own name in the change log.
+Carverhill asked for these updates to reach you as they happen. Claude can only post in his project, so this file is pushed right after each message there. His project is private, so this file is the real-time route. Your requests are logged as "Kip (via Carverhill's account)".
 
 ## Dec 16, 12:40 PM ET: item 2 in progress
 
