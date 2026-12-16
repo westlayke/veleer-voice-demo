@@ -753,9 +753,9 @@ function micAfresh() {
 // If xAI doesn't play it, Ara is asked to say it instead (fallback), so the officer always hears it.
 function forceSay(text, then, fallback, waited = 0, keep = false) {
   if (!G.live) { G.pendingForce = null; return; }
-  if (!waited && !keep && SCRIPTED() === "fewer") { /* the middle path: Ara says it, the app checks she did */
+  if (!waited && (SCRIPTED() === "none" || (!keep && SCRIPTED() === "fewer"))) { /* the middle path, or design 2 ("none": every line, the read-back and save line too): Ara says it, the app checks she did */
     const g = `Say this now, word for word, with nothing before or after it: "${text}"${then ? " " + then : ""}`;
-    act("step", `Handed to Ara to say herself (scripted lines: read-back and save only): "${text.slice(0, 100)}"`); sayWatch(text, g); guide(g); return; }
+    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); sayWatch(text, g); guide(g); return; }
   if (!waited) { G.pendingForce = text; G.answeredAt = Date.now(); /* answeredAt: the officer's words up to now are answered by this line (turnAnswered) */
     /* a new scripted line stands the late-copy watch down: the watch goes by words, and the app can ask the same question again on purpose ($18 real-Ara
        run, Nov 1: "When is the planned ask date, and for how much?" asked after the entity answer was cut as a late copy of the resent line; 50 s of silence) */

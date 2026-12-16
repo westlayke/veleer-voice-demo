@@ -586,7 +586,7 @@ const micHighPass = () => Number(window.__micHp || 0);
 const binAudio = () => !!PROV().extras && S.settings.binAudio === true; /* raw PCM16 frames both ways instead of base64 inside JSON (a third less data) */
 const quickThinking = () => !!PROV().extras && (window.__reasoning || S.settings.reasoning) === "none"; /* window.__reasoning: the harness switch (Kip, Dec 16) */
 const IDLE_SERVER_EXTRA_MS = 3000; /* the service's idle timer fires this much after the phone's own, so it only acts when the phone's never did */
-const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructions(), turn_detection: Object.assign({ type: "server_vad" }, PROV().extras ? { idle_timeout_ms: idleMs() + IDLE_SERVER_EXTRA_MS } : {}), tools: toolDefs(),
+const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructions(), turn_detection: Object.assign({ type: "server_vad" }, PROV().extras && SCRIPTED() !== "none" ? { idle_timeout_ms: idleMs() + IDLE_SERVER_EXTRA_MS } : {}), /* design 2: no service idle timer, so no check-in turns of its own; the app's timer only (Kip's docs review, Dec 16) */ tools: toolDefs(),
   audio: { input: Object.assign({ format: { type: "audio/pcm", rate: 24000 } }, binAudio() ? { transport: "binary" } : {}), output: Object.assign({ format: { type: "audio/pcm", rate: 24000 }, speed: talkSpeed() * (spookyMode() ? 0.9 : 1) }, binAudio() ? { transport: "binary" } : {}) } }); // spooky mode: a touch slower, like a haunted-house host
 const speedName = (v) => SPEED_NAMES[nearSpeed(v)].toLowerCase();
 const busy = () => { G.lastAct = Date.now(); };
@@ -1311,7 +1311,7 @@ function dropRefusedWords(callId) {
 function toolReply(callId, out, speak = true) {
   const { say, status, instructions, ask_exactly, read_back, keep, ...data } = out || {}; /* keep: a line that stays scripted whichever way the scripted-lines setting goes (a save line) */
   if (ask_exactly) data.asked = ask_exactly; if (read_back) data.read_back = read_back;
-  const scripted = (ask_exactly || read_back) && (read_back || keep || SCRIPTED() !== "fewer");
+  const mode = SCRIPTED(), scripted = (ask_exactly || read_back) && mode !== "none" && (read_back || keep || mode !== "fewer"); /* "none" (design 2, Kip and Claude, Dec 16): Ara says every line herself; the app only checks */
   if (scripted) data.said_by_app = "The app says this question itself, in your voice. Say nothing until the officer answers it."; /* one owner per question (plan v1.2 item 5) */
   if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
   if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
@@ -1320,7 +1320,8 @@ function toolReply(callId, out, speak = true) {
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
   if (scripted) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); if (V) floorOwn("question"); return; } /* a form's question holds the floor until the officer speaks (Carverhill, Dec 16 2:39 PM ET) */ // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
-  if (line) { act("step", `Handed to Ara to ask herself (scripted lines: read-back and save only): "${line}"`); sayWatch(line, `Ask exactly: "${line}"`); } /* the middle path: the question rides with the reply guidance, checked */
-  const g = [instructions, status, say, line ? `Ask exactly: "${line}"` : ""].filter(Boolean).join(" ");
+  const ask = line ? (read_back ? `Read this back word for word, with nothing before or after it: "${line}"` : `Ask exactly: "${line}"`) : "";
+  if (line) { act("step", `Handed to Ara to ${read_back ? "read back" : "ask"} herself (scripted lines: ${mode === "none" ? "none" : "read-back and save only"}): "${line}"`); sayWatch(line, ask); } /* the question rides with the reply guidance, checked */
+  const g = [instructions, status, say, ask].filter(Boolean).join(" ");
   if (speak) guide(g || "Reply to the officer from the tool result.");
 }

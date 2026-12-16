@@ -1,5 +1,5 @@
 // Voice fix plan v1.3 (Kip's round 3, Dec 16 2026): items 1-4 and the rest as they are built.
-module.exports = ({ test, ok, signIn, ara, said }) => {
+module.exports = ({ test, ok, signIn, ara, said, state }) => {
   const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
 
   test("Round 3 (Dec 16): the no-sound check reads the Audio row's count; a tool call in a dropped idle check-in does nothing; a line silent for 20 s while the app waits is reconnected", async (p) => {
@@ -49,5 +49,27 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await ara(p, "save_form", { confirmed: false }); await p.waitForTimeout(300);
     await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(600);
     ok(await p.evaluate(() => !V || !G.saveCheck || G.saveCheck.step !== "amount") && /Ask planned: \$20,000/.test(await p.log()) && !/Just to be sure, the amount/.test(await p.log()), "an amount the officer said still got the second yes: " + (await p.log()).slice(-400));
+  });
+  test("Design 2 (Dec 16, Scripted lines: None): Ara says the read-back and the save line herself, checked; no line is forced; no service idle timer; two tool calls in one reply bring one reply request", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; });
+    await signIn(p); await live(p);
+    const forced = () => p.evaluate(() => __sent.filter(s => /force_message/.test(s)).map(s => s.slice(0, 120)));
+    ok(await p.evaluate(() => !__sent.some(s => /idle_timeout_ms/.test(s))), "the service's idle timer was still set");
+    await said(p, "Add a contact, Pat Moss, pat@example.org, mobile 555 010 0150.");
+    let r = await ara(p, "show_contact_draft", { first: "Pat", last: "Moss", email: "pat@example.org", mobile: "(555) 010-0150" });
+    await p.says(r.asked); await p.waitForTimeout(150);
+    await said(p, "Rate them C."); r = await ara(p, "show_contact_draft", { first: "Pat", last: "Moss", email: "pat@example.org", mobile: "(555) 010-0150", capacity: "C" });
+    await p.says(r.asked); await said(p, "Save it."); r = await ara(p, "save_form", { confirmed: false });
+    ok(/Yes to save, or no to change something\?$/.test(r.read_back || "") && /Handed to Ara to read back herself \(scripted lines: none\)/.test(await p.log()) && await p.evaluate(() => !!checkNow("sayWatch")), "the read-back wasn't handed to Ara: " + JSON.stringify(r).slice(0, 300));
+    await p.says(r.read_back); await p.waitForTimeout(200);
+    await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(800);
+    ok((await state(p)).contacts.some(c => c.first === "Pat" && c.last === "Moss") && /Handed to Ara to say herself \(scripted lines: none\): "Contact saved for Pat/.test(await p.log()), "the yes didn't save, or the save line wasn't handed to Ara: " + (await p.log()).slice(-400));
+    ok(!(await forced()).length, "a line was forced in design 2: " + JSON.stringify(await forced()));
+    // two tool calls in one reply: two outputs, one reply request
+    await p.evaluate(() => { __sent.length = 0; });
+    await p.fire([{ type: "response.created" }, { type: "response.function_call_arguments.done", call_id: "pa", name: "get_contact_details", arguments: JSON.stringify({ contact_name: "Ruth Abernathy" }) }, { type: "response.function_call_arguments.done", call_id: "pb", name: "get_giving", arguments: JSON.stringify({ contact_name: "Ruth Abernathy" }) }, { type: "response.done", response: { status: "completed" } }]);
+    await p.waitForTimeout(800);
+    const n = await p.evaluate(() => [__sent.filter(s => /function_call_output/.test(s)).length, __sent.filter(s => /"response\.create"/.test(s)).length]);
+    ok(n[0] === 2 && n[1] === 1, "two calls in one reply didn't bring two outputs and one reply request: " + JSON.stringify(n));
   });
 };

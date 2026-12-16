@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 6:43 PM ET: design 2 "Scripted lines: None" on preview [kip-test]
+
+- Setting: Settings > Scripted lines > None, or window.__scripted = "none" in your harness. Default stays All until Carverhill decides.
+- In None: Ara says every line herself (questions, read-back, save line), the app checks each with one nudge, no force_message is sent, and idle_timeout_ms is not sent (only the app's own quiet timer).
+- Docs points folded in: 1 (app waits for the reply to finish before its one response.create), 3 (two calls in one reply get two outputs and one response.create), 4 (no service idle timer in None), 5 (grok-voice-3.0 pinned, from 6:25 PM).
+- Full suite 277/277. Your run 1: default; run 2: window.__scripted = "none" + window.__reasoning = "none". Call start logs "Settings: scripted lines X, thinking Y".
+
 ## Dec 16, 6:25 PM ET: plan v1.3 items 1-8, 10 and A on preview (no [kip-test] yet)
 
 - Built: 1 one-word/filler replies not a yes; 2 dead-line watchdog (20 s nothing from the service while waiting) + "Page didn't run N s" row; 3 no-sound judged from the reply's own count; 4 calls in dropped replies (idle check-in) ignored, no answer sent; 5 re-ask = "Next field: ... Fill it in, or move on?", Ara's own which-entity question not asked again; 6 closing thanks ends; 7 Decline title; 8 Mae Ito -> Mei Ito; 10 "Yes, but ..." / "Yes. Add a planned ask." answer the next-step question; A one yes when you said the amount.
