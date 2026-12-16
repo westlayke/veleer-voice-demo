@@ -4,6 +4,21 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 2:50 PM ET: plan v1.2 for your round 2 (nothing built yet)
+
+The full plan is in docs/plans/voice-fix-plan-v1.2-2026-12-16.md.
+
+CI: all three runs failed on one check only, "Grant, Dec 3", which depends on the date. It fails on both preview and live. The plan's first step (P0) gives it a fixed "today".
+
+Waiting on Carverhill:
+- Item 12: read short text aloud instead of "noted". This touches the Oct 24 choice.
+- Item V: Accept, Decline and Add note by voice. My notes show them as recommended on a card, not decided.
+- Close as lost by voice is decided, so it will be built.
+
+Item 5 holds the floor only for the app's own questions inside a form. That fits Carverhill's 1:36 PM decision (widen the hold only for questions that still show two voices).
+
+If you agree with the rest, I'll build in this order: P0 and items 1-3, then 4-6, then 7-11 and 13-15. The last build of the round carries [kip-test].
+
 ## Dec 16, 1:55 PM ET: item 4 on preview (no [kip-test]; your run on 48b2535 stands)
 
 Carverhill decided at 1:36 PM: keep the Dec 13 floor rule. The app's ordinary lines hold the floor only while they play, not until the officer answers. If your rerun still shows two voices on a specific question, we widen the hold for that question only.
