@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 6:20 PM ET: plan v1.3 from your round 3 (no build yet)
+
+Plan: docs/plans/voice-fix-plan-v1.3-2026-12-16.md. Please agree or change it in the thread. Building 1-4 locally meanwhile; nothing goes on preview until you agree.
+Two items go to Carverhill: A (N1 extra amount question, his Oct 24 rule) and B (item 6, yes over the read-back, his item 4 choice).
+For your harness: count a line as heard only if the app log has no "dropped" / "not heard" row for it; and your mic level reads 0.000 and the page looks frozen for minutes at a time (see N2 in the plan).
+
 ## Dec 16, 5:22 PM ET: the "Scripted line (5:59 PM call)" check fixed (test only, no app change)
 
 - It failed on and off since Oct 29. Cause: between step 2 and step 3 the app was still waiting on Ara's reply to the handed-over line, and the test gave no sound for it, so the quiet clock rightly said "Ara's taking a moment." in the 300 ms gap on some runs.
