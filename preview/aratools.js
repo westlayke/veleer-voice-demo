@@ -115,7 +115,7 @@ const TOOL_HANDLERS = {
     toolReply(callId, { ok: true, speed: next, status: next === now ? `You're already at the ${data.change === "faster" ? "fastest" : data.change === "slower" ? "slowest" : "normal"} speed. Say so in one short sentence.` : `Saved: you now talk at ${speedName(next)} speed, and it's remembered on this phone (also in Settings). Confirm in one short sentence, then carry on.` }); return;
   },
   get_process_faq(callId, data, name) {
-    const tap = tapOnlyAsked(data.question); /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
+    const tap = tapOnlyAsked(data.question, G.lastHeard && Date.now() - G.lastHeard.at < 10000 ? G.lastHeard.text : ""); /* the officer's own words too: Ara's summary of the question can lose them (Kip round 2: "not covered") */ /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
     if (tap) { toolReply(callId, { ok: true, answers: [{ topic: "Done by tapping", a: tapOnlyLine(tap) }], say: TAP_SAY }); return; }
     const hits = faqLookup(data.question || "");
     /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
@@ -535,8 +535,10 @@ function draftTool(callId, name, data) {
     if (nextQ && !out.ask_exactly) { V.askedNext = true;
       act("step", "The next step Ara filled in was dropped: the app asks its own next-step question"); }
     toolReply(callId, Object.assign(rest, { ask_exactly: `${notCaught(needed)}${q ? " " + q : ""}`, next: (nextQ && !out.ask_exactly ? `The app asked whether to set the next step itself. After the answer, call this tool again with nextStep and nextDue, in the officer's words; if they say no, go on without one. ` : "") + (out.next || status) })); };
+  // words that are the task's own text are not a date ("…selling his firm next year" set a due date of Jan 1, Kip round 2 T9)
+  const heardBesides = (text, draft) => { const own = String((draft && draft.text) || "").toLowerCase().replace(/[.!?]+$/, "").trim(); return own.length > 8 ? String(text).toLowerCase().replace(own, " ") : String(text); };
   // the officer's words that landed with this call may already answer the first question: then the app doesn't ask it (Oct 28: "How much is the amount?" right after "Fifty thousand dollars")
-  const justSaid = missingFields.length && G.lastHeard && G.lastHeard.at && Date.now() - G.lastHeard.at < JUST_SAID_MS && typeof fieldSaidIn === "function" && fieldSaidIn(tool.action, missingFields[0], [G.lastHeard.text])
+  const justSaid = missingFields.length && G.lastHeard && G.lastHeard.at && Date.now() - G.lastHeard.at < JUST_SAID_MS && typeof fieldSaidIn === "function" && fieldSaidIn(tool.action, missingFields[0], [(missingFields[0] && missingFields[0].type) === "date" ? heardBesides(G.lastHeard.text, d) : G.lastHeard.text])
     && !droppedNeeded([optLabel(missingFields[0])]).length ? optLabel(missingFields[0]) : ""; /* a value just dropped for want of evidence is never "just said": the question still goes out (Oct 31: the entity was dropped and not asked, 15 times) */
   if (justSaid) act("step", `The officer has just said the ${justSaid}: the app doesn't ask for it`);
   const firstQ = missingFields.length && !justSaid && !(noEmail && missingFields[0].k === "email") /* Ara explains instead (Dec 12) */ ? reqQuestion(tool.action, missingFields, d) : "";

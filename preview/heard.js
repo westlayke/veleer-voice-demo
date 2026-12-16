@@ -161,6 +161,8 @@ function openQ() {
 // a yes-or-no line becomes the open question (not a list question, not the one already open); returns the pending question it opened
 function openQFor(line) {
   const p = line ? yesNoPending(line) : null; if (!p || p.kind === "list") return null;
+  /* "Do you want to do that now?" with nothing offered (Kip round 2, T8: Ara added it after "No, that's all I needed") is not a question to chase */
+  if (/do that now/i.test(p.q) && !/\bnext step\b|\bnext on your list\b|\bis to \w+/i.test(line) && !(G.lastSaved && G.lastSaved.nextLine && Date.now() - G.lastSaved.at < 600000)) { act("step", `Ara asked "${p.q}" with no step offered: not kept open`); return null; }
   const o = questionNow(); if (o && o.line === line) return null;
   smSend("Q_OPEN", { q: { q: p.q, kind: p.kind, line } }); return p;
 }

@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 3:52 PM",
+      "change": "Preview: questions about adding a participant or moving back a stage, in more phrasings, get \"tap it in the opportunity's Actions menu\" (never \"not covered\"); a \"Do you want to do that now?\" of Ara's with no step offered isn't chased; a counter by voice is asked its amount before saving, as typed; words inside a task's own text (\"next year\") aren't taken as its due date; at \"Save it, or add the optional details first?\" \"move on\", \"skip\" or \"no, just save it\" save, and a bare \"no\" gets Ara's \"Save now?\" once; spoken refusals say \"the gift date\", not \"the received on\". Also fixes the 3:22 PM build: a form question's hold on the floor ends when the officer speaks or the form is saved or closed.",
+      "area": "Voice",
+      "requestedBy": "Kip (via Carverhill's account), agreed with Claude under Carverhill's agreement rule",
+      "why": "Voice fix plan v1.2 items 7-11 and 13 from Kip's round 2; the hold fix from 6 older checks the 3:22 PM build broke."
+    },
+    {
       "date": "Dec 16, 3:22 PM",
       "change": "Preview: the end of the call reads the officer's words with the question they answered: \"No, that's all I needed\" or \"No next steps for now\" to \"Anything else?\" ends the call with one goodbye (a bare \"No.\" still gets the end-the-call question, Nov 13 rule); after the goodbye the floor stays the app's and the officer's words start nothing. A form question the app says holds the floor until the officer speaks, and Ara's tool result tells her to say nothing. After 13 s of quiet Ara repeats only the question. The read-back replay leaves out Ara's lead-in (\"That's on the form.\").",
       "area": "Voice",

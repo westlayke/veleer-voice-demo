@@ -517,7 +517,7 @@ function formGaps(d, A = ACTIONS[V.action]) {
   /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
   const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && askNeedsNext(d)))
     ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
-  const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it", "It's marked Countered, but there's no counter amount. What amount did the investor offer?"]
+  const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it", "It's marked Countered, but there's no counter amount. What amount did the investor offer?"]
     : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why", "A declined ask closes the opportunity, so it needs a reason. Why did the investor decline?"]
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`, `It can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}. What would you like to do?`]
     : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it", "A defer needs a reason the Chief Gift Officer can see. What's the reason?"] : "");
@@ -527,10 +527,11 @@ function formGaps(d, A = ACTIONS[V.action]) {
    at most $100 million) and whole installments. [field, what the screen says, what Ara is told] */
 const NAME_MAX = 50, AMOUNT_MAX = 1e8, INSTALL_MAX = 120;
 const rawOf = (f, d) => { const el = document.getElementById("f_" + f.k); return String(el ? el.value : d[f.k] ?? "").trim(); };
+const SPOKEN_LABEL = { "Received on": "gift date", "Date heard": "date you heard back" }; /* a label that isn't a noun when spoken ("The received on is after today", Kip round 2 T4) */
 function fieldRule(d, A) {
   const today = todayISO();
   for (const f of A.fields) {
-    const raw = !f.fixed && shownWhen(f, d) ? rawOf(f, d) : "", l = f.label.toLowerCase(); if (!raw) continue;
+    const raw = !f.fixed && shownWhen(f, d) ? rawOf(f, d) : "", l = (SPOKEN_LABEL[f.label] || f.label).toLowerCase(); if (!raw) continue;
     if (f.k === "lostReason" && AMOUNT_ONLY.test(raw)) return [f.k, "The reason looks like an amount. If the investor offered a different amount, choose Countered as the response and put the amount in Counter amount.", "the reason given for the decline is only an amount. Ask whether the investor declined or offered a different amount (a counter)", "The reason is only an amount. Did the investor decline, or offer a different amount?"];
     if ((f.k === "first" || f.k === "last") && raw.length > NAME_MAX) return [f.k, `Keep the ${l} to ${NAME_MAX} characters or fewer.`, `the ${l} is too long; ask for it again`];
     if (f.k === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) return [f.k, "Check the email address: it needs a name, an @ and a domain, such as maria@example.org.", "the email address isn't complete (it needs an @ and a domain); ask for it again"];

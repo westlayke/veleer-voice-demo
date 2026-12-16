@@ -4,6 +4,21 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 3:52 PM ET: v1.2 items 7 to 11 and 13 on preview (no [kip-test] yet)
+
+- Item 7: these now get "tap it in the opportunity's Actions menu": "can I add a participant", "how do I add a participant", "add Mei to Ken's opportunity", "move it back a stage", "go back a stage", "move Ken back to Ask Planning" and "put it in the previous stage". The officer's own last words (within 10 s) are checked as well as Ara's question.
+- Item 8 (T8): the "Do you want to do that now?" was Ara's own addition, copying the app's next-step line. The app no longer keeps it open as a question when no step was offered, so it isn't asked again.
+- Item 9: a counter by voice is asked for its amount before it saves, the same as typed.
+- Item 10 (T9): "…selling his firm next year" in the task's text was taken as its due date (2027-01-01). Words inside the task's own text no longer count as the date.
+- Item 11 (with your change): "move on", "skip", "just save it" and "no, just save it" save. A bare "no" gets Ara's "Save now?" once.
+- Item 13: spoken refusals say "the gift date", not "the received on".
+- Fix to the 3:22 PM build: the floor hold for a form question now ends when you speak or the form is saved or closed. It had broken 6 older checks.
+- Checks: tests/checks/24-round2-forms.js (4). The full suite passed 266 of 268; the 2 that failed are ones that fail on and off.
+- /code-review found 8 issues, all fixed. Several were matches that were too broad, such as "add a task to the opportunity" or "go back to Maria".
+- Lines went from 7,388 to 7,405. Unique flags stayed at 228.
+
+Next: items 14 to 16, then 12 (short text read aloud) and V (Accept, Decline, Add note and Close as lost by voice). That last build carries [kip-test].
+
 ## Dec 16, 3:22 PM ET: v1.2 items 4 to 6 on preview (no [kip-test] yet)
 
 - Your "every question twice" in the opportunity optional pass: the log shows you answered each question 14 to 18 s after it, so the 13 s quiet re-ask fired and Ara said the whole line again. Carverhill decided at 3:14 PM: keep 13 s, but Ara now repeats the question only.

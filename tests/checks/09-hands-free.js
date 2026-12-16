@@ -705,7 +705,7 @@ test("Carverhill's 8:58 AM call (Oct 30): Ara talks but doesn't call the tool; t
   ok(await p.evaluate(() => V && V.action === "contact"), "the contact form isn't open"); ok(/first and last name/.test(r.ask_exactly || ""), "no name question: " + JSON.stringify(r));
   ok(await p.evaluate(() => !checkNow("nudge")), "the ask is still pending after the tool call");
   // 4. "Joe Jones" answered with words only and nothing filled: asked again to fill the form with what they said
-  await said(p, "Joe Jones."); await words("Joe Jones it is."); await p.waitForTimeout(150);
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await said(p, "Joe Jones."); /* the officer speaks (frees the form question's hold, Dec 16) */ await words("Joe Jones it is."); await p.waitForTimeout(150);
   a = await asks(); ok(a.length === 3 && /answered the open New contact form's question with "Joe Jones\.", and your last reply had no tool call, so nothing was filled in\. Call show_contact_draft now with what they said/.test(a[2]), "no retry for the unfilled answer: " + JSON.stringify(a.slice(2)));
   ok(await p.evaluate(() => !(V.data && V.data.first)), "the app filled the name itself (split brain)");
   r = await ara(p, "show_contact_draft", { first: "Joe", last: "Jones" }); ok(/Ara called show_contact_draft on ask 1 of 3/.test(await p.log()), "the fill didn't close the ask");
@@ -714,20 +714,20 @@ test("Carverhill's 8:58 AM call (Oct 30): Ara talks but doesn't call the tool; t
   await said(p, "The mobile is 555 0100."); await ara(p, "show_contact_draft", { first: "Joe", last: "Jones", mobile: "555 0100" }); await words("Okay."); await p.waitForTimeout(150);
   ok((await asks()).length === 3, "words after a tool call that already took the answer drew an ask");
   // 4c. no form open, a bare yes to the next-step question, Ara promises the form in words with no tool call: her own promise draws the ask
-  await p.evaluate(() => { V = null; });
+  await p.evaluate(() => { V = null; smSend("FORM_CLOSED"); });
   await said(p, "Yes."); await words("Sure, let's add that."); await p.waitForTimeout(150);
   a = await asks(); ok(a.length === 4 && /Your reply \("Sure, let's add that\."\) promised a form but had no tool call, so nothing opened/.test(a[3]), "Ara's promise after a yes drew no ask: " + JSON.stringify(a.slice(3)));
   await ara(p, "show_contact_draft", {}); ok(await p.evaluate(() => !checkNow("nudge")), "the ask didn't close on the tool call");
   await said(p, "Joe Jones."); await ara(p, "show_contact_draft", { first: "Joe", last: "Jones" });
   // 5. a side question answered in words is not a missing tool call; a question from Ara isn't either
   const n = (await asks()).length;
-  await said(p, "What's the capacity rating for?"); await words("It's the gift range you think they could give."); await p.waitForTimeout(150);
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await said(p, "What's the capacity rating for?"); await words("It's the gift range you think they could give."); await p.waitForTimeout(150);
   ok((await asks()).length === n, "a side question was taken for an unfilled answer");
-  await said(p, "joe@example.com"); await words("Is that joe at example dot com?"); await p.waitForTimeout(150);
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await said(p, "joe@example.com"); await words("Is that joe at example dot com?"); await p.waitForTimeout(150);
   ok((await asks()).length === n, "Ara's own question was taken for an unfilled answer");
   // 6. three misses: the app stops asking and waits for the officer; the officer speaking stands an ask down
-  await said(p, "The email is joe at example dot com."); await words("Got it."); await words("Noted."); await words("Okay."); await words("Fine."); await p.waitForTimeout(150);
-  ok((await asks()).length === n + 3 && /Ara still didn't call the tool after 3 asks .*waiting for the officer/.test(await p.log()), "the asks didn't stop at three: " + ((await asks()).length - n));
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await said(p, "The email is joe at example dot com."); await words("Got it."); await words("Noted."); await words("Okay."); await words("Fine."); await p.waitForTimeout(150);
+  ok((await asks()).length === n + 3 && /Ara still didn't call the tool after 3 asks .*waiting for the officer/.test(await p.log()), "the asks didn't stop at three: " + ((await asks()).length - n) + (await p.log()).slice(-700));
   ok(await p.evaluate(() => !checkNow("nudge")), "an ask is still pending after three misses");
   await said(p, "Mobile is 555 0100."); await words("Thanks."); await p.waitForTimeout(100);
   await p.evaluate(() => __ws.onmessage({ data: JSON.stringify({ type: "input_audio_buffer.speech_started" }) })); await p.waitForTimeout(100);
@@ -1488,7 +1488,7 @@ test("Grant, Dec 3: the substantive question is judged on Ara's reply after the 
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "Log a video call with Ruth, today.");
   await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: "2026-12-03", meetingType: "Video call" });
-  await said(p, "I shared the Red Wall plan and she was very excited.");
+  await p.fire([{ type: "input_audio_buffer.speech_started" }]); await said(p, "I shared the Red Wall plan and she was very excited.");
   await araAck(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", summary: "Shared the Red Wall plan; she was very excited." }, "Capturing her excitement."); await p.waitForTimeout(350);
   ok(await p.evaluate(() => !!checkNow("sayWatch")), "the substantive question wasn't handed to Ara with the check");
   ok(!/nudged once/.test(await p.log()), "Ara's few words with the tool call were judged as missing the question: " + (await p.log()).slice(-400));

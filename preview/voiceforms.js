@@ -137,10 +137,21 @@ function optList(callId) {
   V.choice = "saveOrOpt"; act("step", "The officer asked what the optional details are: Ara names them and asks whether to go through them"); sayWatch(q, `Say exactly: "${q}"`);
   toolReply(callId, { ok: true, listed: true, status: `Say exactly: "${q}" If they say yes, call optional_fields with step start. If they say no, ${G.hands && !voiceRule(V.action).noVoiceSave ? "call save_form (the app reads the form back first)" : `ask them to check the draft and tap "${ACTIONS[V.action].saveLabel}"`}.` });
 }
+// "Save it, or add the optional details first?" is read from the officer's own words, not Ara's (Kip round 2, O5: "move on" started the details):
+// "move on", "skip", "just save" save; a bare "no" is unclear, so Ara asks once "Save now?" (plan v1.2 item 11, Kip's change)
+const SAVE_NOW_Q = "Save now?", OPT_SAVE_WORDS = /^(ok(ay)? )?(move on|skip( (it|them|those|the details))?|(just )?save( it| now| that)?|not now|no thanks|that's fine|that's enough|leave (it|them))( (please|thanks|thank you))?$/;
+function saveOrOptAnswer(callId) {
+  const t = turnText(officerLines(1)[0] || ""), A = ACTIONS[V.action];
+  const toSave = () => { V.choice = null; if (G.hands && !voiceRule(V.action).noVoiceSave) hfSave(callId, { confirmed: false }); else toolReply(callId, { ok: true, status: `They want to save it now. Ask them to check the draft and tap "${A.saveLabel}".` }); };
+  if (OPT_SAVE_WORDS.test(t.replace(/^(no|nope|nah) /, ""))) { /* "No, just save it" too */ act("step", `"${t}" to the save-or-details question: save, not the optional details`); toSave(); return true; }
+  if (/^(no|nope|nah)$/.test(t) && !V.saveNowAsked) { V.saveNowAsked = true; act("step", "A bare no to the save-or-details question: Ara asks once whether to save now"); sayWatch(SAVE_NOW_Q, `Ask exactly: "${SAVE_NOW_Q}"`);
+    toolReply(callId, { ok: false, error: `The officer's "no" doesn't say which. Ask exactly: "${SAVE_NOW_Q}" On yes call save_form; on no call optional_fields with step start.` }); return true; }
+  return false; }
 function optStep(callId, data) {
   if (!V || !optSteps().length) { toolReply(callId, { ok: false, error: "No form with optional details is open. Open the form the officer asked for first, or ask what they'd like to do." }); return; }
   const step = data.step || "answer";
   const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (step === "start" && V.choice === "saveOrOpt" && saveOrOptAnswer(callId)) return;
   // the answer-taker's rules (Oct 31, the 2:50 PM call: a repeated "B" was saved as how we met). 1: a question that hasn't played yet has no answer.
   if ((step === "answer" || step === "skip") && ((G.forced && !G.forced.started) || G.pendingForce)) {
     act("step", `optional fields: "${data.value || step}" came before the app's question had played; not taken`); toolReply(callId, { ok: true, waiting: "The app is asking its question now. Wait for the officer's answer." }, false); return; }
