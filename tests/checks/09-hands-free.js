@@ -1085,7 +1085,7 @@ test("Carverhill's 10:02 PM call (Oct 31) and 12:02 AM call (Nov 1): a sound eng
   await p.waitForTimeout(500);
   ok(await p.evaluate(() => !G.live) && await p.isVisible("#rsmGo") && /kept its sound off after the lock/.test(await p.evaluate(() => document.getElementById("modal").innerText)), "the Carry on card with the reason wasn't shown: " + (await p.evaluate(() => document.getElementById("modal").innerText)).slice(0, 200));
   await p.tap("#rsmGo"); await p.waitForTimeout(1500);
-  ok(await p.evaluate(() => G.live && G.ctx !== window.__ctx0 && G.clockStuckN === 0 && !G.clockGaveUp), "Carry on didn't start a call with fresh sound and a fresh watch");
+  ok(await p.evaluate(() => G.live && G.ctx !== window.__ctx0 && !G.clockStuckN && !G.clockGaveUp), "Carry on didn't start a call with fresh sound and a fresh watch");
 });
 test("State machine (Nov 1): the line and Ara parts answer from the app's own events", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);

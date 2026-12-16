@@ -82,7 +82,10 @@ function listWordsOut(s) {
 const COUNT_WORDS = "a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|thirty|sixty|ninety|\\d+";
 const DATE_WORDS = new RegExp(`\\bin (${COUNT_WORDS}|a few|a couple of|several) (day|week|month|year)s?\\b|\\b(${COUNT_WORDS}) (day|week|month|year)s? (from|out|later|ahead|time)\\b|` + String.raw`\b(today|tomorrow|yesterday|tonight|this|next|last|coming|end of|beginning of|mid|early|late|week|weekend|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thurs|fri|sat|sun|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|first|second|third|fourth|fifth|tenth|fifteenth|twentieth|thirtieth|christmas|thanksgiving|halloween|new year|on the|by the|the \d+(st|nd|rd|th)?|\d+(st|nd|rd|th)|\d+\/\d+|\d{4})\b`);
 // every officer line of this call, lower case
-function evidenceLines() { return (G.recent || []).filter(l => l.startsWith("Officer: ")).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
+/* only the officer's words since the last form was saved or closed: words said for that form are no evidence for this one (Carverhill's 8:13 AM call,
+   Dec 16: the planned ask's "December 23" became the date the ask was made) */
+function evidenceLines() { if (!G.heardLines) return officerLines(8); /* Carry on: the last call's lines */
+  return G.heardLines.filter(l => l.n > (G.formEndN || 0)).map(l => l.text.toLowerCase().replace(/[’‘]/g, "'")); }
 // has the officer named this contact in this call (a name word of 3+ letters), or is it the record in front of them / the one just saved? (the name guard)
 function nameHeard(c) {
   if (!c) return false; const f = typeof focusContact === "function" ? focusContact() : null;
@@ -138,7 +141,7 @@ function fieldSaidIn(action, f, lines) {
 // drop every value the officer never gave; returns the labels dropped (the interaction report's substantive, next step and outcome last, in that order)
 function applyEvidence(action, data, name) {
   const A = ACTIONS[action]; if (!A) return [];
-  const lines = G.live ? evidenceLines() : []; // nothing said yet in this call (or a typed test): nothing to check against, except a $0
+  const lines = G.live ? evidenceLines() : []; // nothing said since the last form (or a typed test): nothing to check against, except a $0
   const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.askedNext && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
   const dropped = [], trio = {};
   const pre = voiceRule(action).prefilled || [];

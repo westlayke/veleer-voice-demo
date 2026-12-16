@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 9:27 AM",
+      "change": "Preview: root fixes from Carverhill's two test calls this morning. (A) Every call starts with fresh settings, so nothing from the call before can leak in (a leftover goodbye setting made five yeses to \"end the call now?\" do nothing). (C) One table says which actions are done by tapping only (accept or decline an assignment, add a note, add a participant, move a stage back, close as lost) and where to tap; Ara's replies and the Process FAQ take their answer from it instead of making up a rule. \"My pipeline\" lists the officer's opportunities, and \"prepare for my next meeting\" uses the calendar. (D) Only what the officer said since the last saved form counts for the next one, and a report, ask, response, pledge or gift can't be dated after today.",
+      "area": "Voice",
+      "requestedBy": "Carverhill",
+      "why": "Root fixes A, C, D now; B next (decision card, after his 8:05 and 8:20 AM calls)"
+    },
+    {
       "date": "Dec 16, 7:40 AM",
       "change": "Live: the Dec 16, 1:16 AM ET preview (fixes and rules from Kip's keyboard trial). Approved for live by Carverhill.",
       "area": "Keyboard trial",

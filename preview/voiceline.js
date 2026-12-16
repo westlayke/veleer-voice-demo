@@ -23,7 +23,7 @@ const araSounding = () => araIs("playing"); /* its sound is arriving */
    (formEvent at every place the form opens, closes, saves or changes stage; the speech events in onEvent). */
 const officerSpeaking = () => officerState() === "speaking", formIs = (...s) => s.includes(formState());
 const formNow = () => typeof V !== "undefined" && V ? V.action : ""; /* the open form's action, "" for none */
-const formEvent = (type) => smSend(type, { form: formNow() });
+const formEvent = (type) => { if (type === "FORM_SAVED") G.formEndN = G.heardN || 0; /* what the officer says after a save is for the next form (validate.js evidenceLines); a close keeps them, as a no or a Planned status hands them to the next form */ smSend(type, { form: formNow() }); };
 const formBack = () => formEvent(typeof V !== "undefined" && V && V.opt ? "FORM_OPTIONAL" : "FORM_ASKING"); /* a read-back closed: back to the questions */
 
 /* ---------- timings: tune here ---------- */

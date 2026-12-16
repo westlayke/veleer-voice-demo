@@ -50,8 +50,8 @@ const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d
 const YEAR = new Date().getFullYear();
 
 /* ---------- actions: what the officer can do by voice, in any order ---------- */
-// fields that several forms share, defined once
-const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true }, { k: "meetingType", label: "Type", type: "select", opts: ["", ...MEET_TYPES], req: true }];
+// fields that several forms share, defined once. past: the date of something that has already happened, so never after today (Carverhill's 8:13 AM call, Dec 16: an ask saved as held a week ahead)
+const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true, past: (d) => d.status === "Held" }, { k: "meetingType", label: "Type", type: "select", opts: ["", ...MEET_TYPES], req: true }];
 /* Subject is required on the typed form; once voice fills any of it the app writes it from the type and the contact, "Call with Maria Chen", instead of Ara asking (Carverhill, Dec 12) */
 const subjectFor = (d, c) => d.meetingType && c ? `${SUBJECT_WORD[d.meetingType] || "Meeting"} with ${nameOf(c)}` : "";
 const F_SUBJECT = () => ({ k: "subject", label: "Subject", reqWhen: () => !!V && !viaVoice(), place: "For example: Call with Maria Chen", dflt: (d) => V && viaVoice() ? subjectFor(d, V.target.contact) : "" });
@@ -69,7 +69,7 @@ const F_COUNTER = () => [{ k: "agreedAmount", label: "Agreed or counter amount (
   { k: "counterFund", label: "Counter entity", shown: "Entity", type: "select", opts: ["", ...FUNDS], box: "counter", when: countered, dflt: (d) => d.fund || "", tag: (d) => !d.counterFund || d.counterFund === d.fund ? "Same as the ask" : "" },
   { k: "terms", label: "Terms note", box: "counter", when: countered }];
 const F_LOST = () => ({ k: "lostReason", label: "Reason declined", when: (d) => d.response === "Declined" || !!d.lostReason });
-const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: true }, { k: "method", label: "Payment method", type: "select", opts: PAY_METHODS, req: true }];
+const F_RECEIVED = () => [{ k: "date", label: "Received on", type: "date", req: true, past: true }, { k: "method", label: "Payment method", type: "select", opts: PAY_METHODS, req: true }];
 const HELP_X = '<button type="button" class="hm-x" data-helpx="1" aria-label="Close">×</button>'; // the close button on help popups
 /* the ⓘ notes beside the two flags that stop an opportunity (Carverhill, Dec 12: in place of "Must be off") */
 const ALLY_INFO = "While this is on, no opportunity can be created and no ask planned or recorded for this person. The person who set it, or the Chief Gift Officer, can turn it off.";
@@ -161,7 +161,7 @@ const ACTIONS = {
       { k: "forName", label: "Opportunity", fixed: true },
       { k: "response", label: "Response", type: "select", opts: ["", ...ANSWERS], req: true },
       ...F_COUNTER(), F_LOST(),
-      { k: "date", label: "Date heard", type: "date", req: true },
+      { k: "date", label: "Date heard", type: "date", req: true, past: true },
       ...F_NEXT() ],
     pairs: [["agreedAmount", "counterFund"]],
     left: "The investor's answer to the ask that is out. A yes to an outright ask moves the opportunity to Commitment, waiting for the gift; a yes to a pledge ask waits for Record pledge; a counter creates the follow-on ask; a decline closes it as Closed Lost, with a reason. Saving marks the Check on the answer task done." },
@@ -170,7 +170,7 @@ const ACTIONS = {
     fields: [
       { k: "forName", label: "Opportunity", fixed: true }, { k: "investor", label: "Investor (hard credit)", fixed: true },
       { k: "amount", label: "Total pledged", type: "money", req: true }, { k: "fund", label: "Entity", type: "select", opts: ["", ...FUNDS], req: true },
-      { k: "confirmedDate", label: "Pledge date", type: "date", req: true },
+      { k: "confirmedDate", label: "Pledge date", type: "date", req: true, past: true },
       { k: "frequency", label: "Frequency", type: "select", opts: FREQUENCIES }, { k: "installments", label: "Installments", type: "money", num: true, off: (d) => d.frequency === "One payment" ? "1" : "" },
       { k: "firstDue", label: "First due", type: "date", req: true }, { k: "confirmedBy", label: "Confirmed by", type: "select", opts: CONFIRMED_BY, req: true },
       { k: "firstAmount", label: "First payment", type: "money", when: (d) => !!ownFirst(d) }, /* only when voice heard a different first amount: the schedule splits the rest */
@@ -187,20 +187,20 @@ const ACTIONS = {
       { k: "reason", label: "Reason (needed to defer)", type: "area" }, { k: "reconsiderOn", label: "Reconsider on", type: "date" } ],
     left: "All three criteria are met: accepted, rated and talked to. Defer keeps it in Qualification; the prompt comes back on the Reconsider on date or after the next substantive interaction." },
   /* the Actions menu's other items (guide v1.12, v1.13 and Exceptions and corrections; Carverhill, Dec 12): typed forms only, no voice tool (typedOnly) */
-  note: { title: "Add note", saved: "Note added", saveLabel: "Save note", typedOnly: true,
+  note: { title: "Add note", saved: "Note added", saveLabel: "Save note", typedOnly: true, words: /(^|[.!?,] )(yes |please |can you |could you |i want to |let's )?(add|put|leave|write) (a |the )?note (to|on|for)\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "notes", label: "Note", type: "area", req: true }],
     left: "A dated note that is not about a meeting: strategy, a remark passed on by a board member, a change in the investor's circumstances. It shows under Activities and in History." },
-  participant: { title: "Add participant", saved: "Participant added", saveLabel: "Save participant", typedOnly: true,
+  participant: { title: "Add participant", saved: "Participant added", saveLabel: "Save participant", typedOnly: true, words: /(^|[.!?,] )(yes |please |can you |could you |i want to |let's )?(add|put) (a )?participants?\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "name", label: "Name", req: true }, { k: "role", label: "Role", type: "select", opts: ["", ...PART_ROLES], req: true }],
     pairs: [["name", "role"]], left: "Someone else involved in this opportunity. The investor is already its primary participant." },
-  stageBack: { title: "Move stage back", saved: "Sent to the Chief Gift Officer for approval", saveLabel: "Send for approval", typedOnly: true,
+  stageBack: { title: "Move stage back", saved: "Sent to the Chief Gift Officer for approval", saveLabel: "Send for approval", typedOnly: true, words: /\b(move[sd]?|moving|put|take)( (it|this|her|him|the (opportunity|stage)|\w+'s opportunity))? back to\b|\bstage back\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "toStage", label: "Move back to", type: "select", opts: (d) => ["", ...STAGES.slice(0, Math.max(0, STAGES.indexOf(d.fromStage)))], req: true }, { k: "reason", label: "Reason", type: "area", req: true }],
     left: "From Ask Planning on, the stage follows the records, so a wrong stage is usually fixed by fixing the record. The Chief Gift Officer approves a move back before the stage changes, and History records both." },
-  closeLost: { title: "Close as lost", saved: "Closed Lost", saveLabel: "Close as lost", typedOnly: true,
+  closeLost: { title: "Close as lost", saved: "Closed Lost", saveLabel: "Close as lost", typedOnly: true, words: /\bclose (it|this|the opportunity|\w+ \w+'s opportunity|\w+'s opportunity|\w+'s) as lost\b|\bmark (it|this|the opportunity|\w+'s opportunity) (as )?lost\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "lostReason", label: "Lost reason", type: "select", opts: ["", ...LOST_REASONS], req: true }, { k: "notes", label: "Note", type: "area" }],
     left: "Sets the stage to Closed Lost; History records who closed it, when and why. The next conversation with this investor is a new opportunity." },
   /* Path B (guide v1.17): accepting or declining an opportunity someone else assigned, from the panel on the record (screens.js assignPanel) */
-  assign: { title: "Accept this opportunity?", saved: "Decision recorded", saveLabel: "Accept", typedOnly: true,
+  assign: { title: "Accept this opportunity?", saved: "Decision recorded", saveLabel: "Accept", typedOnly: true, tapName: "Accept or decline an assigned opportunity", tap: "the Accept or Decline panel at the top of the opportunity", words: /(^|[.!?,] )(yes |please |no |i want to |i'd like to |let me |i'll |i will )?(accept|decline|turn down) (this|the|my|that|\w+'s) (assignment|assigned opportunity|opportunity)\b|\bthe assignment as is\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "decision", label: "Decision", type: "select", opts: ["Accept", "Decline"], req: true }, { k: "reason", label: "Reason for declining", type: "area", req: true, when: (d) => d.decision === "Decline" }] },
   gift: { title: "Record gift", saved: "Gift recorded", saveLabel: "Record gift",
     fields: [
@@ -474,3 +474,12 @@ const readyForCultivation = (o) => { const c = contactById(o.contactId); return 
 /* saved by voice: a draft Ara filled, or a change made during a call; a typed form is not (keyboard trial, Dec 12: History said "via voice" for typed saves) */
 const viaVoice = () => V ? !V.typed || !!(V.fromVoice && V.fromVoice.size) : !!G.live;
 const log = (text, ids, via = viaVoice()) => { try { act("saved", text); } catch (e) {} return S.history.unshift(Object.assign({ at: new Date().toISOString(), text, via }, ids)); };
+
+/* ---------- what the voice can do (Carverhill, Dec 16: one table, so Ara never invents a rule for what she can't do) ----------
+   An action marked typedOnly in ACTIONS is done by tapping only: tap says where, words is how an officer asks for it.
+   A form tool or a Process FAQ question asking for one of them gets the same answer (tapOnlyAsked, tapOnlyLine) */
+const TAP_ONLY = Object.values(ACTIONS).filter(A => A.typedOnly && A.words), tapPlace = (A) => A.tap || "the opportunity's Actions menu";
+const tapName = (A) => A.tapName || A.title;
+const tapOnlyLine = (A) => `${tapName(A)} is done by tapping, not by voice, in this proof of concept: in ${tapPlace(A)}.`;
+const TAP_SAY = "Say that in one sentence and offer to open the opportunity; give no other reason (no rule or permission).", tapOnlyReply = (A) => `${tapOnlyLine(A)} ${TAP_SAY}`;
+const tapOnlyAsked = (...lines) => { for (const l of lines) { const t = String(l || "").toLowerCase(), A = t && TAP_ONLY.find(A => A.words.test(t)); if (A) return A; } return null; };

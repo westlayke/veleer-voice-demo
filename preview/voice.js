@@ -186,7 +186,7 @@ const toolDefs = () => TOOLS.filter(t => !t.hidden).map(t => ({ type: "function"
       search: { type: "string", description: "Optional words to search the list for, such as a name or entity" },
       stage: { type: "string", enum: STAGES.slice(0, 5), description: "Opportunities only: list the ones in this stage (view open)" }, ready: { type: "boolean", description: "With stage: only the ones ready to move to the next stage (Qualification: marked Ready for Cultivation)" } }, required: ["list", "view"] } },
     { type: "function", name: "get_my_tasks", description: "Read the officer's open tasks (not done), soonest due first, with any overdue ones marked. Also opens the Tasks screen. Use it when the officer asks what's on their list, what's due, or what's overdue.", parameters: { type: "object", properties: { which: { type: "string", enum: ["all", "overdue", "due_today", "this_week", "waiting", "in_progress"], description: "Which open tasks: all (default), overdue only, due today or earlier, due in the next seven days, the ones waiting on someone, or the ones in progress" }, contact_name: { type: "string", description: "Only the tasks for this person, when the officer asks for one person's tasks" } }, required: [] } },
-    { type: "function", name: "get_contact_history", description: "Read a contact's interaction history (meetings, calls and asks, newest first) and their open tasks, including tasks on their opportunity. Also opens their contact record. Use it when the officer asks about past interactions with a contact, what happened last time, or what's outstanding for a contact.", parameters: { type: "object", properties: Object.assign({ focus: { type: "string", enum: ["history_and_tasks", "history", "tasks"], description: "What the officer asked for; default both" } }, FOR), required: ["contact_name"] } },
+    { type: "function", name: "get_contact_history", description: "Read a contact's interaction history (meetings, calls and asks, newest first) and their open tasks, including tasks on their opportunity. Also opens their contact record. Use it when the officer asks about past interactions with a contact, what happened last time, or what's outstanding for a contact. To prepare for the officer's next meeting without a name (\"my next meeting\"), leave contact_name out: the app takes the first meeting on their calendar this week.", parameters: { type: "object", properties: Object.assign({ focus: { type: "string", enum: ["history_and_tasks", "history", "tasks"], description: "What the officer asked for; default both" } }, FOR), required: [] } },
     { type: "function", name: "highlight_stage", description: "During the process overview, light up one stage on the How it works screen. Call it just before you describe that stage.", parameters: { type: "object", properties: { stage: { type: "string", enum: FLOW.map(f => f.stage) } }, required: ["stage"] } },
     { type: "function", name: "set_user_name", description: "Save the first name of the person using the app. Call it as soon as they say it, with confirmed false; the app tells you how to check the spelling with them. Call it again with confirmed true once they say it's right (with their spelling if they corrected it).", parameters: { type: "object", properties: { first_name: { type: "string" }, confirmed: { type: "boolean", description: "true only after the person has said the name and spelling you read back are right" } }, required: ["first_name"] } },
     { type: "function", name: "set_capacity_rating", description: "Set or change an existing contact's capacity rating (how much they could give). First call it with confirmed false and read back the change; only after the officer says yes, call again with confirmed true.", parameters: { type: "object", properties: Object.assign({ rating: { type: "string", enum: Object.keys(CAPACITY), description: CAPACITY_LIST }, confirmed: { type: "boolean" } }, FOR), required: ["contact_name", "rating", "confirmed"] } },
@@ -270,14 +270,15 @@ function grokInstructions() {
 - Questions about the proof of concept itself (what's new, what changed, when or why): call get_demo_changes with a few keywords and answer in one to three sentences with the date. Don't read the whole list out.
 - When you can't answer from the FAQ, the list of changes or their data, or the officer reports a problem or makes a suggestion about the proof of concept, say so briefly and ask "Shall I pass that to the project team?" Only after they say yes, call pass_question_to_team with it in their words, then say the team will see it. A yes in any words ("sure", "do that", "go ahead") counts, even when they ask for something else in the same breath: call pass_question_to_team first, then help with the new request. Never promise when or how the team will reply.
 ### The process overview
-- If the officer asks how the process works, for an overview, or to be walked through it (not how to do one task, and not their own next step, which is say_next_step): call show_screen with how_it_works and then highlight_stage for Contact straight away, without saying anything first, then open with the short introduction the tool reply gives you and give a spoken tour, one stage at a time in order.
+- If the officer asks how the process works, for an overview of the process, or to be walked through it (not how to do one task, not their own next step, which is say_next_step, and not "my pipeline": show_list opportunities, view open): call show_screen with how_it_works and then highlight_stage for Contact straight away, without saying anything first, then open with the short introduction the tool reply gives you and give a spoken tour, one stage at a time in order.
 - For each stage: call highlight_stage, say one or two plain sentences (what the stage means and what has to happen to move on), then ask "Shall I go on to <next stage>?" and wait. On yes, call highlight_stage for the next stage straight away, before saying anything, and never repeat or finish what you already said; on no, stop and ask what they'd like to do. If they ask you to go straight through, do the remaining stages without asking between them.
 - After the last stage (Closed Won), ask if they have questions or want to try a step. If they interrupt with a question, answer it, then ask whether to carry on with the stage you were on.
 - The stages:
 ${flowScript()}
 ${G.hands ? "### Hands-free mode\n- " + HF_RULES + "\n" : ""}
 ## Guardrails
-${PROV().rules ? PROV().rules + "\n" : ""}- Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields beyond those named above.
+${PROV().rules ? PROV().rules + "\n" : ""}- Tap-only (the app says)? Say so and where; no other reason.
+- Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields beyond those named above.
 - Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. A field you could guess is still left empty: a guessed value the officer confirms by habit is worse than a question.
 - Call the money's recipient the "entity" (C3, C4 or PAC), never "fund". Use these names, as the fund value too, and never a longer form. The only entities, by state: ${ENTITIES_BY_STATE()}. Never name any other; for a state, list exactly those.
 - Say "gift", never "payment". Write spoken email addresses as real addresses. Resolve relative dates against today.
@@ -721,8 +722,19 @@ async function restartAudio(why, o = {}) {
     return false;
   }
 }
+/* one fresh state per call (Carverhill's 8:20 AM call, Dec 16: a goodbye flag left over from the call before made five yeses to "end the call now?" do nothing).
+   Every G.* setting starts unset at each call start, except the ones below that live across calls; a new cross-call setting must be named here */
+const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn", "sources", "playHead", "selfSuspend", "buf", "status", /* audio and the line */
+  "session", "visit", "lastRow", "lastAct", "clockSeen", "naOpen", /* the activity log and the screens */
+  "resume", "keepRecent", "keepHands", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
+  "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
+  "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick"]; /* a new G timer goes here too */
+const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
+function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
   if (voiceOff()) return; /* keyboard trial: no conversation starts (taps on voice controls get the note) */
+  freshCall();
   try { if (spkCtx && spkCtx.state === "running") spkCtx.suspend(); } catch (e) {} // the Halloween sound engine rests during a conversation
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
@@ -731,10 +743,7 @@ async function startCall(opening) {
   G.live = true;
   if (typeof locStart === "function") locStart();
   G.hands = true;
-  G.rangesSaidAt = 0;
-  G.entityListAt = 0;
-  G.soundEver = false;
-  G.freshStarts = new Set(); G.micWait = 0; G.micLetGoN = 0; G.audioRestartAt = 0; 
+  G.freshStarts = new Set();
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
@@ -743,13 +752,10 @@ async function startCall(opening) {
   G.status = "Connecting…"; smSend("CALL_START");
   G.bot = "";
   G.caps = [];
-  G.tour = G.tourEnding = false;
   G.tourItems = [];
   G.respItems = [];
-  G.handled = new Set();
-  G.idleEnding = false;
+  G.handled = new Set(); /* every other per-call setting was cleared by freshCall */
   busy();
-  clearInterval(G.idleTick);
   G.idleTick = setInterval(idleCheck, 1000);
   paintCall();
   render();
@@ -1029,6 +1035,7 @@ function onEvent(e) {
     if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
       G.turnStep = 0; } /* the officer's turn is open until a reply starts (turnWatch); a partial transcript while they are still talking opens nothing (real-line runs Oct 29: "taking a moment" 4 s into a long sentence) */
     G.lastHeard = { text: e.transcript, itemId: e.item_id || "", n: G.heardN, at: Date.now(), repeat: repeatOf(G.lastHeard, e.transcript) };
+    (G.heardLines = G.heardLines || []).push({ n: G.heardN, text: e.transcript }); if (G.heardLines.length > 20) G.heardLines.shift(); /* numbered, so a form only counts the words said since the last one ended */
     smSend("WORDS", { text: e.transcript });
     act("user", e.transcript);
     recent("Officer", e.transcript);

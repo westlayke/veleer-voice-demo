@@ -115,6 +115,8 @@ const TOOL_HANDLERS = {
     toolReply(callId, { ok: true, speed: next, status: next === now ? `You're already at the ${data.change === "faster" ? "fastest" : data.change === "slower" ? "slowest" : "normal"} speed. Say so in one short sentence.` : `Saved: you now talk at ${speedName(next)} speed, and it's remembered on this phone (also in Settings). Confirm in one short sentence, then carry on.` }); return;
   },
   get_process_faq(callId, data, name) {
+    const tap = tapOnlyAsked(data.question); /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
+    if (tap) { toolReply(callId, { ok: true, answers: [{ topic: "Done by tapping", a: tapOnlyLine(tap) }], say: TAP_SAY }); return; }
     const hits = faqLookup(data.question || "");
     toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, say it isn't covered in this proof of concept and offer to pass it to the project team." }
       : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. Say it isn't covered in this proof of concept and offer to pass the question to the project team." }); return;
@@ -253,13 +255,17 @@ const TOOL_HANDLERS = {
       return;
   },
   get_contact_history(callId, data, name) {
-    const r = resolveTarget("interaction", data.contact_name);
+    /* "prepare me for my next meeting" (Carverhill's 8:28 AM call, Dec 16: Ara asked who it was with): no name means the first of this week's meetings */
+    let next = null, who = null;
+    if (!data.contact_name) { const now = new Date().toTimeString().slice(0, 5); next = weekMeetings().find(m => (m.date > todayISO() || (m.time || "") >= now) && (who = contactById(m.contactId)));
+      if (!next && !focusContact()) { toolReply(callId, { ok: false, error: "The officer has no meetings in the next seven days. Say so and ask who they'd like to prepare for." }); return; } }
+    const r = resolveTarget("interaction", who ? nameOf(who) : data.contact_name, { noNameGuard: !!who }); /* the calendar named them, not a guess */
     if (r.error) { toolReply(callId, { ok: false, error: r.error }); return; }
     const c = r.contact, T = todayISO(), focus = data.focus || "history_and_tasks"; S.sel.contact = c.id; go("contact"); whenIdle("instr");
     const ints = S.interactions.filter(i => i.contactId === c.id).sort((x, y) => (y.date || "").localeCompare(x.date || ""));
     const tasks = S.tasks.filter(t => t.contactId === c.id && !t.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"));
     const o = openOpp(c.id);
-    toolReply(callId, { ok: true, contact: nameOf(c), status: c.status, opportunity: o ? `${o.name}, in ${o.stage}` : "none open",
+    toolReply(callId, { ok: true, contact: nameOf(c), meeting: next ? `${next.title}, ${dayLabel(next.date)} at ${fmtTime(next.time)}` : undefined, status: c.status, opportunity: o ? `${o.name}, in ${o.stage}` : "none open",
       interactions_total: ints.length, last_substantive: (ints.find(i => i.substantive) || {}).date ? fmtDate(ints.find(i => i.substantive).date) : "none",
       interactions: focus === "tasks" ? undefined : ints.slice(0, 6).map(i => ({ date: fmtDate(i.date) + (i.date && i.date.slice(0, 4) !== T.slice(0, 4) ? " " + i.date.slice(0, 4) : ""), how: i.type, what: i.kind === "ask" ? "ask" : "interaction", substantive: !!i.substantive, outcome: i.outcome || undefined, summary: i.summary || "" })),
       open_tasks: focus === "history" ? undefined : tasks.map(t => ({ task: t.text, on: t.oppId ? "opportunity" : "contact", due: t.due ? fmtDate(t.due) : "no due date", overdue: !!(t.due && t.due < T) })),
@@ -330,6 +336,9 @@ function onTool(callId, name, args, held) {
     toolReply(callId, { ok: false, error: `This call was already handled before the line dropped; nothing changed. ${pos ? pos.where : G.savedLine ? `The last form was saved (${G.savedLine}); no form is open.` : "No form is open."} Don't repeat it: go on with what the officer says next.` }); return; }
   (G.toolKeys = (G.toolKeys || []).slice(-5)).push({ key, at: Date.now() });
   if (Object.hasOwn(TOOL_HANDLERS, name)) { TOOL_HANDLERS[name](callId, data, name); return; }
+  const tool = TOOLS.find(t => t.name === name), last = officerLines(1)[0] || "", tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
+  if (tapOnly) { guardFired(`${name} for an action done by tapping only (${tapName(tapOnly)})`, last); /* one answer for every tap-only action, from the table in core.js */
+    toolReply(callId, { ok: false, opened: false, error: tapOnlyReply(tapOnly) + " Don't use another form for it." }); return; }
   draftTool(callId, name, data);
 }
 // another form while the open one has the officer's answers but isn't saved (Tiffany, Nov 29: "Move Pat to cultivation", said as the next step, opened

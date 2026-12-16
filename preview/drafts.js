@@ -83,6 +83,7 @@ function resolveTarget(action, spoken, sel = {}) {
   if (action === "task" || action === "meeting") return { contact, opp: openOpp(contact.id) || null };
   const opp = openOpp(contact.id);
   if (!opp) return { error: `${nameOf(contact)} has no open opportunity yet. Offer to create one first.` };
+  if (awaitingReview(opp)) return { error: `${opp.name} was assigned to the officer and waits for them to accept or decline it before anything else is done on it. ` + tapOnlyReply(ACTIONS.assign) }; /* guide v1.17: Accept or Decline comes first (Carverhill's 8:22 AM call, Dec 16) */
   const qual = `${opp.name} is still in Qualification. An ask can be planned only once it is in Cultivation, which needs a capacity rating, a substantive interaction and the officer's confirmation${cultMissing(contact).length ? "; it still needs " + cultMissing(contact).join(" and ") : "; the criteria are met, so offer to move it to Cultivation"}.`;
   if (action === "cultivate") {
     if (opp.stage !== "Qualification") return { error: `${opp.name} is already in ${opp.stage}. Say so and offer what comes next there.` };
@@ -506,10 +507,12 @@ function formGaps(d, A = ACTIONS[V.action]) {
 const NAME_MAX = 50, AMOUNT_MAX = 1e8, INSTALL_MAX = 120;
 const rawOf = (f, d) => { const el = document.getElementById("f_" + f.k); return String(el ? el.value : d[f.k] ?? "").trim(); };
 function fieldRule(d, A) {
+  const today = todayISO();
   for (const f of A.fields) {
     const raw = !f.fixed && shownWhen(f, d) ? rawOf(f, d) : "", l = f.label.toLowerCase(); if (!raw) continue;
     if ((f.k === "first" || f.k === "last") && raw.length > NAME_MAX) return [f.k, `Keep the ${l} to ${NAME_MAX} characters or fewer.`, `the ${l} is too long; ask for it again`];
     if (f.k === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) return [f.k, "Check the email address: it needs a name, an @ and a domain, such as maria@example.org.", "the email address isn't complete (it needs an @ and a domain); ask for it again"];
+    if (raw > today && (typeof f.past === "function" ? f.past(d) : f.past)) return [f.k, `${f.label} is after today. A report is for something that has already happened: check the date.`, `the ${l} is after today, and this records something that has already happened; ask for the date again`];
     const digits = raw.replace(/\D/g, "");
     if (f.k === "mobile" && (!/^[\d\s()+.-]+$/.test(raw) || !(digits.length === 10 || (digits.length === 11 && digits[0] === "1")))) return [f.k, "Check the mobile number: 10 digits, such as (555) 010-0141.", "the mobile number isn't 10 digits; ask for it again"];
     if (f.type !== "money") continue;

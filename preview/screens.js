@@ -374,8 +374,9 @@ function needsAttention() {
 function dayLabel(iso) { const d = new Date(iso + "T12:00:00"), n = Math.round((new Date(iso) - new Date(todayISO())) / 864e5);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${fmtDate(iso)} · ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }
 // Upcoming meetings (guide, Fig 4): this week's meetings from Google Calendar, with how many invitees have accepted and the opportunity's stage, and Prepare (the meeting briefing)
+const weekMeetings = () => { const today = todayISO(), end = addDays(today, 7); return (S.meetings || []).filter(x => x.date >= today && x.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); };
 function upcomingPanel() {
-  const today = todayISO(), end = addDays(today, 7), m = (S.meetings || []).filter(x => x.date >= today && x.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const m = weekMeetings();
   const row = (x) => { const c = contactById(x.contactId), o = c && openOpp(c.id), acc = x.invited ? `<span class="${x.accepted >= x.invited ? "st-ok" : "st-warn"}">${x.accepted} of ${x.invited} accepted</span>` : "Invitation sent";
     return `<div class="row tap mtg" data-contact="${x.contactId}"><div class="t">${esc(x.title)}<div class="s">${dayLabel(x.date)} · ${fmtTime(x.time)} · ${esc(x.type || "")}</div><div class="s">${acc}${o ? " · " + esc(o.stage) : ""}</div></div>${c ? `<button type="button" class="mtg-prep vc" data-act2="mtgprep" data-who="${esc(nameOf(c))}">${mic(11)} Prepare</button>` : `<span class="chev">${CHEV}</span>`}</div>`; };
   return `<section class="panel"><div class="ph"><h2>Upcoming meetings</h2><span class="meta">this week · from Google Calendar</span></div>${m.length ? m.map(row).join("") : `<div class="empty">No meetings this week. Say “Schedule a meeting with Ruth”.</div>`}</section>`;

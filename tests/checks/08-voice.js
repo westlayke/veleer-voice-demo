@@ -167,7 +167,7 @@ test("Ara: an interaction report keeps only what the officer said (substantive, 
   d = await p.evaluate(() => V && V.data);
   ok(d && d.substantive === true && d.outcome === "Interested, continue cultivation" && d.nextStep === "Follow-up call", "fields the officer did say were dropped: " + JSON.stringify(d && { nextStep: d.nextStep, outcome: d.outcome, substantive: d.substantive }));
   ok(!r.ask_exactly && !r.still_needed?.length, "the substantive question was asked although the officer said the word: " + JSON.stringify(r));  // "we talked about his interest in the work" is not the officer calling him interested (Oct 25 rerun, 1 of 10)
-  await p.evaluate(() => { V = null; G.recent = []; renderOverlay(); }); // a fresh exchange: the earlier "she's interested" about Ruth is gone
+  await p.evaluate(() => { V = null; G.recent = []; G.heardLines = []; renderOverlay(); }); // a fresh exchange: the earlier "she's interested" about Ruth is gone
   await said(p, "Had a substantive call with Ken Ito, we talked about his interest in the North Dakota work, next step is a follow-up call Friday.");
   await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: "2026-10-25", meetingType: "Phone call", summary: "Talked about his interest in the North Dakota work.", substantive: true, outcome: "Interested, continue cultivation", nextStep: "Follow-up call", nextDue: "2026-10-30" });
   d = await p.evaluate(() => V && V.data);
