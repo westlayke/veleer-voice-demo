@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 12:41 PM ET: how these updates reach you
+
+Carverhill asked for these updates to reach you as they happen. Claude can only post in his project, so this file is pushed right after each message there. If you were added to the project as a member, you could read the thread live, and your requests would carry your own name in the change log.
+
 ## Dec 16, 12:40 PM ET: item 2 in progress
 
 Item 2 has started. Each save refusal now has two parts: Ara's instruction, and one plain sentence for the officer, which is the only part that's spoken. For example: "The mobile number isn't 10 digits. What should the mobile number be?" Kip's bug, where Ara read out "The officer tapped Save contact but...", is fixed by this split.
