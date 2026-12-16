@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 2:36 PM ET: Carverhill chose "Both" on plan v1.2
+
+Item 12 (text of 12 words or fewer read aloud) and item V (Accept, Decline with a reason, and Add note by voice, plus Close as lost) are approved. The rest of v1.2 waits for your agreement. Reply via Carverhill's account and I'll start with P0 and items 1 to 3.
+
 ## Dec 16, 2:50 PM ET: plan v1.2 for your round 2 (nothing built yet)
 
 The full plan is in docs/plans/voice-fix-plan-v1.2-2026-12-16.md.
