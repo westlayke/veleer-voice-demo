@@ -504,7 +504,9 @@ function needsNextStep(action, d, t) {
   if (!d.substantive || NO_NEXT_STEP.includes(d.outcome)) return false;
   return action === "interaction" || (action === "editInteraction" && !(t && t.item && t.item.substantive));
 }
-function hfNotice(text) { if (V && ACTIONS[V.action].typedOnly) return; /* no voice tool fills these */ if (G.hfTry) G.hfTry.msg = text; else guide(text); }
+/* a save the checks stopped: text is Ara's instruction, say the one sentence the officer hears (plan v1.1 item 2: Ara read "The officer tapped Save
+   contact but the mobile number isn't 10 digits; ask for it again..." aloud, Dec 16) */
+function hfNotice(text, say, again) { if (V && ACTIONS[V.action].typedOnly) return; /* no voice tool fills these */ if (G.hfTry) Object.assign(G.hfTry, { msg: text, say, again }); else guide(`${text} Say exactly: "${say}"`); } /* again: a one-time check (a possible duplicate, a far-off date) that a second save of the same draft passes */
 const DEFER_NEEDS_REASON = "Add a reason before saving. Deferring needs a reason, which the Chief Gift Officer can see.";
 const AMOUNT_ONLY = /^\$?\s*\d[\d.,]*\s*(k|m|thousand|million)?$/i; /* a reason that is only a number (Bug 9, Dec 16: the counter amount typed as the reason) */
 /* what still stops a save: empty required fields, a missing next step, or a rule the form breaks (also Save's pale look, Carverhill Dec 13).
@@ -515,10 +517,10 @@ function formGaps(d, A = ACTIONS[V.action]) {
   /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
   const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && askNeedsNext(d)))
     ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
-  const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
-    : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
-    : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
-    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "");
+  const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it", "It's marked Countered, but there's no counter amount. What amount did the investor offer?"]
+    : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why", "A declined ask closes the opportunity, so it needs a reason. Why did the investor decline?"]
+    : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`, `It can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}. What would you like to do?`]
+    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it", "A defer needs a reason the Chief Gift Officer can see. What's the reason?"] : "");
   return { miss, need, ruleMsg };
 }
 /* the shape of what was typed or heard (Kip, Dec 16): email and mobile formats, name length, amounts (no minus sign, at most 2 decimals,
@@ -529,7 +531,7 @@ function fieldRule(d, A) {
   const today = todayISO();
   for (const f of A.fields) {
     const raw = !f.fixed && shownWhen(f, d) ? rawOf(f, d) : "", l = f.label.toLowerCase(); if (!raw) continue;
-    if (f.k === "lostReason" && AMOUNT_ONLY.test(raw)) return [f.k, "The reason looks like an amount. If the investor offered a different amount, choose Countered as the response and put the amount in Counter amount.", "the reason given for the decline is only an amount. Ask whether the investor declined or offered a different amount (a counter)"];
+    if (f.k === "lostReason" && AMOUNT_ONLY.test(raw)) return [f.k, "The reason looks like an amount. If the investor offered a different amount, choose Countered as the response and put the amount in Counter amount.", "the reason given for the decline is only an amount. Ask whether the investor declined or offered a different amount (a counter)", "The reason is only an amount. Did the investor decline, or offer a different amount?"];
     if ((f.k === "first" || f.k === "last") && raw.length > NAME_MAX) return [f.k, `Keep the ${l} to ${NAME_MAX} characters or fewer.`, `the ${l} is too long; ask for it again`];
     if (f.k === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) return [f.k, "Check the email address: it needs a name, an @ and a domain, such as maria@example.org.", "the email address isn't complete (it needs an @ and a domain); ask for it again"];
     if (raw > today && (typeof f.past === "function" ? f.past(d) : f.past)) return [f.k, `${f.label} is after today. A report is for something that has already happened: check the date.`, `the ${l} is after today, and this records something that has already happened; ask for the date again`];
@@ -544,6 +546,12 @@ function fieldRule(d, A) {
   }
   return "";
 }
+// the officer's sentence for a broken rule: the rule's own reason, then the question (a rule may carry its own whole sentence, 4th)
+const ruleWhy = (rule) => rule[2].split(/; |\. /)[0];
+function ruleSay(rule, A) {
+  if (rule[3]) return rule[3];
+  const f = A.fields.find(x => x.k === rule[0]), why = ruleWhy(rule), what = (why.match(/^(the [a-z ]+?) (is|isn't|has|came)\b/) || [])[1] || `the ${(f ? f.label : rule[0]).toLowerCase()}`;
+  return `${why[0].toUpperCase()}${why.slice(1)}. What should ${what} be?`; }
 /* a date more than a year back or 5 years ahead is asked about once, and a second Save keeps it (Kip, Dec 16: 2020, 2099 and the year 2 all saved) */
 const oddDate = (d, A) => { const t = todayISO(); return A.fields.find(f => f.type === "date" && !f.fixed && shownWhen(f, d) && d[f.k] && (d[f.k] < addDays(t, -365) || d[f.k] > addDays(t, 5 * 365))); };
 /* Undo puts the data back as it was, and History says so (Kip, Dec 16: a decline then Undo left no trace) */
@@ -558,30 +566,30 @@ function saveDraft() {
     const why = `${V.action === "ask" ? "an ask that wasn't declined" : "a substantive interaction"} needs a next step and its due date`;
     const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. ${why[0].toUpperCase() + why.slice(1)}.`;
     formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. Explain in one sentence that ${why}, ask what it is and when it's due, then call the draft tool again.`);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. After their answer, call the draft tool again.`, `${why[0].toUpperCase() + why.slice(1)}. What's the next step, and when is it due?`);
     return;
   }
   if (ruleMsg) {
     formErr(ruleMsg[1], "f_" + ruleMsg[0]);
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but ${ruleMsg[2]}, then call the draft tool again.`);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but ${ruleMsg[2]}, then call the draft tool again.`, ruleSay(ruleMsg, A));
     return;
   }
   const dupes = !miss.length && V.action === "contact" && !V.dupeOk ? dupeMatches(d) : [];
   if (dupes.length) { /* one more tap saves anyway */
     const m = dupes; setDupeOk(true);
     formErr(`${m.map(nameOf).join(", ")} may already be a contact. Tap Save anyway if this is someone new.`, "f_first");
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but ${m.map(nameOf).join(", ")} may already be a contact. Say so in one sentence and ask whether this is someone new.`);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but ${m.map(nameOf).join(", ")} may already be a contact.`, `${m.map(nameOf).join(" or ")} may already be a contact. Is this someone new?`, true);
     return;
   }
   if (miss.length) {
     const msg = "Fill in " + miss.map(f => f.label).join(", ") + " before saving.";
     formErr(msg, "f_" + miss[0].k, miss.slice(1).map(f => ["f_" + f.k, `Fill in ${f.label}.`]));
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft is missing: ${miss.map(f => f.label).join(", ")}. Ask for it in one short question, then call the draft tool again with everything filled in.`);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft is missing: ${miss.map(f => f.label).join(", ")}. After their answer, call the draft tool again with everything filled in.`, `It still needs the ${miss.map(f => f.label.toLowerCase()).join(" and the ")}. What's the ${miss[0].label.toLowerCase()}?`);
     return;
   }
   const odd = !V.dateOk && oddDate(d, A);
   if (odd) { V.dateOk = true; formErr(`${odd.label} is ${fmtDate(d[odd.k])}. Is that right? Tap ${A.saveLabel} again to keep it.`, "f_" + odd.k);
-    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but the ${odd.label.toLowerCase()} is ${fmtDate(d[odd.k])}, far from today. Check that date with them in one short question.`); return; }
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but the ${odd.label.toLowerCase()} is ${fmtDate(d[odd.k])}, far from today.`, `The ${odd.label.toLowerCase()} is ${fmtDate(d[odd.k])}. Is that right?`, true); return; }
   /* a tapped Declined closes the opportunity, so one more tap confirms it (Bug 9, Dec 16); hands-free already had the read-back and a yes */
   if (["ask", "response"].includes(V.action) && d.response === "Declined" && !V.saveAs && !G.hfTry) { setSaveAs(ACTIONS.closeLost.saveLabel);
     formErr("Declined closes this opportunity as Closed Lost. If the investor offered a different amount, choose Countered instead. Tap Close as lost to go ahead.", "f_response"); return; }

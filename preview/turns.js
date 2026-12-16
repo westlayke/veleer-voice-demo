@@ -69,10 +69,19 @@ function turnHeard(text) {
 // ---- the lines a refusal gives the officer (Kip's rule 3.3): one table, never error text for Ara to put in her own words ----
 const REFUSE = {
   unclear: "Should I save it, or change something?",
-  notSaved: (err) => `It isn't saved yet. ${String(err).trim()}`,
+  notSaved: (say) => `It isn't saved yet. ${say || "What should I change?"}`, /* say: the check's sentence for the officer (drafts.js hfNotice), never its instruction to Ara */
 };
 // every other refusal: what Ara may say about it (toolReply adds it)
 const REFUSE_RULE = "Never tell the officer the app failed, broke or isn't finishing on its end: the app held this back on purpose. Say what's needed instead.";
+
+// ---- Rules Ara states (plan v1.1 item 2, Kip's S4) ----
+// "only the Chief Gift Officer or an administrator can change a recorded ask", "a stage change has to be Move to Cultivation or Defer" (Dec 16):
+// rules no tool gave her. A rule or role word in her line, with none in a tool result of the last 30 s, is logged (log only for now: a word list
+// raises false alarms; it becomes a nudge once they are rare).
+const RULE_WORDS = /\b(only (the |an? )?(chief gift officer|cgo|admin(istrator)?s?|managers?)|(has|have) to be|isn'?t allowed|not allowed|permission|needs? (approval|to be approved))\b/i;
+function ruleCheck(line) {
+  const m = String(line).match(RULE_WORDS); if (!m || Date.now() - (G.ruleToolAt || 0) < 30000) return;
+  act("step", `Possible rule no tool gave Ara ("${m[0]}" in "${String(line).slice(0, 100)}"): log only`); }
 
 // ---- Final words only (plan v1.1 item 1, from Kip's xAI capture of Dec 16) ----
 // xAI sends ...transcription.completed again and again while the officer speaks, with status "in_progress", for the words so far; the final one

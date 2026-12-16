@@ -24,7 +24,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
   test("Root fixes, Dec 16 (C): a tap-only action asked for by voice gets the table's answer (where to tap), never an invented rule; Ara's rules list them all", async (p) => {
     await signIn(p); await live(p);
     const rules = await p.evaluate(() => grokInstructions ? grokInstructions() : "");
-    ok(/Tap-only \(the app says\)\? Say so and where/.test(rules), "Ara's rules don't say how to answer a tap-only action");
+    ok(/Tap-only: say so and where/.test(rules) && /State no rule, limit or permission a tool result didn.t give you/.test(rules), "Ara's rules don't say how to answer a tap-only action, or to state no rule a tool didn't give");
     await said(p, "Request to move the stage back to ask planning."); await p.waitForTimeout(150);
     const faq = await ara(p, "get_process_faq", { question: "Can an opportunity in Ask Made be moved back to Ask Planning?" });
     ok(faq.ok && /Move stage back is done by tapping[^.]*: in the opportunity's Actions menu/.test(JSON.stringify(faq.answers)), "the Process FAQ didn't give the tap-only answer for moving a stage back: " + JSON.stringify(faq).slice(0, 300));

@@ -277,9 +277,9 @@ function grokInstructions() {
 ${flowScript()}
 ${G.hands ? "### Hands-free mode\n- " + HF_RULES + "\n" : ""}
 ## Guardrails
-${PROV().rules ? PROV().rules + "\n" : ""}- Tap-only (the app says)? Say so and where; no other reason.
+${PROV().rules ? PROV().rules + "\n" : ""}- State no rule, limit or permission a tool result didn't give you. Tap-only: say so and where.
 - Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields beyond those named above.
-- Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. A field you could guess is still left empty: a guessed value the officer confirms by habit is worse than a question.
+- Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. Leave a guessable field empty: a guess confirmed by habit is worse than a question.
 - Call the money's recipient the "entity" (C3, C4 or PAC), never "fund". Use these names, as the fund value too, and never a longer form. The only entities, by state: ${ENTITIES_BY_STATE()}. Never name any other; for a state, list exactly those.
 - Say "gift", never "payment". Write spoken email addresses as real addresses. Resolve relative dates against today.
 - When the officer spells something letter by letter, use exactly those letters in the field they mean; "T as in Tom" and words like Tango or Delta stand for their first letter. When they correct how a name is spelled, ask once whether the email address should change to match.
@@ -1069,7 +1069,7 @@ function onEvent(e) {
     if (typeof silentSoundArrived === "function") silentSoundArrived(G.bot);
     if (typeof lineHeard === "function") lineHeard(G.bot, done.status); } /* real Ara run, Oct 29: 13 "said twice" rows were a words-only response followed by its sounded copy */
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
-  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
+  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
   if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); moreWords(); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
@@ -1283,7 +1283,8 @@ function toolReply(callId, out, speak = true) {
   if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
   if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
   if (data.ok === false) G.toolRefusedSeq = G.respSeq; /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
-  send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(data) } });
+  const output = JSON.stringify(data); if (RULE_WORDS.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
+  send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
   if (line && (read_back || keep || SCRIPTED() !== "fewer")) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); return; } // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
   if (line) { act("step", `Handed to Ara to ask herself (scripted lines: read-back and save only): "${line}"`); sayWatch(line, `Ask exactly: "${line}"`); } /* the middle path: the question rides with the reply guidance, checked */

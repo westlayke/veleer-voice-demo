@@ -538,6 +538,13 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
         toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${NEXT_STEP_Q}`, error: "Not read back yet: a substantive interaction (or an ask that wasn't declined) needs a next step and its due date, and the app asked whether to set it now, yes or no. On yes the app asks what the step is and when it's due: call the draft tool with nextStep and nextDue in the officer's words; on no it goes on without one." });
         return; } } } }
   const key = V.action + JSON.stringify(readDraft()); let c = G.saveCheck;
+  /* a form that can't be saved is never read back, and a refused one isn't read again until it changes (plan v1.1 item 2: an ask dated after
+     today was read back about eight times, Dec 16) */
+  const d0 = readDraft(), rule = formGaps(d0, A).ruleMsg || fieldRule(d0, A); /* fieldRule too: formGaps skips the rules while a field is missing */
+  const refused = G.refused && G.refused.key === key ? G.refused : null;
+  if (!refused && rule) G.refused = { key, say: ruleSay(rule, A) };
+  if (refused) { guardFired("save_form on a draft already refused, unchanged"); toolReply(callId, { ok: false, saved: false, error: `Not saved, and not read back: the officer was told "${refused.say}" Say nothing; wait for their answer, then call the draft tool with the changed field.` }, false); return; }
+  if (rule) { toolReply(callId, { ok: false, saved: false, field: rule[0], ask_exactly: REFUSE.notSaved(G.refused.say), error: `Not read back: ${rule[2]}. After their answer, call the draft tool with just that field.` }); return; }
   if (data.confirmed === true && !(c && c.key === key) && araReadBack()) { c = G.saveCheck = { key, step: "read", n: (G.heardN || 1) - 1 }; formEvent("FORM_READBACK"); act("step", "Ara read the form back herself, in full, and the officer said yes: taken as the read-back"); }
   if (data.confirmed !== true || !c || c.key !== key) {
     G.saveCheck = { key, step: "read", n: G.heardN || 0 }; formEvent("FORM_READBACK"); paintCall();
@@ -553,7 +560,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   const k2 = secondYes(); if (k2 && c.step === "read") { c.step = "amount"; c.n = G.heardN; paintCall();
     toolReply(callId, { ok: true, saved: false, read_back: `Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, next: "Money gets a second check; the app said read_back aloud. After the officer's yes, call save_form again with confirmed true." }); return; }
   const r = hfCommit();
-  if (!r.ok) { toolReply(callId, { ok: false, saved: false, ask_exactly: REFUSE.notSaved(r.err), error: `Not saved: ${r.err} The app asked the officer; after their answer, update the draft, then read it back again.` }); return; }
+  if (!r.ok) { toolReply(callId, { ok: false, saved: false, ask_exactly: REFUSE.notSaved(r.say), error: `Not saved: ${r.err} The app asked the officer; after their answer, update the draft, then read it back again.` }); return; }
   if (r.force) toolReply(callId, { ok: true, saved: true, said: "The app said the save and the next step itself; wait for the officer's answer.", ask_exactly: r.force, keep: true });
   else toolReply(callId, { ok: true, saved: true, say: r.say || `Say in a few words that it's saved, then ask "What's next?"` });
 }
@@ -607,7 +614,7 @@ function hfYesHeard(text) {
   const k2 = secondYes(); if (k2 && c.step === "read") { c.step = "amount"; c.n = G.heardN; c.askedByApp = true; c.askedAt = Date.now(); paintCall(); act("step", `the officer's yes to the ${title} read-back: the app checks the amount itself`);
     forceSay(`Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, undefined, undefined, 0, true); return true; }
   const r = hfCommit();
-  if (!r.ok) { act("step", `the officer's yes to the ${title} read-back, but it can't be saved: ${r.err}`); guide(`Not saved. Say exactly: "${REFUSE.notSaved(r.err)}" After their answer, update the draft, then read it back again.`); return true; } /* the same guidance save_form gets; never spoken as is */
+  if (!r.ok) { act("step", `the officer's yes to the ${title} read-back, but it can't be saved: ${r.err}`); guide(`Not saved. Say exactly: "${REFUSE.notSaved(r.say)}" After their answer, update the draft, then read it back again.`); return true; } /* the same guidance save_form gets; never spoken as is */
   G.savedByWords = Date.now(); G.savedByWordsLine = r.force || ""; /* the spoken line only; r.say is guidance for Ara */ act("step", `the officer's yes to the read-back saved the ${title} form itself, from their words`);
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   if (r.force) forceSay(r.force, undefined, undefined, 0, true); else guide(r.say || `Say in a few words that it's saved, then ask "What's next?"`);
@@ -665,7 +672,7 @@ function hfCommit() {
   const A = ACTIONS[V.action], before = S.history.length, action = V.action; G.hfTry = {};
   try { saveDraft(); } catch (e) { G.hfTry.msg = String(e); }
   const r = G.hfTry; G.hfTry = null; G.saveCheck = null; if (V) formBack();
-  if (V && V.action === action) { paintCall(); const el = document.getElementById("draftErr"); return { ok: false, err: r.msg || (el && el.textContent) || "The form isn't complete." }; }
+  if (V && V.action === action) { paintCall(); const el = document.getElementById("draftErr"); if (r.say && !r.again) G.refused = { key: action + JSON.stringify(readDraft()), say: r.say }; return { ok: false, err: r.msg || (el && el.textContent) || "The form isn't complete.", say: r.say }; }
   S.history.slice(0, S.history.length - before).forEach(x => { x.hf = true; }); save(); render(); paintCall();
   act("step", "hands-free save: " + A.saved); return { ok: true, say: r.say, force: r.force, saved: A.saved };
 }

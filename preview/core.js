@@ -190,7 +190,7 @@ const ACTIONS = {
   note: { title: "Add note", saved: "Note added", saveLabel: "Save note", typedOnly: true, words: /(^|[.!?,] )(yes |please |can you |could you |i want to |let's )?(add|put|leave|write) (a |the )?note (to|on|for)\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "notes", label: "Note", type: "area", req: true }],
     left: "A dated note that is not about a meeting: strategy, a remark passed on by a board member, a change in the investor's circumstances. It shows under Activities and in History." },
-  participant: { title: "Add participant", saved: "Participant added", saveLabel: "Save participant", typedOnly: true, words: /(^|[.!?,] )(yes |please |can you |could you |i want to |let's )?(add|put) (a )?participants?\b/,
+  participant: { title: "Add participant", saved: "Participant added", saveLabel: "Save participant", typedOnly: true, words: /(^|[.!?,] )(yes |please |can you |could you |i want to |let's )?((add|put) (a )?participants?\b|(add|put) [a-z]+( [a-z]+)? (as|to be) (a |an )?participant\b)/ /* "Add Mae Ito as a participant" (Kip, Dec 16) */,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "name", label: "Name", req: true }, { k: "role", label: "Role", type: "select", opts: ["", ...PART_ROLES], req: true }],
     pairs: [["name", "role"]], left: "Someone else involved in this opportunity. The investor is already its primary participant." },
   stageBack: { title: "Move stage back", saved: "Sent to the Chief Gift Officer for approval", saveLabel: "Send for approval", typedOnly: true, words: /\b(move[sd]?|moving|put|take)( (it|this|her|him|the (opportunity|stage)|\w+'s opportunity))? back to\b|\bstage back\b/,

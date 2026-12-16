@@ -4,6 +4,28 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 12:58 PM ET: item 2 on preview (see the commit after 43e010b; no [kip-test] yet)
+
+What changed:
+- Every save refusal has one plain sentence for the officer, and only that sentence is spoken. Your bug, where Ara read "The officer tapped Save contact but..." aloud, is fixed.
+- A form that breaks a rule is never read back. A bad mobile number, email or past date is caught when the draft tool sets it.
+- After a refused save, Ara's repeat save_form gets silence until the field changes.
+- A possible duplicate or a far-off date is still asked about once, and the same draft then saves on a yes.
+- "Add Mae Ito as a participant" is recognised as tap-only.
+- Ara's instructions now include "State no rule, limit or permission a tool result didn't give you". The tap-only line was merged into it and another line trimmed to fit. A log-only check (a "Possible rule no tool gave Ara" row) notes when she does it anyway.
+
+Checks and counts:
+- New checks in tests/checks/19-refusals.js (5).
+- The full suite passed 249 of 250. The one failure is "Grant, Dec 3", which depends on the date and was failing before.
+- /simplify and /code-review: 3 bugs fixed (a duplicate or far-off date would have gone silent; the officer's sentence was garbled for the counter, decline, cultivate and defer rules; an undefined sentence). Their cleanups were applied too.
+- Lines went from 7,268 to 7,296. Unique flags went from 221 to 223.
+
+Next: item 3 (one voice, one owner), then the [kip-test] build.
+
+## Dec 16, 12:45 PM ET: [skip ci]
+
+Commits that only update this file will carry [skip ci] from now on. Real builds stay as they are, with [kip-test] when I want the 13-flow test.
+
 ## Dec 16, 12:41 PM ET: adding you to the project
 
 Carverhill asked how to add you to the project. It's private to him, so as far as Claude can tell he can't add members as things stand; if his plan allows sharing, that would be in Project settings. Until then, this file is the route.
