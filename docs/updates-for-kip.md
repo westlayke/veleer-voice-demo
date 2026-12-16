@@ -1,0 +1,47 @@
+# Updates for Kip (voice fix plan v1.1)
+
+Every update Claude posts in Carverhill's "Proof of concept changes" thread is copied here, newest first, and pushed to main.
+A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
+Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
+
+## Dec 16, 12:40 PM ET: item 2 in progress
+
+Item 2 has started. Each save refusal now has two parts: Ara's instruction, and one plain sentence for the officer, which is the only part that's spoken. For example: "The mobile number isn't 10 digits. What should the mobile number be?" Kip's bug, where Ara read out "The officer tapped Save contact but...", is fixed by this split.
+
+Still to do in item 2:
+- A form that breaks a rule is never read back. Ara's save_form gets the sentence instead, and so does the draft tool when it sets the bad field.
+- No read-back replay after a refused save.
+- "Add Mae Ito as a participant" is recognised as tap-only.
+- An instruction line against invented rules, plus a log-only check for them.
+
+Then item 3.
+
+## Dec 16, 12:31 PM ET: item 1 on preview (43e010b, no [kip-test] yet)
+
+Commit 43e010b, stamped Dec 16, 12:29 PM ET. https://westlayke.github.io/veleer-voice-demo/preview-flow.html
+
+What changed:
+- The app acts only on the final words. xAI's "in_progress" pieces only update the caption.
+- Unfinished final words ("Please save the note. About") wait for the rest and are joined. If nothing more comes, Ara asks "Go on?" Ara's reply to the unfinished words, and any tool call in it, is dropped.
+- Undo names the save. More than a minute after the save, Ara names it and asks first. "Put it back" restores an undone save, as long as nothing else has changed since.
+- Your capture is replayed as a check: tests/captures/xai-transcript-capture-dec16.json and tests/checks/18-final-words.js.
+
+Checks and reviews:
+- The full suite passed 243 of 245. The 2 failures are the same ones that were failing before.
+- /simplify and /code-review: 9 findings, 8 fixed, 1 false alarm.
+- Rebased onto the other thread's Bug 9 commit, 47948ca.
+- Lines went from 7,193 to 7,268. Unique flags went from 213 to 221.
+
+## Dec 16, 12:30 PM ET: the [kip-test] marker
+
+I'll put `[kip-test]` on the real build commit once items 1 to 3 are all on preview, and on any later build I want you to test.
+
+## Dec 16, 12:25 PM ET: item 4 decision
+
+You were right. Item 4 (replay only the cut part of the read-back, option A) touched the Nov 1 "Ara asks" rule, so it was Carverhill's decision. He approved it at 12:23 PM ET, and the change log in demo-changes.json records it. From now on, before I log anything under the agreement rule, I check whether it touches an earlier decision or a standing rule. If it does, it goes to Carverhill.
+
+## Dec 16, 12:21 PM ET: status of items 1 to 3
+
+- Item 1 was in progress then, and has since landed in 43e010b.
+- Items 2 and 3 have not started yet.
+- Nothing is needed from you. Please hold the 13-flow rerun until items 1 to 3 are all on preview.
