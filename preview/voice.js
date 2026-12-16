@@ -931,7 +931,8 @@ function voiceCommand(text) {
   else if (cmd === "left") { if (!V || !ACTIONS[V.action]) return false; say = fieldsLeft(); }
   else if (cmd === "cancel") { if (!V) return false; const what = cancelForm(); say = { force: "Cancelled, nothing was saved. What would you like to do?" }; }
   else if (cmd === "hfon" || cmd === "hfoff") { setHandsFree(cmd === "hfon"); say = null; }
-  else if (cmd === "undo" && !(V && (V.history || []).length) && G.lastSave && G.lastSave.hf && Date.now() - G.lastSave.at < 5 * 60e3) say = undoLastSave(G.lastSave);
+  /* every save in the call, however it was made (Kip round 2, T7: "Undo" after a save that wasn't hands-free got "The app handles that one") */
+  else if (cmd === "undo" && !(V && (V.history || []).length) && voiceSave(G.lastSave)) say = undoable(G.lastSave) ? undoLastSave(G.lastSave) : `The officer said "undo". The last save, ${savedName(G.lastSave)}, was more than 5 minutes ago, so it can't be undone by voice. Say that in one sentence: a saved record is changed on screen with Edit. Nothing else.`;
   else if (cmd === "putback") say = putBack(text);
   else if (cmd === "undo") { if (!V || !(V.history || []).length) say = `The officer said "undo", but there is no change on an open form to undo. Say so in one short sentence; a saved record is changed with Edit.`;
     else { V.data = V.history.pop(); renderOverlay(); say = `The officer said "undo". The app put the ${ACTIONS[V.action].title} form back the way it was before your last change. Say in a few words what changed back, then carry on.`; } }
@@ -1116,7 +1117,7 @@ function onEvent(e) {
       if (paused && !G.noSoundSaid) { G.noSoundSaid = true;
         act("step", `Ara's voice arrived but the phone played no sound (sound ${G.ctx ? G.ctx.state : "not started"})`); } }
     if (!paused) G.noSoundSaid = false; } }
-  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); }
+  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
   else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
@@ -1291,7 +1292,7 @@ function toolReply(callId, out, speak = true) {
   if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
   if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
   if (data.ok === false) { G.toolRefusedSeq = G.respSeq; dropRefusedWords(callId); } /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
-  const output = JSON.stringify(data); if (RULE_WORDS.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
+  const output = JSON.stringify(data); if (RULE_WORDS.test(output) || ROLE_RULE.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
   if (line && (read_back || keep || SCRIPTED() !== "fewer")) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); return; } // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way

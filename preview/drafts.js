@@ -597,7 +597,7 @@ function saveDraft() {
   try { act("form", formLog(A, d, V.fromVoice, V.typed)); } catch (e) {}
   const result = APPLY[action](d, t);
   const said = (result && result.saved) || A.saved, ids = { contactId: (t.contact || result?.contact)?.id ?? null, oppId: (t.opp || result?.opp)?.id ?? null };
-  G.lastSave = { undo, at: Date.now(), action, hf: !!G.hfTry, said, ids }; G.lastUndo = null; // a hands-free save can be taken back by saying "undo"; a put-back now would lose this save
+  G.lastSave = { undo, at: Date.now(), action, hf: !!G.hfTry, inCall: !!G.live, said, ids }; G.lastUndo = null; // a hands-free save can be taken back by saying "undo"; a put-back now would lose this save
   save(); V = null; formEvent("FORM_SAVED"); renderOverlay(); render(); window.scrollTo(0, 0);
   setWhatNext(action, result, t); if (G.whatNext) render();
   const note = result && result.note, onScreen = G.whatNext && G.whatNext.screen === S.screen; /* the record's ✓ line says what was saved; the pop-up then says only the rest (Kip, Dec 16: said twice) */

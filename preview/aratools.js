@@ -118,6 +118,8 @@ const TOOL_HANDLERS = {
     const tap = tapOnlyAsked(data.question); /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
     if (tap) { toolReply(callId, { ok: true, answers: [{ topic: "Done by tapping", a: tapOnlyLine(tap) }], say: TAP_SAY }); return; }
     const hits = faqLookup(data.question || "");
+    /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
+    if (undoable(G.lastSave) && /\b(undo|reverse|correct|fix|change|edit|wrong|mistake)\b/i.test(data.question || "")) hits.unshift({ section: "Undo", q: "Can the last save be taken back?", a: `Yes: the last save, ${savedName(G.lastSave)}, can be undone by saying "undo" within 5 minutes of saving it.` });
     toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, say it isn't covered in this proof of concept and offer to pass it to the project team." }
       : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. Say it isn't covered in this proof of concept and offer to pass the question to the project team." }); return;
   },
@@ -136,8 +138,10 @@ const TOOL_HANDLERS = {
   pass_question_to_team(callId, data, name) {
     const q = String(data.question || "").trim();
     if (!q) { toolReply(callId, { ok: false, error: "No question given. Ask the officer what they'd like to pass on." }); return; }
-    act("question", q); logReady().then(on => toolReply(callId, on ? { ok: true, status: "Passed to the project team. Say so in one short sentence and ask what they'd like to do next." }
-      : { ok: false, error: "The question couldn't be sent from this phone. Say so and suggest they tell the person who shared the proof of concept." })); return;
+    /* one pass per question per call (Kip round 2, Dec 16: the same report passed twice) */
+    if ((G.teamQs || []).some(x => wordOverlap(sameWords(x), sameWords(q)) >= 0.85)) { toolReply(callId, { ok: true, already: true, status: "Already passed to the project team in this call. Say nothing more about it unless the officer asks." }, false); return; }
+    act("question", q); logReady().then(on => { if (on) (G.teamQs = G.teamQs || []).push(q); toolReply(callId, on ? { ok: true, status: "Passed to the project team. Say so in one short sentence and ask what they'd like to do next." }
+      : { ok: false, error: "The question couldn't be sent from this phone. Say so and suggest they tell the person who shared the proof of concept." }); }); return;
   },
   close_form(callId, data, name) {
     if (!V) { toolReply(callId, { ok: false, error: "No form is open, so there is nothing to close or clear. Say so in one short sentence." }); return; }

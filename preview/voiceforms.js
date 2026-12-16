@@ -545,6 +545,9 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (!refused && rule) G.refused = { key, say: ruleSay(rule, A) };
   if (refused) { guardFired("save_form on a draft already refused, unchanged"); toolReply(callId, { ok: false, saved: false, error: `Not saved, and not read back: the officer was told "${refused.say}" Say nothing; wait for their answer, then call the draft tool with the changed field.` }, false); return; }
   if (rule) { toolReply(callId, { ok: false, saved: false, field: rule[0], ask_exactly: REFUSE.notSaved(G.refused.say), error: `Not read back: ${rule[2]}. After their answer, call the draft tool with just that field.` }); return; }
+  const refuseChange = (said) => { G.saveCheck = null; guardFired("save_form on a yes that carries a change"); toolReply(callId, { ok: false, saved: false, error: `Not saved: the officer's answer carries a change ("${said}"). Make that change with the draft tool (just the changed fields); the app reads it back and asks again.` }); };
+  const heardNow = (G.lastHeard && G.lastHeard.text) || "";
+  if (data.confirmed === true && yesWithChange(heardNow) && (!c || c.key !== key || (G.heardN || 0) > c.n)) { refuseChange(heardNow); return; }
   if (data.confirmed === true && !(c && c.key === key) && araReadBack()) { c = G.saveCheck = { key, step: "read", n: (G.heardN || 1) - 1 }; formEvent("FORM_READBACK"); act("step", "Ara read the form back herself, in full, and the officer said yes: taken as the read-back"); }
   if (data.confirmed !== true || !c || c.key !== key) {
     G.saveCheck = { key, step: "read", n: G.heardN || 0 }; formEvent("FORM_READBACK"); paintCall();
@@ -557,6 +560,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (!V || G.saveCheck !== c) { toolReply(callId, { ok: false, saved: false, error: "The form changed while waiting. Nothing was saved. Read it back again and ask for a yes." }); return; }
   if (!heard) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet. Say nothing; after their yes, call save_form with confirmed true." }, false); return; } /* say nothing (the refusal table's rule for a save before the answer) */
   if (["hold", "partial"].includes(readTurn(heard.text))) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet (they asked you to wait, or were cut off). Say nothing; after their yes, call save_form with confirmed true." }, false); return; }
+  if (yesWithChange(heard.text)) { refuseChange(heard.text); return; }
   if (!hfYes(heard.text)) { c.n = G.heardN; toolReply(callId, { ok: false, saved: false, ask_exactly: REFUSE.unclear, error: `Not saved: the officer said "${heard.text}", which isn't a clear yes; the app asked whether to save it or change something. If they then say yes, call save_form with confirmed true again (no new read-back needed).` }); return; }
   const k2 = secondYes(); if (k2 && c.step === "read") { c.step = "amount"; c.n = G.heardN; paintCall();
     toolReply(callId, { ok: true, saved: false, read_back: `Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, next: "Money gets a second check; the app said read_back aloud. After the officer's yes, call save_form again with confirmed true." }); return; }
@@ -647,7 +651,9 @@ function undoOffer(text) {
   const g = `The form was saved a moment ago, and the officer's words ("${String(text).trim()}") sound like a change of mind. Ask exactly: "${UNDO_Q}"`; sayWatch(UNDO_Q, g); guide(g); return true;
 }
 // "undo" more than UNDO_DIRECT_MS after the save: Ara names the save and asks first (Kip's runs, Dec 16)
-const UNDO_DIRECT_MS = 60000;
+const UNDO_DIRECT_MS = 60000, UNDO_MS = 5 * 60e3;
+const voiceSave = (s) => !!s && (s.hf || s.inCall); /* a save made in a call, not one tapped before it */
+const undoable = (s) => voiceSave(s) && Date.now() - s.at < UNDO_MS;
 const SAVED_NAMES = { contact: "the new contact", interaction: "the interaction report", meeting: "the meeting", task: "the task", opportunity: "the new opportunity", plan: "the planned ask",
   ask: "the ask", response: "the response", pledge: "the pledge", cultivate: "the Cultivation decision", note: "the note", participant: "the participant", stageBack: "the stage-back request",
   closeLost: "the close as lost", assign: "the assignment decision", gift: "the gift", payment: "the gift" };
@@ -664,7 +670,7 @@ function undoLastSave(s) {
   G.lastUndo.after = S.history[0]; G.lastUndo.at = Date.now(); /* put back only while the undo is the last change (putBack) */
   return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?` }; }
 function putBack(text) {
-  const u = G.lastUndo, stale = u && (S.history[0] !== u.after || Date.now() - u.at > 5 * 60e3); /* anything recorded since would be lost with the snapshot */
+  const u = G.lastUndo, stale = u && (S.history[0] !== u.after || Date.now() - u.at > UNDO_MS); /* anything recorded since would be lost with the snapshot */
   if (!u || V || stale) return `The officer said "${text}", but there is no undone save to put back${V ? " while a form is open" : stale ? " (something else changed since the undo)" : ""}. Say so in one short sentence.`;
   G.lastUndo = null; S = JSON.parse(u.snap); log(`Put back after the undo: ${u.save.said}`, u.save.ids); save(); render(); if (u.line) (G.saves = G.saves || []).push(u.line);
   G.lastSave = { ...u.save, at: Date.now(), offered: null, confirmed: false };

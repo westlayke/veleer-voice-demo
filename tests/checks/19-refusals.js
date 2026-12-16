@@ -34,7 +34,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await signIn(p); await live(p);
     ok(await p.evaluate(() => !!tapOnlyAsked("add mae ito as a participant")), "\"Add Mae Ito as a participant\" wasn't read as the tap-only action");
     await p.says("Only the Chief Gift Officer or an administrator can change a recorded ask."); await p.waitForTimeout(150);
-    ok(/Possible rule no tool gave Ara \("Only the Chief Gift Officer"/.test(await p.log()), "Ara's invented rule wasn't logged: " + (await p.log()).slice(-300));
+    ok(/(Possible rule no tool gave Ara|named a role or permission no tool gave her) \("Only the Chief Gift Officer"/.test(await p.log()), "Ara's invented rule wasn't logged: " + (await p.log()).slice(-300));
   });
 
   test("Refusals (Dec 16): a possible duplicate is asked about once, and the same draft is then read back and saved on a yes", async (p) => {

@@ -2,6 +2,27 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 3:06 PM",
+      "change": "Preview: a yes that carries a change (\"Yes, and add three installments, quarterly\") is taken as a correction: the change is made and read back, never saved on that yes (\"Yes, just save it\" and \"Yes, that's 5,000\" still save). A line of Ara's naming a role or permission no tool gave her (\"Only the Chief Gift Officer or an administrator can...\") is cut as it starts and she is told to look it up; honest limits (\"I can't hear you\", \"the date has to be today or earlier\") are not. The FAQ answer about correcting a save offers the undo first while it is under 5 minutes old. A question is passed to the team once per call. \"Undo\" undoes the last save made in the call however it was made. The date check that failed CI every day uses a date months ahead.",
+      "area": "Voice",
+      "requestedBy": "Kip (via Carverhill's account), agreed with Claude under Carverhill's agreement rule",
+      "why": "Voice fix plan v1.2 P0 and items 1-3, from Kip's round 2 runs (pledge change lost on a yes, an invented rule, undo by voice did nothing, CI red on a date-dependent check)."
+    },
+    {
+      "date": "Dec 16, 2:39 PM",
+      "change": "Decision: after the app's own form questions, the floor is held until the officer speaks (plan v1.2 item 5); the Dec 13 rule (a line holds the floor only while it plays) stays for everything else.",
+      "area": "Voice",
+      "requestedBy": "Carverhill (answered in Kip's chat, relayed by Kip)",
+      "why": "Kip's round 2: in the opportunity optional pass all 4 questions were said twice."
+    },
+    {
+      "date": "Dec 16, 2:35 PM",
+      "change": "Decision: build both open v1.2 choices: text of 12 words or fewer is read aloud in the read-back instead of \"noted\"; Accept, Decline with a reason, Add note and Close as lost work by voice with a read-back and a yes (Close as lost decided at 2:30 PM).",
+      "area": "Voice",
+      "requestedBy": "Carverhill (decision card \"Both\")",
+      "why": "Kip's round 2: the officer couldn't check text by ear, and these actions were tap-only."
+    },
+    {
       "date": "Dec 16, 1:55 PM",
       "change": "Preview: when the officer talks over the read-back, the app says again only the part they talked over, back to the start of its clause, then the question they missed (\"You missed: due Dec 30. Yes to save, or no to change something?\"); the amount check is asked again as itself. No yes counts until that line has played to its end. A command, a side question or a goodbye said over the read-back is handled as before. Ara's save_form while the replay plays is told to wait.",
       "area": "Voice",

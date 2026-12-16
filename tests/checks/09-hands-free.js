@@ -1530,16 +1530,16 @@ test("Grant, Dec 3, every form: a tool call's few words never count as a missed 
   ok(armed >= 3, "too few forms handed a question to Ara to show the rule: " + armed);
 });
 
-test("Grant, Dec 3: dates go to the voice with the month in full ('Dec' was read as 'deck'); the screen keeps the short form", async (p) => {
+test("Grant, Dec 3: dates go to the voice with the month in full ('Dec' was read as 'deck'); the screen keeps the short form", async (p) => { /* a date months ahead, so "tomorrow" or a weekday never replaces it (P0, plan v1.2: failed from Dec 16) */
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "I'm driving"); await p.waitForTimeout(900);
-  await said(p, "Add a task for Ruth: send her the agenda, due December 17.");
-  let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the agenda", due: "2026-12-17" });
-  ok(/December 17\. Yes to save/.test(r.read_back || ""), "the read-back didn't reach the voice with the month in full: " + JSON.stringify(r));
+  await said(p, "Add a task for Ruth: send her the agenda, due March 17.");
+  let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the agenda", due: "2027-03-17" });
+  ok(/March 17, 2027\. Yes to save/.test(r.read_back || ""), "the read-back didn't reach the voice with the month in full: " + JSON.stringify(r));
   const sent = await p.evaluate(() => __sent.filter(s => !/input_audio_buffer/.test(s)).join("\n"));
-  ok(/December 17/.test(sent), "the date didn't reach the voice in full");
+  ok(/March 17/.test(sent), "the date didn't reach the voice in full");
   ok(!/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d/.test(sent), "a short month went to the voice: " + (sent.match(/.{40}\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.? \d.{20}/) || [""])[0]);
-  ok(await p.evaluate(() => fmtDate("2026-12-17") === "Dec 17" && document.getElementById("f_due").value === "2026-12-17"), "the screen no longer shows the short date"); /* the screen's formatter, not page text: a read-back near the date says the weekday (failed from Dec 13) */
+  ok(await p.evaluate(() => /^Mar 17\b/.test(fmtDate("2027-03-17")) && document.getElementById("f_due").value === "2027-03-17"), "the screen no longer shows the short date"); /* the screen's formatter, not page text: a read-back near the date says the weekday (failed from Dec 13) */
   ok(await p.evaluate(() => sameWords("Due December 17") === sameWords("Due Dec 17") && sameWords("Mary") === "mary"), "Ara saying the month in full no longer matches the app's line");
 });
 

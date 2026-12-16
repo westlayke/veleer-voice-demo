@@ -13,6 +13,16 @@ const PARTIAL_WORDS = "a|an|the|to|and|or|but|um|uh", PARTIAL_RE = new RegExp(`\
 const LEAVE_RE = /\b(leave it|leave that|not now|not right now|not today|maybe later|skip (it|that)|never ?mind|forget it|i'?ll pass|no thanks|not this time)\b/;
 /* words that mean the officer wants the call over, whatever was asked */
 const END_STRONG = /\b(good ?bye|bye|hang up|end the (call|conversation)|talk (to you )?later|see you|signing off|call it a day)\b/;
+// a yes that carries a change ("Yes, and add three installments, quarterly": the change was dropped and one payment saved, Kip round 2, Dec 16)
+// is a correction: the change is made and read back, never saved on that yes
+const YES_LEAD = /^(yes|yeah|yep|yup|sure|ok|okay|correct|right|that's right|sounds good)\b ?/, YES_TAIL_OK = /^(and )?((just|so|then|please) )*(please|save( it| that)?|go ahead|do it|thanks|thank you|that's (it|all|right|correct)|perfect|great|bye)\b/;
+const CHANGE_LEAD = /^(and|but|with|plus|also|except|make|change|add|set|put|move|switch)\b|\b(change|make it|add|instead|actually|switch)\b/;
+const yesWithChange = (text) => readTurn(text) === "correction" && YES_LEAD.test(turnText(text)); /* "Yes, and add …": not "No, change the date" */
+function yesChange(raw, t) {
+  const rest = t.replace(YES_LEAD, "").replace(YES_LEAD, ""); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest)) return false;
+  /* a number counts as a change only when the line asked about doesn't already say it ("Yes, that's 5,000" to "the amount is $5,000" is a yes) */
+  const asked = String((G.forced && G.forced.text) || G.lastBot || "").replace(/,/g, ""), nums = String(raw).replace(/^[^,.!]*[,.!]/, "").replace(/,/g, "").match(/\d+/g) || [];
+  return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)); }
 const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(that'?s (wrong|not right)|it should (be|say)|i meant|change (the|it|that)|make (it|that) )/;
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
@@ -34,7 +44,7 @@ function turnKind(text, q) {
   const yes = shortYes(raw, t), ended = END_WORDS.test(raw.toLowerCase().replace(/[’‘]/g, "'")) || END_STRONG.test(t);
   if (q === "hangup" || q === "end") return yes || ended || /^nothing( else)?\b/.test(t) ? "yes" : /^(no|nope|nah|not yet|don't)\b/.test(t) ? "no" : "other";
   if (END_STRONG.test(t) || (ended && !yes)) return "end";
-  if (yes) return "yes";
+  if (yes) return yesChange(raw, t) ? "correction" : "yes";
   if (CORRECT_RE.test(t) && t.split(" ").length > 2) return "correction";
   if (/^(no|nope|nah)\b/.test(t) || LEAVE_RE.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return namesField(t) ? "correction" : "no";
   if (/\?\s*$/.test(raw.trim()) || SIDE_RE.test(t)) return "side";
@@ -79,6 +89,15 @@ const REFUSE_RULE = "Never tell the officer the app failed, broke or isn't finis
 // rules no tool gave her. A rule or role word in her line, with none in a tool result of the last 30 s, is logged (log only for now: a word list
 // raises false alarms; it becomes a nudge once they are rare).
 const RULE_WORDS = /\b(only (the |an? )?(chief gift officer|cgo|admin(istrator)?s?|managers?)|(has|have) to be|isn'?t allowed|not allowed|permission|needs? (approval|to be approved))\b/i;
+// A line that names a role, a permission or who can do something (Kip round 2, Dec 16: "Only the Chief Gift Officer or an administrator can correct
+// a recorded pledge", with no tool result that turn) is cut as it starts, and Ara is told to look it up; honest limits ("I can't hear you",
+// "the date has to be today or earlier") aren't touched, and the wider list above is still only logged (plan v1.2 item 2a, narrowed by Kip).
+const ROLE_RULE = /\b(only (the |an? |your )?([a-z]+ ){0,2}(officers?|administrators?|admins?|managers?|cgos?|supervisors?|owners?)\b|an? (system )?administrator|(isn't|is not|aren't|are not|you're not|you are not) (allowed|permitted)|you('d| would)? need [a-z ]{0,30}\b(permission|approval|access|to be an?)\b|(need|needs|requires?) (the )?(permission|approval) (of|from))/i;
+function roleCheck() {
+  if (G.roleCutSeq === G.respSeq || Date.now() - (G.ruleToolAt || 0) < 30000) return;
+  const m = String(G.bot || "").match(ROLE_RULE); if (!m) return; G.roleCutSeq = G.respSeq;
+  cutReply(`Ara's line named a role or permission no tool gave her ("${m[0]}"): cut`);
+  guide(`Your last line named a role or permission ("${m[0]}") that no tool result gave you, so it wasn't played. Look it up with get_process_faq and say only what it returns; if it has nothing, say you don't know and offer to pass the question to the project team.`); }
 function ruleCheck(line) {
   const m = String(line).match(RULE_WORDS); if (!m || Date.now() - (G.ruleToolAt || 0) < 30000) return;
   act("step", `Possible rule no tool gave Ara ("${m[0]}" in "${String(line).slice(0, 100)}"): log only`); }

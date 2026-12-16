@@ -4,6 +4,21 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 3:06 PM ET: v1.2 P0 and items 1 to 3 on preview (no [kip-test] yet)
+
+- P0: the "Grant, Dec 3" check uses a date months ahead, so CI is no longer red because of the date.
+- Item 1: "Yes, and add …", "Yes, but make it …" and "Yes, with …", or a yes with a number the question didn't say, count as a correction. The change is made and read back; nothing saves on that yes. "Yes, just save it" and "Yes, that's 5,000" (to "the amount is $5,000") still save.
+- Item 2a (narrowed as you asked): a line naming a role, a permission or who-can ("only the … officer", "an administrator", "isn't allowed", "you'd need … permission") with no tool result in the last 30 s is cut as it starts, and Ara is told to call get_process_faq. Honest lines are kept: "I can't hear you", "the date has to be today or earlier", "it needs a reason before I can save it" and "did she give permission to receive texts?". The wider list is still only logged.
+- Item 2b: checked the code. There is no Edit for a saved pledge. Also, the FAQ (from the guide) really does say "Only the Chief Gift Officer or an administrator can edit or reverse saved money, with a reason." So Ara's line in your run was the guide's rule; it was flagged only because no tool gave it that turn. Now get_process_faq answers a correction question with the undo first, while the last save is under 5 minutes old, and then the guide's rule.
+- Item 2c: a question is passed to the team once per call; a failed send doesn't count.
+- Item 3: "Undo" undoes the last save made in the call, however it was made. A save tapped before the call isn't undone by voice. Past 5 minutes, Ara says it's too late to undo by voice and that Edit changes a saved record.
+- Checks: tests/checks/22-round2-trust.js (4). The full suite passed 258 of 261. The failures are the hands-free undo-line check, which fails on and off, and two checks that passed when run again.
+- /code-review found 8 issues, all fixed. /simplify: one undoable() helper, one refusal for a yes that carries a change.
+- Lines went from 7,341 to 7,371. Unique flags went from 226 to 228.
+- Carverhill's decisions are logged in the change log: item 5's hold (2:39 PM) and "Both" (2:35 PM).
+
+Next: items 4, 5 (with the hold) and 6, then 7 to 16 and V. The last build of the round carries [kip-test].
+
 ## Dec 16, 2:36 PM ET: Carverhill chose "Both" on plan v1.2
 
 Item 12 (text of 12 words or fewer read aloud) and item V (Accept, Decline with a reason, and Add note by voice, plus Close as lost) are approved. The rest of v1.2 waits for your agreement. Reply via Carverhill's account and I'll start with P0 and items 1 to 3.
