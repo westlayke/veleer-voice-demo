@@ -233,6 +233,7 @@ test("Contacts can be edited by touch and voice; changes go to History; Do Not C
   ok(st.history.some(h => /Mobile changed from .* to \(555\) 010-0199/.test(h.text)), "the change is not in History");
   await p.tap(".editbtn"); await p.waitForTimeout(300); await p.fill("#f_email", ""); await p.tap("[data-act=save]"); await p.waitForTimeout(300);
   ok(await p.isVisible(".fmsg >> text=Fill in Email") /* email required, mobile optional (Dec 12) */, "clearing the email was allowed");
+  await p.tap("[data-act=close]"); await p.waitForTimeout(250); ok(await p.isVisible("#draftErr >> text=Close without saving?"), "closing a changed form didn't ask first"); /* Kip, Dec 16 */
   await p.tap("[data-act=close]"); await p.waitForTimeout(250);
   await ara(p, "show_contact_edit_draft", { contact_name: "Ruth Abernathy", dnc: true });
   ok(await p.isChecked("#f_dnc"), "voice edit did not tick Do Not Contact");

@@ -37,7 +37,8 @@ const askCheckTask = (t) => !!t && !t.done && (t.askCheck || ASK_CHECK_RE.test(t
 const MIC = '<svg width="SZ" height="SZ" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 const mic = (s) => MIC.replace(/SZ/g, s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => n == null || n === "" || isNaN(n) ? "$0" : "$" + Math.round(Number(n)).toLocaleString("en-US");
+/* cents show when there are any (Kip, Dec 16: $25,000.555 showed as $25,001 with no word; forms now refuse more than 2 decimals) */
+const money = (n) => n == null || n === "" || isNaN(n) ? "$0" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: cents(n) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const toNum = (v) => { if (v == null || v === "") return null; const n = Number(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; };
 // a field counts as blank when empty, or when a money field is $0 or less (Oct 25: Grok sent amount 0 on a planned ask, it read back "Amount: $0" and saved)
 const fieldBlank = (f, v) => v === null || v === undefined || String(v).trim() === "" || (f && f.type === "money" && !(toNum(v) > 0));
@@ -90,7 +91,7 @@ const ACTIONS = {
       { k: "permSource", label: "Texting permission source", when: "permText" },
       { k: "ally", label: "Ally - Do Not Solicit", type: "bool", info: ALLY_INFO }, { k: "dnc", label: "Do Not Contact", type: "bool", info: DNC_INFO } ],
     pairs: [["first", "last"]],
-    left: "A contact needs an email address. A capacity rating is needed before you can create an opportunity. Voice ticks Ally - Do Not Solicit or Do Not Contact only when you say so." },
+    left: () => "A contact needs an email address. A capacity rating is needed before you can create an opportunity." + (voiceOff() ? "" : " Voice ticks Ally - Do Not Solicit or Do Not Contact only when you say so.") }, /* no voice words with voice off (Kip, Dec 16) */
   /* the Meeting or call form (Carverhill, Dec 11: the previous design): the interaction report part shows only when Status is Held.
      title and label are what Ara and the read-back say; heading and shown are what the screen says */
   interaction: { title: "Interaction report", heading: "Meeting or call", saved: "Interaction report saved", saveLabel: "Save",
@@ -285,12 +286,11 @@ function installments(p) {
   return (p.schedule || scheduleOf(p)).map(r => { const c = cents(r.amount), ok = paid >= c, left = (c - Math.min(paid, c)) / 100; paid = Math.max(0, paid - c);
     return Object.assign({}, r, { left, status: ok ? "Paid" : r.due && r.due < todayISO() ? "Overdue" : "Scheduled" }); });
 }
-const moneyC = (n) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: cents(n) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const pledgeBand = (o) => { const a = o && latestAsk(o); return a && a.status === "Made" ? `The ${money(a.amount)} ask is still awaiting a response. Saving this pledge will mark it Accepted on the pledge date.` : ""; };
 function pledgeSummary(d) {
   const amt = toNum(d.amount); if (!amt) return "No pledge card is needed. The pledge is confirmed by email, phone or in person.";
   const first = d.firstPaid ? (scheduleOf(d)[0] || {}).amount || 0 : 0;
-  return `Committed becomes ${moneyC(amt)} · Outstanding ${moneyC(amt - first)}${first ? " · the first payment closes the opportunity as Closed Won" : ""}`;
+  return `Committed becomes ${money(amt)} · Outstanding ${money(amt - first)}${first ? " · the first payment closes the opportunity as Closed Won" : ""}`;
 }
 const openPledges = (cid) => S.opps.filter(x => x.contactId === cid && x.pledge && x.pledge.status !== "Paid in full" && x.pledge.status !== "Written off");
 const paidOf = (p) => (p.payments || []).reduce((n, x) => n + (x.amount || 0), 0);
@@ -360,10 +360,13 @@ try {
     }
   }
 } catch (e) {}
+let KBD_LINK = false;
 (() => { const h = location.hash || ""; const c = /[#&]code=([^&]+)/.exec(h);
   delete S.settings.xaiKey; // the key lives only in Cloudflare; forget any key an older version saved on this phone
   try { if (c) S.settings.demoCode = decodeURIComponent(c[1]).trim(); } catch (e) {}
-  if (/[#&]keyboard\b/.test(h)) { S.settings.voiceOff = true; history.replaceState(null, "", location.pathname + location.search); } })(); /* the keyboard trial link: the app's address ending in #keyboard */
+  /* the keyboard trial link: the app's address ending in #keyboard, or ?keyboard, which survives link handlers that drop the # part (Kip, Dec 16: his
+     trial opened with voice on); start.js saves it, and the open is logged as a trial-link open (start.js logOpen) */
+  if (/[#&]keyboard\b/.test(h) || /[?&]keyboard\b/.test(location.search)) { S.settings.voiceOff = true; KBD_LINK = true; history.replaceState(null, "", location.pathname); } })();
 // Data on each phone carries a version number. Each step below upgrades saved data by one version, in order;
 // on load only the steps above the phone's version run. Add new steps at the end, never change old ones.
 /* a contact's open next steps belong to its open opportunity (Carverhill, Dec 12: Manny Smith's Dec 31 task, logged before the opportunity, was missing from its Next steps) */
@@ -435,10 +438,17 @@ const oppById = (id) => S.opps.find(o => o.id === id);
 const nameOf = (c) => c ? `${c.first} ${c.last}` : "";
 const openOpp = (cid) => S.opps.find(o => o.contactId === cid && o.stage !== "Closed");
 function latestAsk(o) { return o && o.asks.length ? o.asks[0] : null; } /* a declaration, not a const: the data upgrades above run before this line (upgrade 8 failed on new phones, Dec 14) */
-const askedOf = (o) => { const a = latestAsk(o); return a && a.status !== "Planned" ? a.amount : 0; };
+/* a planned ask that was never made: still Planned, or Not made once its opportunity closed (Kip, Dec 16: it stayed Planned after Closed Lost) */
+const unasked = (a) => a.status === "Planned" || a.status === "Not made";
+const askedOf = (o) => { const a = latestAsk(o); return a && !unasked(a) ? a.amount : 0; };
 const agreed = (a) => !!a && (a.status === "Accepted" || /Agreed/.test(a.status));
 const subCount = (c) => S.interactions.filter(i => i.contactId === c.id && i.substantive).length;
 // one alert on a contact with no open opportunity: ready, the step that's missing, or the flag that stops it
+/* after an opportunity closes, a contact is ready for the next one only after a substantive interaction dated after the close
+   (Carverhill, Dec 16, from Kip's test: Maria showed Ready for opportunity the moment hers closed Won) */
+const lastClose = (c) => S.opps.reduce((m, o) => o.contactId === c.id && o.stage === "Closed" && o.closedOn > m ? o.closedOn : m, "");
+/* on or after the close day, not on a closed opportunity (the meeting that closed it is on it; a talk later that day counts) */
+const talkedSinceClose = (c, d = lastClose(c)) => !d || S.interactions.some(i => i.contactId === c.id && i.substantive && i.date >= d && !(i.oppId && (oppById(i.oppId) || {}).stage === "Closed"));
 const oppReady = (c) => !openOpp(c.id) && oppChecks(c).every(x => x.ok);
 const needsRating = (c) => !openOpp(c.id) && !c.dnc && !c.ally && !c.capacity;
 function oppPill(c) {
@@ -446,14 +456,17 @@ function oppPill(c) {
   if (c.dnc) return ' <span class="alert mute">Do Not Contact</span>';
   if (c.ally) return ' <span class="alert mute">Ally</span>';
   const miss = oppChecks(c).filter(x => !x.ok);
-  return miss.length ? ` <span class="alert warn">${miss.length === 1 && !c.capacity ? "Needs rating" : miss.length + " steps to opportunity"}</span>` : ' <span class="alert ok">Ready for opportunity</span>';
+  if (miss.length === 1 && miss[0].since) return ` <span class="alert mute">Closed ${fmtDate(miss[0].since)}</span>`; /* waiting for the first talk after a close */
+  return miss.length ? ` <span class="alert warn">${miss.length === 1 && !c.capacity ? "Needs rating" : miss.length + " steps to opportunity"}</span>`
+    : ' <span class="alert ok">Ready for opportunity</span>';
 }
 // what must be true before a contact can have an opportunity: shown as a checklist on screen, read out by the assistant
-const oppChecks = (c) => { const o = openOpp(c.id); return [
+const oppChecks = (c) => { const o = openOpp(c.id), since = lastClose(c); return [
   { ok: !!c.capacity, need: "They have a capacity rating", now: c.capacity ? `Rated ${c.capacity} · ${CAPACITY[c.capacity]}` : "Not rated yet", todo: "Set a capacity rating, or pick one when you log a meeting." },
   { ok: !c.dnc, need: "They aren't marked Do Not Contact", now: c.dnc ? "Marked Do Not Contact" : "Contact allowed", todo: "Only a Chief Gift Officer can clear Do Not Contact." },
   { ok: !c.ally, need: "They aren't an Ally - Do Not Solicit", now: c.ally ? "Marked Ally - Do Not Solicit" : "Can be asked for a gift", todo: "The officer who set Ally - Do Not Solicit, or the Chief Gift Officer, can turn it off." },
-  { ok: !o, need: "They have no other open opportunity", now: o ? `${o.name} is open (${o.stage})` : "None open", todo: o ? `Work on ${o.name} instead; Veleer keeps one open opportunity per investor.` : "" } ]; };
+  { ok: !o, need: "They have no other open opportunity", now: o ? `${o.name} is open (${o.stage})` : "None open", todo: o ? `Work on ${o.name} instead; Veleer keeps one open opportunity per investor.` : "" },
+  ...(since ? [{ ok: talkedSinceClose(c, since), since, need: "A substantive interaction since their last opportunity closed", now: `Last opportunity closed ${fmtDate(since)}`, todo: `Log a substantive interaction with ${c.first} first.` }] : []) ]; };
 const cultMissing = (c) => [!c.capacity && "a capacity rating", !subCount(c) && "a substantive interaction"].filter(Boolean);
 // Qualification -> Cultivation: criteria met and not deferred (a defer lasts until its Reconsider on date or the next substantive interaction)
 const deferActive = (o) => { const f = o.defer, c = contactById(o.contactId); return !!f && (!f.until || f.until > todayISO()) && subCount(c) <= f.subs; };

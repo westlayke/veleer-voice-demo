@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 1:16 AM",
+      "change": "Preview: fixes from Kip's keyboard trial. The pledge's First due no longer gets stuck on the year 2; email, mobile, name length and amounts are checked (no minus sign, at most 2 decimals, up to $100 million, cents shown); 0 installments refused; dates more than a year back or 5 years ahead are asked about once; every missing field is marked; Past activities show the subject; the success message isn't said twice; voice words hidden with voice off; closing an opportunity ends its tasks and marks a planned ask Not made; one follow-up task after a yes; pop-ups sit above the Christmas visitors; a message when the oldest tab closes; Undo leaves a line in History; × and Esc ask before losing typing; info notes have a ×; ?keyboard also starts the trial. New rules: ready for a new opportunity only after a substantive interaction since the last one closed; recording a pledge or gift withdraws a pending move back; the pipeline says how many have no potential; a past meeting's report goes on the opportunity open that day.",
+      "area": "Keyboard trial",
+      "requestedBy": "Carverhill",
+      "why": "Fix the bugs and suggestions from Kip's Dec 16 test run"
+    },
+    {
       "date": "Dec 14, 7:49 AM",
       "change": "Live: the Dec 14, 7:31 AM ET preview: the phone data upgrade fix (\"Check on the answer\" tasks), plus last night's voice-code tidy-ups (no change in what you hear).",
       "area": "Go live",

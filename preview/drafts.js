@@ -102,12 +102,12 @@ function resolveTarget(action, spoken, sel = {}) {
 // show the officer the first field that still needs something
 /* a form error (Carverhill's bug 4, Dec 12: the band at the end of a long form was off screen, under the keyboard): the message also goes
    under the field it is about, which is scrolled to and focused */
-function clearFormErr() { const band = document.getElementById("draftErr"); if (band) band.hidden = true; document.querySelectorAll(".fmsg").forEach(x => x.remove()); }
-function formErr(msg, id) {
+function clearFormErr() { if (V) V.closeOk = false; const band = document.getElementById("draftErr"); if (band) band.hidden = true; document.querySelectorAll(".fmsg").forEach(x => x.remove()); }
+/* more: [id, message] for other fields that need something (Kip, Dec 16: every missing field marked at once, under its own field) */
+function formErr(msg, id, more = []) {
   clearFormErr(); const band = document.getElementById("draftErr"); if (band) { band.hidden = false; band.textContent = msg; }
-  const el = document.getElementById(id), fld = el && el.closest(".fld");
-  if (fld) fld.insertAdjacentHTML("beforeend", `<div class="wl-err fmsg" role="alert">${esc(msg)}</div>`);
-  focusField(el); toast(msg);
+  [[id, msg], ...more].forEach(([fid, m], i) => { const fld = (document.getElementById(fid) || {}).closest?.(".fld"); if (fld) fld.insertAdjacentHTML("beforeend", `<div class="wl-err fmsg"${i ? "" : ' role="alert"'}>${esc(m)}</div>`); });
+  focusField(document.getElementById(id)); if (V && V.inline) toast(msg); /* a pop-up form shows the band; a form inside a record may have it off screen */
 }
 /* the New contact duplicate check (Carverhill, Dec 12: a second Maria Chen got through; the check ran once, on the empty form):
    the same full name or the same email, checked again as the name and email are typed (guide.js) and once more on Save */
@@ -122,10 +122,19 @@ function dupeInner(d) {
 function setDupeOk(on) { V.dupeOk = on; const b = document.querySelector("#overlay [data-act=save]"); if (b) b.textContent = on ? "Save anyway" : ACTIONS.contact.saveLabel; }
 function focusField(el) { if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); try { el.focus({ preventScroll: true }); } catch (x) {} } }
 // a recorded pledge or gift settles the contact's "Follow up on agreed pledge" tasks
-const doneAgreedPledgeTasks = (c) => S.tasks.forEach(k => { if (k.contactId === c.id && /^Follow up on agreed pledge/.test(k.text)) k.done = true; });
+const doneAgreedPledgeTasks = (c) => S.tasks.forEach(k => { if (k.contactId === c.id && (k.follow || /^Follow up on agreed pledge/.test(k.text))) k.done = true; });
 // the answer, a pledge or a gift settles the opportunity's "Check on the answer to the ask" task (Oct 28)
 const doneAskCheckTasks = (o) => S.tasks.forEach(k => { if (k.oppId === o.id && askCheckTask(k)) { k.done = true; k.status = "done"; k.doneOn = todayISO(); } });
-const closeLost = (o, why, on) => { Object.assign(o, { stage: "Closed", closed: "Lost", lostReason: why, closedOn: on }); delete o.stageBack; }; /* a declined ask or Close as lost… */
+/* an opportunity that closes, Won or Lost (Kip, Dec 16): its open tasks end with it, and a planned ask that was never made is marked Not made */
+function closeOpp(o, how, on) {
+  withdrawBack(o, how === "Won" ? "a gift recorded" : "closed as lost"); Object.assign(o, { stage: "Closed", closed: how, closedOn: on });
+  S.tasks.forEach(k => { if (k.oppId === o.id && !k.done) Object.assign(k, { done: true, status: "done", doneOn: todayISO() }); });
+  o.asks.forEach(a => { if (a.status === "Planned") a.status = "Not made"; });
+}
+const closeLost = (o, why, on) => { closeOpp(o, "Lost", on); o.lostReason = why; }; /* a declined ask or Close as lost… */
+/* recording the pledge or a gift moves the opportunity on, so a move back still waiting for the Chief Gift Officer is withdrawn (Carverhill, Dec 16, from Kip's test) */
+const oppOn = (c, day) => S.opps.find(o => o.contactId === c.id && (o.created || "") <= day && (!o.closedOn || o.closedOn >= day));
+function withdrawBack(o, what) { if (backWaits(o)) log(`Move back to ${o.stageBack.to} withdrawn: ${what}`, { contactId: o.contactId, oppId: o.id }); delete o.stageBack; }
 // what the investor's answer does to the ask, the opportunity and the tasks: shared by Record the ask and Record the response (Oct 28).
 // Awaiting creates the Check on the answer task, due in ASK_CHECK_DAYS, and the note says so (stated to the officer, not asked); any answer marks it done.
 function askOutcome(o, c, a, d, lead) {
@@ -142,8 +151,9 @@ function askOutcome(o, c, a, d, lead) {
     o.pledge = { outright: true, amount: yes.amount, fund: yes.fund, confirmedBy: "Ask accepted", confirmedDate: d.date, installments: 1, frequency: "One payment", firstAmount: yes.amount, firstDue: due, payments: [], status: "Current" };
     o.stage = "Commitment"; c.status = "Investor";
     log(`Outright gift of ${money(yes.amount)} agreed at the ask. Moved to Commitment`, ids); }
-  if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: d.nextStep, due: d.nextDue, done: false, askCheck: r === "Awaiting" });
-  if (yes) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: `Follow up on agreed ${outright ? "gift" : "pledge"}: ${money(yes.amount)}`, due: addDays(d.date || todayISO(), PLEDGE_FOLLOWUP_DAYS), done: false, auto: true });
+  /* after a yes, the officer's own next step is the follow-up on it, so the automatic one is added only without it (Kip, Dec 16: two tasks for one thing) */
+  if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: d.nextStep, due: d.nextDue, done: false, askCheck: r === "Awaiting", follow: !!yes || undefined });
+  else if (yes) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: `Follow up on agreed ${outright ? "gift" : "pledge"}: ${money(yes.amount)}`, due: addDays(d.date || todayISO(), PLEDGE_FOLLOWUP_DAYS), done: false, auto: true });
   let note = "";
   if (r === "Awaiting") { const due = addDays(d.date || todayISO(), ASK_CHECK_DAYS);
     if (d.nextStep) { log(`Task added: ${d.nextStep} by ${fmtDate(d.nextDue)} (the follow-up on this ask)`, ids); note = `The task "${d.nextStep}" by ${fmtDate(d.nextDue)} is the follow-up on this ask.`; }
@@ -219,7 +229,7 @@ const byDraft = (x, d) => typeof x === "function" ? x(d) : x; /* a field propert
 /* ⓘ beside a tick box: hover shows the note on a computer, a tap opens it under the box (formClick "info") */
 /* ⓘ beside a field's label (Carverhill, Dec 12: Capacity rating and Gift officer too): the button, then its note, which opens under the label */
 const infoTip = (k, label, info) => `<button type="button" class="finfo" data-act="info" data-for="${k}" title="${esc(info)}" aria-label="About ${esc(label)}" aria-expanded="false">ⓘ</button>`;
-const infoNote = (k, info) => `<div class="left finote" id="info_${k}" hidden>${esc(info)}</div>`;
+const infoNote = (k, info) => `<div class="left finote" id="info_${k}" hidden><button type="button" class="finx" data-act="info" data-for="${k}" aria-label="Close this note">×</button>${esc(info)}</div>`; /* its own × (Kip, Dec 16) */
 const infoBtn = (f) => infoTip(f.k, f.label, f.info) + infoNote(f.k, f.info);
 /* Participants in the ask (Carverhill, Dec 12): chips, and a search box that lists staff and contacts to tap; up to PEOPLE_MAX names.
    No names until PEOPLE_MIN_Q letters are typed, then at most PEOPLE_SHOWN, staff first (thousands of contacts; the real build asks SpiceCRM's search) */
@@ -323,7 +333,7 @@ function draftHTML() {
     ${A.plain ? "" : `<div class="left">${typed ? "Fields marked * are required." : "Drafted from your conversation. Say a correction out loud, or edit here."}${A.top ? " " + esc(A.top) : ""}</div>`}
     ${dupe}${band ? `<div class="note checkband"><b>Check before you save:</b> ${esc(band)}</div>` : ""}
     <form id="draftForm" novalidate>${body}</form>
-    ${left ? `<div class="left">${esc(left)}</div>` : ""}
+    ${left ? `<div class="left" id="formLeft">${esc(left)}</div>` : ""}
     <div class="err" id="draftErr" hidden></div>
   </div>
   <div class="savebar"><button class="btn blue${blocked(formGaps(Object.assign({}, V.data))) ? " pale" : ""}" data-act="save">${V.dupeOk ? "Save anyway" : A.saveLabel}</button>${V.inline ? `<button type="button" class="btn out" data-act="close">Cancel</button>` : ""}<small>${G.hands && V.action !== "meeting" ? `Hands-free: ${esc(botName())} reads it back and saves when you say yes` : `Nothing is saved until you tap ${A.saveLabel}`}</small></div>`;
@@ -354,7 +364,7 @@ function openForm(action, cid, item, pre) {
   if (action === "response" && target.opp && !(S.screen === "opp" && S.sel.opp === target.opp.id)) { backTo = S.screen === "tasks" ? "tasks" : null; S.sel.opp = target.opp.id; S.screen = "opp"; save(); render(); } // the task's link lands on the opportunity, with the form over it
   V = { action, target, data: prefill(action, Object.assign({}, pre), target), fromVoice: new Set(), typed: true, backTo }; if (inlineForm(true)) S[tabKey()] = INLINE_TAB[action];
   document.querySelectorAll(".party").forEach(x => x.remove()); /* the celebration stops when the next form opens */
-  formEvent("FORM_OPEN"); renderOverlay(); spookyCue("creak");
+  formEvent("FORM_OPEN"); renderOverlay(); spookyCue("creak"); V.base = JSON.stringify(readDraft()); /* what the form opened with: closeForm asks before losing more */
   if (action === "response") focusField(document.getElementById("f_response")); // straight to the field the officer came for
   if (G.live && !ACTIONS[action].typedOnly) guide(`The officer opened the ${ACTIONS[action].title} form${target.contact ? " for " + nameOf(target.contact) : ""} by tapping. In a few words, say you see it and that they can tell you the details (you fill it in with ${toolFor(action)}).`);
 }
@@ -431,9 +441,15 @@ const INLINE_TAB = { interaction: "activities", ask: "activities", plan: "fundra
 const tabKey = () => S.screen === "opp" ? "oTab" : "cTab";
 const inlineForm = (anyTab) => V.typed && !!INLINE_TAB[V.action] && wide() && (anyTab || curTab() === INLINE_TAB[V.action])
   && (S.screen === "opp" ? !!V.target.opp && S.sel.opp === V.target.opp.id : S.screen === "contact" && INLINE_TAB[V.action] === "activities" && !!V.target.contact && S.sel.contact === V.target.contact.id);
+/* × or Esc: a typed form with something filled in asks once, and a second × or Esc closes it unsaved (Kip, Dec 16: typing was lost without a word) */
+function closeForm() {
+  if (V.base !== undefined && !V.closeOk && JSON.stringify(readDraft()) !== V.base) { formErr("Close without saving? What you've filled in will be lost. Close again to leave it, or Save to keep it.", "draftErr"); V.closeOk = true; return; }
+  cancelForm();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && V && !document.querySelector("#modal .scrim")) { e.preventDefault(); closeForm(); } });
 function formClick(e) {
   const a = e.target.closest("[data-act]"); if (!a || !V) return;
-  if (a.dataset.act === "close") { const back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); }
+  if (a.dataset.act === "close") closeForm();
   else if (a.dataset.act === "voicefill") voiceFill();
   else if (a.dataset.act === "save") afterNet(a, () => V && saveDraft());
   else if (a.dataset.act === "idea") { const el = document.getElementById("f_" + a.dataset.for); if (el) { el.value = a.textContent; el.dispatchEvent(new Event("input", { bubbles: true })); el.focus(); } } /* as typing: clears the red the tap's blur put on the empty box (Carverhill, Dec 13) */
@@ -441,7 +457,7 @@ function formClick(e) {
   else if (a.dataset.act === "chipx") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); list.splice(+a.dataset.i, 1); d[k] = Array.isArray(d[k]) ? list : list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "ppadd") { const d = readDraft(), k = a.dataset.for, list = namesOf(d[k]); if (!list.includes(a.dataset.v) && list.length < PEOPLE_MAX) list.push(a.dataset.v); d[k] = list.join(", "); repaintForm(d); focusPeople(k); }
   else if (a.dataset.act === "dupeopen") { V = null; formEvent("FORM_CLOSED"); renderOverlay(); S.sel.contact = a.dataset.id; go("contact"); } /* the possible duplicate, instead of a new contact */
-  else if (a.dataset.act === "info") { e.preventDefault(); const n = document.getElementById("info_" + a.dataset.for); n.hidden = !n.hidden; a.setAttribute("aria-expanded", String(!n.hidden)); }
+  else if (a.dataset.act === "info") { e.preventDefault(); const k = a.dataset.for, n = document.getElementById("info_" + k), b = document.querySelector(`.finfo[data-for="${k}"]`); n.hidden = !n.hidden; if (b) b.setAttribute("aria-expanded", String(!n.hidden)); }
 }
 /* Status decides the rest: Held shows the interaction report, Planned hands over to Schedule a meeting (Google Calendar) */
 function statusChanged() {
@@ -479,12 +495,36 @@ function formGaps(d, A = ACTIONS[V.action]) {
   /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
   const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && askNeedsNext(d)))
     ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
-  const ruleMsg = miss.length || need.length ? "" : V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
+  const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (V.typed && ["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it"]
     : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why"]
     : V.action === "cultivate" && d.decision !== "Defer" && cultMissing(V.target.contact).length ? ["decision", `Can't move to Cultivation yet: it still needs ${cultMissing(V.target.contact).join(" and ")}.`, `the move to Cultivation still needs ${cultMissing(V.target.contact).join(" and ")}. Say so in one sentence and offer to log the interaction or set the rating`]
-    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "";
+    : V.action === "cultivate" && d.decision === "Defer" && !String(d.reason || "").trim() ? ["reason", DEFER_NEEDS_REASON, "they chose Defer without a reason. Explain that a defer needs a reason the Chief Gift Officer can see, ask for it"] : "");
   return { miss, need, ruleMsg };
 }
+/* the shape of what was typed or heard (Kip, Dec 16): email and mobile formats, name length, amounts (no minus sign, at most 2 decimals,
+   at most $100 million) and whole installments. [field, what the screen says, what Ara is told] */
+const NAME_MAX = 50, AMOUNT_MAX = 1e8, INSTALL_MAX = 120;
+const rawOf = (f, d) => { const el = document.getElementById("f_" + f.k); return String(el ? el.value : d[f.k] ?? "").trim(); };
+function fieldRule(d, A) {
+  for (const f of A.fields) {
+    const raw = !f.fixed && shownWhen(f, d) ? rawOf(f, d) : "", l = f.label.toLowerCase(); if (!raw) continue;
+    if ((f.k === "first" || f.k === "last") && raw.length > NAME_MAX) return [f.k, `Keep the ${l} to ${NAME_MAX} characters or fewer.`, `the ${l} is too long; ask for it again`];
+    if (f.k === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) return [f.k, "Check the email address: it needs a name, an @ and a domain, such as maria@example.org.", "the email address isn't complete (it needs an @ and a domain); ask for it again"];
+    const digits = raw.replace(/\D/g, "");
+    if (f.k === "mobile" && (!/^[\d\s()+.-]+$/.test(raw) || !(digits.length === 10 || (digits.length === 11 && digits[0] === "1")))) return [f.k, "Check the mobile number: 10 digits, such as (555) 010-0141.", "the mobile number isn't 10 digits; ask for it again"];
+    if (f.type !== "money") continue;
+    const n = toNum(raw);
+    if (f.num) { if (!Number.isInteger(n) || n < 1 || n > INSTALL_MAX) return [f.k, `${f.label} must be a whole number from 1 to ${INSTALL_MAX}.`, `the ${l} must be a whole number from 1 to ${INSTALL_MAX}; ask again`]; continue; }
+    if (raw.includes("-")) return [f.k, `${f.label} can't be a negative amount.`, `the ${l} came through as a negative amount; ask for it again`];
+    if (/\.\d{3}/.test(raw)) return [f.k, `${f.label}: use dollars and cents, with at most 2 numbers after the point.`, `the ${l} has more than 2 numbers after the point; ask for it again`];
+    if (n > AMOUNT_MAX) return [f.k, `${f.label} is over ${money(AMOUNT_MAX)}. Check the amount.`, `the ${l} is over ${money(AMOUNT_MAX)}; check it with them`];
+  }
+  return "";
+}
+/* a date more than a year back or 5 years ahead is asked about once, and a second Save keeps it (Kip, Dec 16: 2020, 2099 and the year 2 all saved) */
+const oddDate = (d, A) => { const t = todayISO(); return A.fields.find(f => f.type === "date" && !f.fixed && shownWhen(f, d) && d[f.k] && (d[f.k] < addDays(t, -365) || d[f.k] > addDays(t, 5 * 365))); };
+/* Undo puts the data back as it was, and History says so (Kip, Dec 16: a decline then Undo left no trace) */
+function undoSave(snap, what, ids) { S = JSON.parse(snap); G.whatNext = null; log(`Undone: ${what}`, ids); save(); render(); }
 /* Save looks pale until nothing stops the save, and dark blue then; a pale Save can still be tapped, and says what's missing */
 const blocked = (g) => !!(g.miss.length || g.need.length || g.ruleMsg);
 function paintSave() { const b = V && document.querySelector(".savebar [data-act=save]"); if (b) b.classList.toggle("pale", blocked(formGaps(readDraft()))); }
@@ -512,17 +552,22 @@ function saveDraft() {
   }
   if (miss.length) {
     const msg = "Fill in " + miss.map(f => f.label).join(", ") + " before saving.";
-    formErr(msg, "f_" + miss[0].k);
+    formErr(msg, "f_" + miss[0].k, miss.slice(1).map(f => ["f_" + f.k, `Fill in ${f.label}.`]));
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft is missing: ${miss.map(f => f.label).join(", ")}. Ask for it in one short question, then call the draft tool again with everything filled in.`);
     return;
   }
+  const odd = !V.dateOk && oddDate(d, A);
+  if (odd) { V.dateOk = true; formErr(`${odd.label} is ${fmtDate(d[odd.k])}. Is that right? Tap ${A.saveLabel} again to keep it.`, "f_" + odd.k);
+    if (G.live) hfNotice(`The officer tapped ${A.saveLabel}, but the ${odd.label.toLowerCase()} is ${fmtDate(d[odd.k])}, far from today. Check that date with them in one short question.`); return; }
   const undo = JSON.stringify(S), action = V.action, t = V.target;
   try { act("form", formLog(A, d, V.fromVoice, V.typed)); } catch (e) {}
   const result = APPLY[action](d, t);
-  G.lastSave = { undo, at: Date.now(), action, hf: !!G.hfTry }; // a hands-free save can be taken back by saying "undo"
+  const said = (result && result.saved) || A.saved, ids = { contactId: (t.contact || result?.contact)?.id ?? null, oppId: (t.opp || result?.opp)?.id ?? null };
+  G.lastSave = { undo, at: Date.now(), action, hf: !!G.hfTry, said, ids }; // a hands-free save can be taken back by saying "undo"
   save(); V = null; formEvent("FORM_SAVED"); renderOverlay(); render(); window.scrollTo(0, 0);
   setWhatNext(action, result, t); if (G.whatNext) render();
-  toast(((result && result.saved) || A.saved) + (result && result.note ? ". " + result.note : ""), () => { S = JSON.parse(undo); G.whatNext = null; save(); render(); });
+  const note = result && result.note, onScreen = G.whatNext && G.whatNext.screen === S.screen; /* the record's ✓ line says what was saved; the pop-up then says only the rest (Kip, Dec 16: said twice) */
+  toast(onScreen ? note || "Saved" : said + (note ? ". " + note : ""), () => undoSave(undo, said, ids));
   if (action === "payment" || action === "gift" || (action === "pledge" && d.firstPaid)) celebrate(); // the money came in: a pledge payment or an outright gift
   else spookyCue("thunder");
   grokSaved(action, result, d);
@@ -611,9 +656,10 @@ const APPLY = {
   interaction(d, t) {
     const c = t.contact;
     const held = (d.status || "Held") === "Held", m = d.meetingId && (S.meetings || []).find(x => x.id === d.meetingId);
-    S.interactions.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), held, via: viaVoice(), summary: d.summary, substantive: held && !!d.substantive, outcome: d.outcome || "", kind: "meeting" });
+    const on = (m && oppOn(c, m.date)) || t.opp, oppId = on ? on.id : null; /* a meeting's report goes on the opportunity open on its day, even if it has closed since (Carverhill, Dec 16) */
+    S.interactions.unshift({ id: uid(), contactId: c.id, oppId, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), held, via: viaVoice(), summary: d.summary, substantive: held && !!d.substantive, outcome: d.outcome || "", kind: "meeting" });
     if (m) m.reported = true; /* its Needs notes pill goes */
-    log(`${held ? "Interaction report" : "Not held"}: ${d.meetingType}, ${fmtDate(d.date)}`, { contactId: c.id, oppId: t.opp ? t.opp.id : null });
+    log(`${held ? "Interaction report" : "Not held"}: ${d.meetingType}, ${fmtDate(d.date)}`, { contactId: c.id, oppId });
     if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, text: d.nextStep, due: d.nextDue, done: false });
     if (!(S.screen === "opp" && t.opp && S.sel.opp === t.opp.id)) { S.sel.contact = c.id; S.screen = "contact"; } /* saved from the opportunity: stay on it */
     return { contact: c };
@@ -670,7 +716,7 @@ const APPLY = {
   },
   closeLost(d, t) {
     const o = t.opp, note = String(d.notes || "").trim(), why = d.lostReason + (note ? ": " + note : "");
-    closeLost(o, why, todayISO()); S.tasks.forEach(k => { if (k.oppId === o.id && !k.done) { k.done = true; k.status = "done"; k.doneOn = todayISO(); } }); /* its next steps end with it */
+    closeLost(o, why, todayISO());
     log(`Closed Lost by ${OFFICER}: ${why}`, { contactId: o.contactId, oppId: o.id });
     S.sel.opp = o.id; S.screen = "opp"; return t;
   },
@@ -693,7 +739,7 @@ const APPLY = {
     let a = latestAsk(o);
     if (!a) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Pledge", plannedDate: d.confirmedDate }; o.asks.unshift(a); }
     a.status = "Accepted"; a.acceptedOn = d.confirmedDate; /* on the pledge date (the awaiting band says so) */
-    o.stage = "Commitment"; c.status = "Investor";
+    withdrawBack(o, "the pledge recorded"); o.stage = "Commitment"; c.status = "Investor";
     doneAgreedPledgeTasks(c);
     doneAskCheckTasks(o);
     log(`Pledge recorded: ${money(d.amount)}, ${schedule.length > 1 ? `${schedule.length} ${String(d.frequency).toLowerCase()} installments` : "one payment"} from ${fmtDate(d.firstDue)}, confirmed by ${String(d.confirmedBy).toLowerCase()} on ${fmtDate(d.confirmedDate)}. Moved to Commitment`, ids);
@@ -706,14 +752,11 @@ const APPLY = {
     // money in while the ask is open is an implied commitment: a one-payment pledge, paid in full by this gift
     o.pledge = { implied: true, amount: d.amount, fund: d.fund, confirmedBy: "Gift received", confirmedDate: d.date, installments: 1, frequency: "One payment", firstAmount: d.amount, firstDue: d.date,
       payments: [{ amount: d.amount, date: d.date, method: d.method }], status: "Paid in full" };
-    S.tasks.forEach(k => { if (k.oppId === o.id && /pledge/i.test(k.text)) k.done = true; }); // the money settles any pledge follow-up
-    doneAskCheckTasks(o); // and the check on the answer: the money is the answer
     (c.gifts = c.gifts || []).push({ date: d.date, amount: d.amount, fund: d.fund, method: d.method, pledge: true });
     let a = latestAsk(o);
     if (!a) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Outright", plannedDate: d.date }; o.asks.unshift(a); }
     a.status = "Accepted";
-    o.stage = "Closed"; o.closed = "Won"; o.closedOn = d.date; c.status = "Investor";
-    doneAgreedPledgeTasks(c);
+    closeOpp(o, "Won", d.date); c.status = "Investor"; /* Closed Won ends the open tasks too */
     log(`Implied commitment of ${money(d.amount)} from gift received. Moved to Commitment`, { contactId: c.id, oppId: o.id });
     log(`Gift recorded: ${money(d.amount)} to ${d.fund} by ${String(d.method).toLowerCase()}, ${fmtDate(d.date)}. Closed Won`, { contactId: c.id, oppId: o.id });
     S.sel.opp = o.id; S.screen = "opp"; return t;
@@ -721,12 +764,10 @@ const APPLY = {
   payment(d, t) {
     const o = t.opp, c = t.contact, p = o.pledge;
     p.payments = (p.payments || []).concat([{ amount: d.amount, date: d.date, method: d.method }]);
-    S.tasks.forEach(k => { if (k.oppId === o.id && /^Follow up on agreed (pledge|gift)/.test(k.text)) k.done = true; });
-    doneAskCheckTasks(o);
     (c.gifts = c.gifts || []).push({ date: d.date, amount: d.amount, fund: p.fund, method: d.method, pledge: true });
     const paid = p.payments.reduce((n, x) => n + (x.amount || 0), 0);
     p.status = paid >= p.amount ? "Paid in full" : "Current";
-    o.stage = "Closed"; o.closed = "Won"; o.closedOn = d.date;
+    if (o.stage !== "Closed") closeOpp(o, "Won", d.date); /* the first gift closes it; later installments leave the close date */
     log(`Gift recorded${p.outright ? "" : " on the pledge"}: ${money(d.amount)} by ${String(d.method).toLowerCase()}, ${fmtDate(d.date)}. Closed Won`, { contactId: c.id, oppId: o.id });
     S.sel.opp = o.id; S.screen = "opp"; return t;
   },

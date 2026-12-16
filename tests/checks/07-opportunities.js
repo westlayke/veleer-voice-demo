@@ -58,7 +58,8 @@ test("A yes to an outright ask moves the opportunity to Commitment; a yes to a p
   const o1 = oid(who), o2 = oid(other);
   ok(o1 && o1.stage === "Commitment" && o1.pledge && o1.pledge.outright, "an accepted outright ask did not move to Commitment: " + (o1 && o1.stage));
   ok(o2 && o2.stage === "Ask Made" && !o2.pledge, "an accepted pledge ask did not stay in Ask Made for Record pledge: " + (o2 && o2.stage));
-  ok(st.tasks.some(k => k.oppId === o1.id && /^Follow up on agreed gift/.test(k.text)), "no Follow up on agreed gift task");
+  /* the officer gave a next step, so it is the follow-up and no automatic one is added (Kip, Dec 16: two tasks for one thing) */
+  ok(st.tasks.some(k => k.oppId === o1.id && k.follow && !k.done) && !st.tasks.some(k => k.oppId === o1.id && /^Follow up on agreed/.test(k.text)), "the next step isn't the only follow-up task");
   const body = await p.evaluate((id) => { S.sel.opp = id; go("opp"); return document.body.innerText; }, o1.id);
   ok(/Agreed, gift to follow/.test(body), "the opportunity does not show the agreed gift");
   await ara(p, "show_gift_draft", { contact_name: who, amount: 5000, date: "2026-10-24", method: "Check" });
