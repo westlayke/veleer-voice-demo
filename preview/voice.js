@@ -999,6 +999,7 @@ const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate
 // the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
 // a command or answer of the app's took them.
 function officerSaid(text, itemId) { G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now();
+  if (G.ending) { act("user", text); recent("Officer", text); act("step", `"${String(text).slice(0, 40)}" after the goodbye: the call is ending, nothing more is said`); return true; } /* v1.2 item 4: "hold on" after the goodbye got "I'm here", "Go on?" and a third goodbye */
   G.heardWait = null;
   if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
     G.turnStep = 0; } /* the officer's turn is open until a reply starts (turnWatch); a partial transcript while they are still talking opens nothing (real-line runs Oct 29: "taking a moment" 4 s into a long sentence) */
@@ -1289,13 +1290,15 @@ function dropRefusedWords(callId) {
 function toolReply(callId, out, speak = true) {
   const { say, status, instructions, ask_exactly, read_back, keep, ...data } = out || {}; /* keep: a line that stays scripted whichever way the scripted-lines setting goes (a save line) */
   if (ask_exactly) data.asked = ask_exactly; if (read_back) data.read_back = read_back;
+  const scripted = (ask_exactly || read_back) && (read_back || keep || SCRIPTED() !== "fewer");
+  if (scripted) data.said_by_app = "The app says this question itself, in your voice. Say nothing until the officer answers it."; /* one owner per question (plan v1.2 item 5) */
   if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
   if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
   if (data.ok === false) { G.toolRefusedSeq = G.respSeq; dropRefusedWords(callId); } /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
   const output = JSON.stringify(data); if (RULE_WORDS.test(output) || ROLE_RULE.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
-  if (line && (read_back || keep || SCRIPTED() !== "fewer")) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); return; } // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
+  if (scripted) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); if (V) floorOwn("question"); return; } /* a form's question holds the floor until the officer speaks (Carverhill, Dec 16 2:39 PM ET) */ // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
   if (line) { act("step", `Handed to Ara to ask herself (scripted lines: read-back and save only): "${line}"`); sayWatch(line, `Ask exactly: "${line}"`); } /* the middle path: the question rides with the reply guidance, checked */
   const g = [instructions, status, say, line ? `Ask exactly: "${line}"` : ""].filter(Boolean).join(" ");
   if (speak) guide(g || "Reply to the officer from the tool result.");

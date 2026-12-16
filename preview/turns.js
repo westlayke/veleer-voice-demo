@@ -98,6 +98,15 @@ function roleCheck() {
   const m = String(G.bot || "").match(ROLE_RULE); if (!m) return; G.roleCutSeq = G.respSeq;
   cutReply(`Ara's line named a role or permission no tool gave her ("${m[0]}"): cut`);
   guide(`Your last line named a role or permission ("${m[0]}") that no tool result gave you, so it wasn't played. Look it up with get_process_faq and say only what it returns; if it has nothing, say you don't know and offer to pass the question to the project team.`); }
+// The officer meant to end the call (plan v1.2 item 4, v1.1 item 5): their goodbye, or a no to Ara's "anything else / what next" question
+// ("No next steps for now. Thanks.", "No, that's all I needed."), read with the question it answers
+const WHAT_NEXT_Q = /^(is there )?(anything else|what else|what (would you like|do you want) to do( next| now)?|what next|what's next)\b[^?]*\?\s*$/i; /* read on the question sentence alone: a no to "Do you want to do that now?" isn't a goodbye (Nov 1 12:25 PM call) */
+function endMeant() {
+  const r = G.recent || [], said = r.filter(l => l.startsWith("Officer: ")).slice(-2).map(l => l.slice(9)), last = said[said.length - 1] || "";
+  if (said.some(l => END_WORDS.test(l.toLowerCase().replace(/[’‘]/g, "'")))) return true;
+  const at = r.lastIndexOf("Officer: " + last), q = [...r.slice(0, at < 0 ? r.length : at)].reverse().find(l => !l.startsWith("Officer: ")) || ""; /* the question their last words answered */
+  return WHAT_NEXT_Q.test(lastQuestionOf(q.replace(/^[^:]+: /, ""))) && /\b(nothing( else)?|that's (it|all)|no next|all set|i'm (good|done))\b/.test(turnText(last)) && (turnYesNo(last) === "no" || /^(nothing|that's)/.test(turnText(last))); }
+/* a bare "No." still gets Ara's end-the-call question (Carverhill, Nov 13 4:29 PM call): only a no that closes ("No, that's all I needed") ends */
 function ruleCheck(line) {
   const m = String(line).match(RULE_WORDS); if (!m || Date.now() - (G.ruleToolAt || 0) < 30000) return;
   act("step", `Possible rule no tool gave Ara ("${m[0]}" in "${String(line).slice(0, 100)}"): log only`); }

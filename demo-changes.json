@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 3:22 PM",
+      "change": "Preview: the end of the call reads the officer's words with the question they answered: \"No, that's all I needed\" or \"No next steps for now\" to \"Anything else?\" ends the call with one goodbye (a bare \"No.\" still gets the end-the-call question, Nov 13 rule); after the goodbye the floor stays the app's and the officer's words start nothing. A form question the app says holds the floor until the officer speaks, and Ara's tool result tells her to say nothing. After 13 s of quiet Ara repeats only the question. The read-back replay leaves out Ara's lead-in (\"That's on the form.\").",
+      "area": "Voice",
+      "requestedBy": "Kip (via Carverhill's account), agreed with Claude; the question hold and the re-ask wording decided by Carverhill",
+      "why": "Voice fix plan v1.2 items 4-6 from Kip's round 2 (three goodbyes, every optional question heard twice, the replay said the whole read-back)."
+    },
+    {
+      "date": "Dec 16, 3:14 PM",
+      "change": "Decision: the 13 s quiet re-ask stays at 13 seconds, but Ara repeats only the question, not the line before it.",
+      "area": "Voice",
+      "requestedBy": "Carverhill (decision card \"13 s, question only\")",
+      "why": "In Kip's round 2 the optional pass sounded doubled: he answered 14-18 s after each question and Ara repeated the whole line."
+    },
+    {
       "date": "Dec 16, 3:06 PM",
       "change": "Preview: a yes that carries a change (\"Yes, and add three installments, quarterly\") is taken as a correction: the change is made and read back, never saved on that yes (\"Yes, just save it\" and \"Yes, that's 5,000\" still save). A line of Ara's naming a role or permission no tool gave her (\"Only the Chief Gift Officer or an administrator can...\") is cut as it starts and she is told to look it up; honest limits (\"I can't hear you\", \"the date has to be today or earlier\") are not. The FAQ answer about correcting a save offers the undo first while it is under 5 minutes old. A question is passed to the team once per call. \"Undo\" undoes the last save made in the call however it was made. The date check that failed CI every day uses a date months ahead.",
       "area": "Voice",

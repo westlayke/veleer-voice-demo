@@ -187,12 +187,13 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
 }
 // With a form open, quiet for FORM_REASK_MS and nothing awaited: Ara is asked to put the pending question again, in her own words; the app says
 // nothing itself (Carverhill, Oct 30 6:06 PM: "don't want the app to do the re-ask"). Once per quiet spell; the hang-up question still comes at 50 s.
+const reaskQ = (ask) => { const q = lastQuestionOf(String(ask)); return /\?\s*$/.test(q) && q.split(/\s+/).length >= 4 ? q : String(ask).slice(-220); }; /* a cut-short piece ("Patel?") falls back to the whole line */
 function formReask(since) {
   if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || holding() || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
   if (since < FORM_REASK_MS || !(Date.now() - (G.loudAt || 0) >= FORM_REASK_MS || since >= NOISE_CAP_MS) || G.formReaskAt > (G.lastAct || 0)) return;
   const fp = formPosition(); if (!fp || !fp.ask) return; G.formReaskAt = Date.now();
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
-  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask them the pending question again, briefly and in your own words, the question only: "${fp.ask.slice(-220)}"`);
+  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
 }
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls

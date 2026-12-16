@@ -550,7 +550,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (data.confirmed === true && yesWithChange(heardNow) && (!c || c.key !== key || (G.heardN || 0) > c.n)) { refuseChange(heardNow); return; }
   if (data.confirmed === true && !(c && c.key === key) && araReadBack()) { c = G.saveCheck = { key, step: "read", n: (G.heardN || 1) - 1 }; formEvent("FORM_READBACK"); act("step", "Ara read the form back herself, in full, and the officer said yes: taken as the read-back"); }
   if (data.confirmed !== true || !c || c.key !== key) {
-    G.saveCheck = { key, step: "read", n: G.heardN || 0 }; formEvent("FORM_READBACK"); paintCall();
+    G.saveCheck = { key, step: "read", n: G.heardN || 0, lead: lead || "" }; formEvent("FORM_READBACK"); paintCall();
     toolReply(callId, { ok: true, saved: false, read_back: short ? `${lead} ${SAVE_Q}` : `${lead ? lead + " " : ""}${readbackLine()}`, next: "The app said read_back aloud. After the officer's yes, call save_form again with confirmed true; if they want a change, call the draft tool with just the changed field (the app re-reads that field and asks again)." }); return;
   }
   if (c.cutAt && c.replayAt) { guardFired("save_form while the app says the talked-over part again"); toolReply(callId, { ok: true, saved: false, already: true, note: "The app is saying the part of the read-back the officer talked over, then the question again. Say nothing; wait for their answer." }, false); return; }
@@ -595,13 +595,16 @@ function rbTalkOver() {
   if (left <= 0.25 || !RB_Q.test(line)) { if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
   const q = lastQuestionOf(line), qS = q.split(/\s+/).length / 2.6 + 0.3; /* how long the closing question takes to say */
   if (left <= qS) { c.overQ = Date.now(); act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
-  c.cutAt = Date.now(); c.replayAt = 0; const missed = missedPart(line, q, left); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
+  c.cutAt = Date.now(); c.replayAt = 0; const missed = missedPart(line, q, left, c.lead); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
 }
 // the part of the read-back the officer talked over (plan v1.1 item 4, option A, Carverhill Dec 16 12:23 PM ET): the words still to play, back to the
 // start of their clause, without the closing save question. The time left is shared out by words, as the line plays at an even pace.
-function missedPart(line, q, left) {
-  const body = (line.endsWith(q) ? line.slice(0, -q.length) : line).replace(BACK_RE, "").replace(/^You missed:\s*/, "").trim(), words = body.split(/\s+/);
-  const from = Math.max(0, Math.min(words.length, Math.floor(words.length + q.split(/\s+/).length - left * 2.6))), head = words.slice(0, from).join(" "); /* words already said, at 2.6 a second; left counts the question too */
+// Ara's lead-in before the read-back ("That's on the form.", Kip round 2, O2) takes time to say but is never part of what is said again.
+function missedPart(line, q, left, lead = "") {
+  let body = (line.endsWith(q) ? line.slice(0, -q.length) : line).replace(BACK_RE, "").replace(/^You missed:\s*/, "").trim();
+  const leadW = lead && body.startsWith(lead) ? lead.split(/\s+/).length : 0; if (leadW) body = body.slice(lead.length).trim();
+  const words = body.split(/\s+/), said = leadW + words.length + q.split(/\s+/).length - left * 2.6; /* words already said, at 2.6 a second; left counts the question too */
+  const from = Math.max(0, Math.min(words.length, Math.floor(said - leadW))), head = words.slice(0, from).join(" ");
   const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf(". "), head.lastIndexOf(": ")); /* back to the clause it was in */
   return (cut < 0 ? body : body.slice(cut + 2)).trim().replace(/[,.:;]\s*$/, ""); }
 // option A: the app says the missed part again, then the save question; a yes after it counts

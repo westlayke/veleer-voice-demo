@@ -4,6 +4,18 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 3:22 PM ET: v1.2 items 4 to 6 on preview (no [kip-test] yet)
+
+- Your "every question twice" in the opportunity optional pass: the log shows you answered each question 14 to 18 s after it, so the 13 s quiet re-ask fired and Ara said the whole line again. Carverhill decided at 3:14 PM: keep 13 s, but Ara now repeats the question only.
+- Item 4: "No, that's all I needed" and "No next steps for now. Thanks." to "Anything else?" or "What would you like to do?" end the call with one goodbye. A bare "No." still gets the end-the-call question; that's Carverhill's Nov 13 rule, and a check covers it. After the goodbye the floor stays held and your words are logged but start nothing, so "hold on" no longer gets "I'm here".
+- Item 5: a form question the app says holds the floor until you speak (Carverhill, 2:39 PM), and Ara's tool result tells her to say nothing.
+- Item 6: the replay leaves out Ara's lead-in ("That's on the form.").
+- Checks: tests/checks/23-round2-voice.js (3). The affected checks passed 20 of 20.
+- /code-review found 7 issues. Fixed: "see you at the gala" counted as a goodbye; "No thanks" to "help with…" ended the call; a cut-short re-ask ("Patel?"); unlogged words after the goodbye; the wrong question read. Not changed: the quiet hang-up path's goodbye still lets your words call it off, which is the Oct 30 design.
+- Lines went from 7,371 to 7,388. Unique flags stayed at 228.
+
+Next: items 7 to 11 and 13 to 16, then 12 and V. The last build of the round carries [kip-test].
+
 ## Dec 16, 3:06 PM ET: v1.2 P0 and items 1 to 3 on preview (no [kip-test] yet)
 
 - P0: the "Grant, Dec 3" check uses a date months ahead, so CI is no longer red because of the date.

@@ -72,7 +72,8 @@
         free: { entry: "freeFloor", on: { APP_LINE: { target: "app", actions: "holdFloor" }, FLOOR_OWN: { target: "app", actions: "holdFloor" } } },
         app: { after: { [FLOOR_HOLD_MS]: "free" }, on: { APP_LINE: { target: "app", reenter: true, actions: "holdFloor" }, FLOOR_OWN: { target: "app", reenter: true, actions: "holdFloor" },
           FLOOR_FREE: { target: "free", guard: ({ context }) => !context.floor || context.floor.why === "line" }, /* Ara's own line doesn't end a moment the app owns */
-          SPEECH_START: "free", CALL_END: "free", CALL_START: "free" } } } },
+          SPEECH_START: { target: "free", guard: ({ context }) => !context.floor || context.floor.why !== "ending" }, /* after the goodbye nothing more is said (v1.2 item 4) */
+          CALL_END: "free", CALL_START: "free" } } } },
       /* the question still waiting on the officer's yes or no (heard.js: talked over, or heard to its end with no form open): it ends when answered or
          given up (Q_CLOSE), when a form opens, closes or is saved (a form came since it was asked: tap saves that open no form too), after OPEN_Q_MAX_MS or with the call */
       question: { initial: "none", states: {
