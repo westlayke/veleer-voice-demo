@@ -98,6 +98,7 @@ function optParse(k, raw, st) { // the officer's answer in their words -> the fi
   if (f.type === "money") return spokenAmount(t);
   if (f.type === "date") return normDate(t) || null;
   if (f.type === "select") { const o = (typeof f.opts === "function" ? f.opts(readDraft()) : f.opts || []).filter(Boolean); return listTake(k, t, o.length ? o : null); } /* lists.js: one matcher for every list */
+  if (k === "mobile" && !/\d/.test(t)) return null; /* a number has digits: "we met at the gala" is no mobile (Kip, Dec 16) */
   return t || null; // how we met, texting source, notes, participants: their words
 }
 const optHeardLine = (st, v) => { const k = st.k, f = st.f || {};
@@ -188,6 +189,9 @@ function optStep(callId, data) {
   }
   let k = V.opt.cur; if (!k) { optAsk(callId); return; }
   let st = optSteps().find(s => s.k === k) || { k, f: {} };
+  // the field Ara named, when it is still to be answered, the answer fits it and not the open question (plan v1.1 item 6; Kip, Dec 16: "how we met" went into the mobile)
+  if (step === "answer" && data.field && String(data.field) !== k) { const named = optSteps().find(s => s.k === data.field);
+    if (named && !V.opt.done.includes(named.k) && optParse(named.k, data.value, named) !== null && optParse(k, data.value, st) === null) { act("step", `optional fields: the answer is for ${named.k} (the field Ara named), not ${k}`); V.opt.cur = k = named.k; st = named; } }
   // an answer that fits an earlier question better ("it's one of the New Hampshire entities" while the amount was asked, Oct 24): take it for that one
   if (k !== "fund" && V.opt.done.includes("fund") && optSteps().some(s => s.k === "fund") && optEmpty(readDraft().fund) && optParse(k, data.value, st) === null && matchEntity(data.value || "").hits.length) {
     act("step", "optional fields: answer taken for the entity"); V.opt.done = V.opt.done.filter(x => x !== "fund" && x !== "campaign"); V.opt.cur = k = "fund"; st = optSteps().find(s => s.k === "fund"); }

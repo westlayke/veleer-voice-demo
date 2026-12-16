@@ -24,6 +24,7 @@ ACTIONS.editTask = { title: "Edit task", saved: "Changes saved", saveLabel: "Sav
 ACTIONS.editPlan = { title: "Edit planned ask", saved: "Changes saved", saveLabel: "Save changes", plain: true, fields: ACTIONS.plan.fields.filter(f => f.k !== "review"), pairs: ACTIONS.plan.pairs, /* review is asked for when the ask is planned */
   left: "A planned ask can be changed until the ask is recorded. Its reminder task moves with the planned date. Every change is recorded in History." };
 const EDITS = ["editContact", "editInteraction", "editTask", "editPlan"];
+const reportTask = (i) => S.tasks.find(k => k.fromReport === i.id && !k.done) || null; /* an interaction report's next step, while it is open */
 // which saved item an edit is for: by id when tapped, otherwise the one the officer described (or the latest)
 function editItem(action, c, sel) {
   const words = (x) => norm(x).split(" ").filter(w => w.length > 2);
@@ -187,7 +188,9 @@ let V = null; // { action, data, fromVoice, target }
 function prefill(action, d, t) {
   const out = Object.assign({}, d);
   const c = t.contact, o = t.opp, a = latestAsk(o);
-  if (action === "interaction") { out.forName = nameOf(c); if (!out.status) out.status = "Held"; } /* logging what happened; Planned hands over to Schedule a meeting */
+  if (action === "interaction") { out.forName = nameOf(c); if (!out.status) out.status = "Held"; /* logging what happened; Planned hands over to Schedule a meeting */
+    if (out.meetingAuto && !(S.meetings || []).some(x => x.id === out.meetingId && x.date === out.date)) { delete out.meetingId; delete out.meetingAuto; } /* the date changed: matched again */
+    if (!out.meetingId && out.date) { const m = (S.meetings || []).find(x => x.contactId === c.id && x.date === out.date && !x.reported); if (m) Object.assign(out, { meetingId: m.id, meetingAuto: true }); } } /* a report by voice for a meeting on the calendar is that meeting's report, not a second one (Kip, Dec 16) */
   if (action === "task") { out.forName = nameOf(c); if (out.onOpp && !o) out.onOpp = false; }
   if (["plan", "ask", "pledge", "cultivate", "gift", "payment", "note", "participant", "stageBack", "closeLost", "reopen", "assign"].includes(action)) out.forName = o ? o.name : nameOf(c);
   if (action === "stageBack") out.fromStage = o.stage;
@@ -212,7 +215,7 @@ function prefill(action, d, t) {
   }
   if (action === "meeting") { out.forName = nameOf(c); if (!out.title) out.title = `Meeting with ${nameOf(c)}`; if (!out.duration) out.duration = "1 hour"; if (!out.meetingType) out.meetingType = "In person"; }
   const it = t.item;
-  if (action === "editInteraction" && it) { out.forName = nameOf(c); if (it.held === false) out.status = "Not held"; [["date", "date"], ["meetingType", "type"], ["summary", "summary"], ["substantive", "substantive"], ["outcome", "outcome"]].forEach(([k, f]) => { if (out[k] == null) out[k] = it[f] == null ? "" : it[f]; }); out.substantive = !!out.substantive; }
+  if (action === "editInteraction" && it) { out.forName = nameOf(c); if (it.held === false) out.status = "Not held"; [["date", "date"], ["meetingType", "type"], ["summary", "summary"], ["substantive", "substantive"], ["outcome", "outcome"]].forEach(([k, f]) => { if (out[k] == null) out[k] = it[f] == null ? "" : it[f]; }); out.substantive = !!out.substantive;  const k = reportTask(it); if (k) { if (out.nextStep == null) out.nextStep = k.text; if (out.nextDue == null) out.nextDue = k.due || ""; } }
   if (action === "editTask" && it) { out.forName = nameOf(c); if (out.text == null) out.text = it.text; if (out.due == null) out.due = it.due || ""; }
   if (action === "editPlan" && it) { out.forName = o.name; out.officer = it.officer || o.officer || OFFICER; ["fund", "campaign", "plannedDate", "amount", "askType", "participants"].forEach(k => { if (out[k] == null) out[k] = it[k] == null ? "" : it[k]; }); }
   if (action === "editContact" && c) EDIT_KEYS.forEach(k => { if (out[k] === undefined || out[k] === null) out[k] = c[k] == null ? (typeof c[k] === "boolean" ? false : "") : c[k]; });
@@ -649,7 +652,10 @@ const APPLY = {
   editInteraction(d, t) {
     const i = t.item, ch = editLog(i, d, { date: ["date", "Date", fmtDate], meetingType: ["type", "Type"], summary: ["summary", "Summary"], substantive: ["substantive", "Substantive", (v) => v ? "yes" : "no"], outcome: ["outcome", "Outcome"] });
     if (ch.length) log(`Interaction report of ${fmtDate(i.date)} edited by ${OFFICER}: ${ch.join("; ")}`, { contactId: i.contactId, oppId: i.oppId }, !V.typed);
-    if (String(d.nextStep || "").trim()) { S.tasks.unshift({ id: uid(), contactId: i.contactId, oppId: i.oppId, text: d.nextStep.trim(), due: d.nextDue, done: false }); log(`Task added: ${d.nextStep.trim()}${d.nextDue ? ", due " + fmtDate(d.nextDue) : ""}`, { contactId: i.contactId, oppId: i.oppId }); }
+    const k = reportTask(i), ns = String(d.nextStep || "").trim(); /* the report's own next step is changed, not added again (Kip, Dec 16: a duplicate task) */
+    if (k && ns) { const kc = editLog(k, Object.assign({}, d, { nextStep: ns }), { nextStep: ["text", "Next step"], nextDue: ["due", "Next step due", fmtDate] });
+      if (kc.length) log(`Next step edited by ${OFFICER}: ${kc.join("; ")}`, { contactId: i.contactId, oppId: i.oppId }, !V.typed); }
+    else if (ns) { S.tasks.unshift({ id: uid(), contactId: i.contactId, oppId: i.oppId, text: ns, due: d.nextDue, done: false, fromReport: i.id }); log(`Task added: ${d.nextStep.trim()}${d.nextDue ? ", due " + fmtDate(d.nextDue) : ""}`, { contactId: i.contactId, oppId: i.oppId }); }
     S.sel.contact = t.contact.id; S.screen = "contact"; return { contact: t.contact };
   },
   editTask(d, t) {
@@ -693,10 +699,10 @@ const APPLY = {
     const c = t.contact;
     const held = (d.status || "Held") === "Held", m = d.meetingId && (S.meetings || []).find(x => x.id === d.meetingId);
     const on = (m && oppOn(c, m.date)) || t.opp, oppId = on ? on.id : null; /* a meeting's report goes on the opportunity open on its day, even if it has closed since (Carverhill, Dec 16) */
-    S.interactions.unshift({ id: uid(), contactId: c.id, oppId, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), held, via: viaVoice(), summary: d.summary, substantive: held && !!d.substantive, outcome: d.outcome || "", kind: "meeting" });
+    const iid = uid(); S.interactions.unshift({ id: iid, contactId: c.id, oppId, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), held, via: viaVoice(), summary: d.summary, substantive: held && !!d.substantive, outcome: d.outcome || "", kind: "meeting" });
     if (m) m.reported = true; /* its Needs notes pill goes */
     log(`${held ? "Interaction report" : "Not held"}: ${d.meetingType}, ${fmtDate(d.date)}`, { contactId: c.id, oppId });
-    if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, text: d.nextStep, due: d.nextDue, done: false });
+    if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, text: d.nextStep, due: d.nextDue, done: false, fromReport: iid }); /* the report's next step: its edit shows and changes this task */
     if (!(S.screen === "opp" && t.opp && S.sel.opp === t.opp.id)) { S.sel.contact = c.id; S.screen = "contact"; } /* saved from the opportunity: stay on it */
     return { contact: c };
   },

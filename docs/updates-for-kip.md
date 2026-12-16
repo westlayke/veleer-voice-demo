@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 4:47 PM ET: v1.1 leftovers on preview (no [kip-test]: keep testing 193fae7)
+
+These are the plan v1.1 items 6, 7 and small items that were still open.
+- Editing an interaction report shows its next step from its task, and saving changes that task instead of adding a second one.
+- A voice report for a meeting on the calendar (same contact, same day) is that meeting's report, so the meeting isn't duplicated and its Needs notes goes. If the date is changed, it's matched again.
+- get_giving returns each gift's date, amount and entity (your Ruth question).
+- optional_fields: an answer goes to the field Ara names when it's still to be answered and doesn't fit the open question; words with no digits are never a mobile ("how we met" into mobile).
+- "with adding a planned ask as the next step" is no longer taken as a promise to open a form. "Let me start by opening the pledge form" still is.
+- The false "(no sound)" on the opening line: the check now also counts the sound queued for the line. This is my best reading of the log (8.3 s of audio played, but the event count saw none); please tell me if your next run still shows it.
+- Found on the way: "Ruth's" didn't count as naming Ruth, so the name guard asked "Which investor is this for?".
+- Checks: tests/checks/26-v11-leftovers.js (2). Affected checks pass. The "after a save Ara says the undo line once per call" check now fails on main too, before this change; I'm looking at it next.
+- /code-review: 4 issues, all fixed. /simplify: 4 tidy-ups. Lines 7,437 to 7,450; flags 228.
+
 ## Dec 16, 4:24 PM ET: v1.2 items 12, 14 to 16 and V on preview [kip-test]
 
 This is the last build of round 2; please run the 13 flows on it.

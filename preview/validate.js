@@ -91,7 +91,7 @@ function nameHeard(c) {
   const upTo = r.slice(0, i + 1), no = i >= 0 && /^officer: (no|nope|nah)\b/i.test(r[i]); let j = i - 1; while (no && j >= 0 && !r[j].startsWith("Officer: ")) j--;
   let k = i; while (k >= 0 && r[k].startsWith("Officer: ")) k--; /* the app's own question counts when their answer is a yes ("Is that James Okafor?" + "Yes", Kip's round 2) */
   const said = (no ? upTo.slice(0, j + 1) : upTo).filter((l, n) => !l.startsWith("App: ") || (!no && n === k && /\?\s*$/.test(l) && hfYes(r[i].slice(9)))).map(l => l.replace(/^[^:]+: /, "")).join(" \n ").toLowerCase(), words = `${c.first || ""} ${c.last || ""}`.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
-  return words.some(w => new RegExp("\\b" + w.replace(/[^a-z0-9]/g, "") + "\\b").test(said.replace(/[^a-z0-9 \n]/g, "")));
+  return words.some(w => new RegExp("\\b" + w.replace(/[^a-z0-9]/g, "") + "\\b").test(said.replace(/['’]s\b/g, "").replace(/[^a-z0-9 \n]/g, ""))); /* "Ruth's" names Ruth */
 }
 // did the officer say this amount, in digits or words ("25,000", "25k", "twenty-five thousand", "ten grand")?
 function amountSaid(n, lines) {

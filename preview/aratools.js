@@ -222,8 +222,9 @@ const TOOL_HANDLERS = {
     const c = r.contact, v = givingOf(c); S.sel.contact = c.id; go("contact"); whenIdle("instr");
     toolReply(callId, { ok: true, contact: nameOf(c), lifetime: money(v.lifetime), this_year: money(v.ytd), number_of_gifts: v.count,
       last_gift: v.last ? `${money(v.last.amount)} on ${fmtDate(v.last.date)} to ${v.last.fund}` : "none",
+      gifts: (c.gifts || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 10).map(g => `${money(g.amount)} on ${fmtDate(g.date)} to ${g.fund}${g.method ? ", by " + String(g.method).toLowerCase() : ""}`), /* each gift's entity (Kip, Dec 16: where did Ruth's earlier gifts go?) */
       open_pledge_balance: v.pledgeLeft ? money(v.pledgeLeft) : "none",
-      say: "Say these figures in one or two sentences, e.g. lifetime, then this year, then the last gift and its date. 'This year' means since January 1." }); return;
+      say: "Say these figures in one or two sentences, e.g. lifetime, then this year, then the last gift and its date. 'This year' means since January 1. gifts lists the latest gifts with their entity, for when the officer asks where or when." }); return;
   },
   show_list(callId, data, name) {
     const opp = data.list === "opportunities", F = opp ? OPP_F : TASK_F, v = F[data.view] ? data.view : "open";

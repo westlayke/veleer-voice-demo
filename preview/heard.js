@@ -56,7 +56,7 @@ function heardProblem(r) {
 const heardWords = (r) => `${r.audioS.toFixed(1)} s of voice audio, speaker level ${r.out.toFixed(3)}, mic heard ${r.echo.toFixed(3)} while it played, sound ${r.state}`;
 // at the end of a line Ara said (status: the reply's, "cancelled" when it was stopped): keep its readings, and check them once it should have finished playing
 function lineHeard(text, status) {
-  const rec = { text, at: Date.now(), resp: G.respSeq, heardN: G.heardN || 0, audioS: (G.audioSamples || 0) / 24000, out: G.outPeak || 0, echo: G.echoPeak || 0, state: G.ctx ? G.ctx.state : "none", left: playingLeft() };
+  const rec = { text, at: Date.now(), resp: G.respSeq, heardN: G.heardN || 0, audioS: Math.max(G.audioSamples || 0, (G.replyStat && G.replyStat.samples) || 0) / 24000, /* the sound queued for this reply counts too: the opening line on a line warmed on the first touch played 8.3 s that the event count missed (Kip, Dec 16: a false "no sound" in all four calls) */ out: G.outPeak || 0, echo: G.echoPeak || 0, state: G.ctx ? G.ctx.state : "none", left: playingLeft() };
   /* a line with no sound has nothing left to play, but the officer can't have heard it: words count as an answer only once it would have finished (5:34 PM call, Oct 31: "Save it." 1.4 s after a soundless next-step line was taken as the answer) */
   rec.sayS = rec.audioS < 0.3 ? String(text).trim().split(/\s+/).length / 2.6 : 0; /* how long it would have taken to say */
   if (replyFate() === "app") { rec.app = true; rec.line = G.lastForcedText || text; rec.from = G.forceStartAt || rec.at; rec.cut = status === "cancelled" && !(speechAt() > rec.from) && !((G.cancelAt || 0) >= rec.from); } /* the app's own line; cut: the service stopped it, not the officer */
