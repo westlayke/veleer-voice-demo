@@ -60,8 +60,8 @@ function lineHeard(text, status) {
   /* a line with no sound has nothing left to play, but the officer can't have heard it: words count as an answer only once it would have finished (5:34 PM call, Oct 31: "Save it." 1.4 s after a soundless next-step line was taken as the answer) */
   rec.sayS = rec.audioS < 0.3 ? String(text).trim().split(/\s+/).length / 2.6 : 0; /* how long it would have taken to say */
   if (replyFate() === "app") { rec.app = true; rec.line = G.lastForcedText || text; rec.from = G.forceStartAt || rec.at; rec.cut = status === "cancelled" && !(speechAt() > rec.from) && !((G.cancelAt || 0) >= rec.from); } /* the app's own line; cut: the service stopped it, not the officer */
-  G.lastLine = rec; G.outPeak = 0;
-  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; if (rec.cut) { cutLine(rec); return; } /* said again, or stood down: either way the no-sound repair and the heard-line flags are not for a cut line */ rec.out = Math.max(rec.out, G.outPeak || 0); rec.state = G.ctx ? G.ctx.state : "none";
+  rec.stat = G.replyStat; G.lastLine = rec; G.outPeak = 0;
+  setTimeout(() => { if (!G.live || G.lastLine !== rec) return; if (rec.cut) { cutLine(rec); return; } /* said again, or stood down: either way the no-sound repair and the heard-line flags are not for a cut line */ rec.out = Math.max(rec.out, G.outPeak || 0); if (rec.stat) rec.audioS = Math.max(rec.audioS, rec.stat.samples / 24000); /* the Audio row's own count, read when judging: the opening line's held sound was queued after its words ended (Kip round 3) */ rec.state = G.ctx ? G.ctx.state : "none";
     const prob = heardProblem(rec); if (prob) { act("step", `${/^no voice audio/.test(prob) ? "(no sound) " : ""}Ara's line may not have been heard: ${prob} ("${text.slice(0, 80)}")`); vlog("not heard? " + prob); if (/^no voice audio|^the phone produced no sound/.test(prob) && rec.state === "running") silentLine(rec); }
     else { G.silentAgain = null; smSend("CUT_SAID", { line: null }); if (rec.audioS >= AUDIO_MIN_S) { G.audioEver = true; lineSaid(text); openAsked(rec); } } }, Math.max(0, rec.left * 1000) + SILENT_JUDGE_MS);
   if (!rec.app && status !== "cancelled") smSend("FLOOR_FREE"); /* a line of Ara's came after the app's: the app's no longer holds the floor */
@@ -177,7 +177,7 @@ function openQFor(line) {
 function openAsked(rec) { if (!formNow() && !answeredAfter(rec) && !heardSince(rec)) openQFor(rec.line || rec.text); }
 function openQHeard(text, took) {
   if (questionNow()) smSend("Q_HEARD"); const o = openQ(); if (!o || !G.live || (G.lastHeard && G.lastHeard.repeat)) return;
-  const a = o.kind === "step" ? stepAnswer(text) : followAnswer(text); if (took) { if (a) smSend("Q_CLOSE"); return; } /* a command the app took: closes the question only if it answers it */
+  const a = (o.kind === "step" ? stepAnswer(text) : followAnswer(text)) || (!/\bsave\b/i.test(text) && yesWithChange(text) ? "yes" : null); /* "Yes, but the ask was made today" and "Yes. Add a planned ask." answer it (Kip round 3, T6a: "I didn't catch a yes or no") */ if (took) { if (a) smSend("Q_CLOSE"); return; } /* a command the app took: closes the question only if it answers it */
   if (a) { smSend("Q_CLOSE"); act("step", `The officer answered the open question (${a}: "${o.q}")`); return; }
   if (HEARD_WORDS.test(text) || Date.now() - o.askedAt < OPEN_Q_GAP_MS) return; /* "Are you there?" asks it again itself */
   if (o.asks >= OPEN_Q_ASKS) { smSend("Q_CLOSE"); act("step", `The open question was asked again ${OPEN_Q_ASKS} times without an answer: left to the officer ("${o.q}")`); return; }

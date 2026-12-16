@@ -1,0 +1,53 @@
+// Voice fix plan v1.3 (Kip's round 3, Dec 16 2026): items 1-4 and the rest as they are built.
+module.exports = ({ test, ok, signIn, ara, said }) => {
+  const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
+
+  test("Round 3 (Dec 16): the no-sound check reads the Audio row's count; a tool call in a dropped idle check-in does nothing; a line silent for 20 s while the app waits is reconnected", async (p) => {
+    await signIn(p); await live(p);
+    // item 3: neither event count saw the opening line's sound when its words ended; the Audio row did (Kip's opening lines, 22:14 and 22:17 UTC)
+    await p.evaluate(() => { window.__noAutoForce = true; const L = "Hi Sam, I'm Ara. What would you like to do?"; forceSay(L);
+      const f = (o) => __ws.onmessage({ data: JSON.stringify(o) }); f({ type: "response.created" }); f({ type: "response.output_audio_transcript.delta", delta: L });
+      for (let i = 0; i < 4; i++) f({ type: "response.output_audio.delta", delta: btoa("\0".repeat(36000)) });
+      G.audioSamples = 0; G.replyStat.samples = 0; f({ type: "response.done", response: { status: "completed" } });
+      const st = G.lastLine && G.lastLine.stat; if (st) st.samples = 72000; /* the held sound, queued after the words ended */ });
+    await p.waitForTimeout(5500);
+    ok(!/no voice audio came from the voice service/.test(await p.log()), "a line whose sound the Audio row counted was still judged soundless");
+    // item 4: the service's own idle check-in carried a tool call (21:42:09 UTC): the reply is dropped and so is the call
+    await p.evaluate(() => { G.forced = null; G.dropIdle = Date.now(); V = null; window.__sent = []; const s0 = __ws.send.bind(__ws); __ws.send = (m) => { __sent.push(m); return s0(m); }; });
+    await p.fire([{ type: "response.created" }, { type: "response.function_call_arguments.done", call_id: "c-idle", name: "show_ask_result_draft", arguments: JSON.stringify({ contact_name: "Maria Chen" }) }, { type: "response.done", response: { status: "cancelled" } }]);
+    await p.waitForTimeout(300);
+    ok(await p.evaluate(() => !V && !__sent.some(m => /c-idle/.test(m))) && /show_ask_result_draft ignored: it came in a reply the app dropped/.test(await p.log()), "a tool call in the dropped idle check-in opened a form or was answered: " + await p.evaluate(() => JSON.stringify([V && V.action, __sent.filter(m => /c-idle/.test(m))])));
+    // item 2: waiting on a reply, nothing at all from the voice service for 20 s, no mic level to go on: a fresh line
+    await p.evaluate(() => { G.asked = Date.now(); G.askedAt = Date.now(); G.lastMsg = Date.now() - 21000; G.speechSince = 0; });
+    await p.waitForTimeout(1500);
+    ok(/Line stalled \(nothing from the voice service for 2\d s while waiting on a reply\)/.test(await p.log()), "a dead line while waiting on Ara wasn't reconnected");
+  });
+  test("Round 3 (Dec 16): the re-ask names the field; a closing thanks ends the call; the decline read-back says decline; Mae Ito is Mei Ito; a yes with details answers the open question", async (p) => {
+    await signIn(p); await live(p);
+    const r = await p.evaluate(() => {
+      const re = reaskQ("The Idaho campaign is on the form. Next field: the potential amount. Fill it in, or move on?");
+      G.recent = ["Ara: Priya Sandaruwan's record is open. What do you need on her?", "Officer: Nothing right now. Thanks."]; G.lastBot = "Priya Sandaruwan's record is open. What do you need on her?";
+      const ends = endMeant(); G.recent = ["Ara: Shall I save it, yes or no?", "Officer: Nothing right now. Thanks."]; G.lastBot = "Shall I save it, yes or no?"; const ynNoEnd = !endMeant();
+      const title = ACTIONS.assign.spoken({ decision: "Decline" }) + " / " + ACTIONS.assign.spoken({ decision: "Accept" });
+      if (!keyTerms().includes("Mei Ito")) KEY_WORDS.push("Mei Ito"); knownSpelling.names = null;
+      const name = knownSpelling("Add Mae Ito as a participant on this opportunity."), keep = knownSpelling("Ken Ito got back to me.");
+      return { re, ends, ynNoEnd, title, name, keep, yes: [yesWithChange("Yes, but the ask was actually made today, December 16th, not December 23rd."), yesWithChange("Yes. Add a planned ask.")] };
+    });
+    ok(r.re === "Next field: the potential amount. Fill it in, or move on?", "the re-ask isn't the field question: " + r.re);
+    ok(r.ends && r.ynNoEnd, "a closing thanks didn't end the call, or ended it after a yes-or-no question: " + JSON.stringify(r));
+    ok(r.title === "Decline this opportunity / Accept this opportunity", "the assignment read-back title: " + r.title);
+    ok(r.name === "Add Mei Ito as a participant on this opportunity." && r.keep === "Ken Ito got back to me.", "known spelling: " + JSON.stringify([r.name, r.keep]));
+    ok(r.yes[0] && r.yes[1], "a yes with details isn't read as a yes with a change: " + JSON.stringify(r.yes));
+  });
+
+  test("Round 3 (Dec 16, Carverhill 5:58 PM): an amount the officer said gets one yes; the read-back yes saves without the amount check", async (p) => {
+    await signIn(p); await live(p);
+    await said(p, "Add a planned ask for Ruth.");
+    await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy" });
+    await said(p, "Idaho C4, today, twenty thousand dollars.");
+    await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Idaho C4", campaign: "Idaho", plannedDate: new Date().toISOString().slice(0, 10), amount: 20000 });
+    await ara(p, "save_form", { confirmed: false }); await p.waitForTimeout(300);
+    await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => !V || !G.saveCheck || G.saveCheck.step !== "amount") && /Ask planned: \$20,000/.test(await p.log()) && !/Just to be sure, the amount/.test(await p.log()), "an amount the officer said still got the second yes: " + (await p.log()).slice(-400));
+  });
+};

@@ -27,10 +27,13 @@ const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
 // already saved it." (8:20 AM call, Dec 16) is about the past, not a yes
+const FILLER_LEAD = /^(so|well|and|also|question|quick question|okay so|ok so|um|uh|er|hmm)\b/, ONE_WORD_YES = /^(great|fine|exactly|agreed|alright|indeed|affirmative|uh-huh|mhm|mm-hmm|please|good|cool|excellent|lovely|done)$/; /* a one-word reply is a yes only if it is a yes word */
 function shortYes(raw, t) {
+  if (/^(do it|go for it|go ahead)( please| now)?$/.test(t)) return true; /* not the question words "do"/"go" */
   if (/\?\s*$/.test(String(raw)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || HEARD_WORDS.test(String(raw))) return false;
   if (hfYes(t)) return true;
   if (namesField(t)) return false; /* "The amount": what to change, not a yes */
+  if (FILLER_LEAD.test(t) || (!t.includes(" ") && !ONE_WORD_YES.test(t))) return false; /* "So", "Question", "Well, um" (Kip round 3, Dec 16: each taken as a yes over a read-back) */
   if (!t || t.split(" ").length > 4 || HF_NO.test(t) || /^(no|nope|nah|not|never|don't|dont|nothing|what|which|how|why|when|where|who|say|repeat|undo|cancel|wait|hold|hang|stop|skip|back|change|hmm|um|uh|huh|pardon|sorry)\b/.test(t) || /\b(no|not|don't|dont|wrong|change|undo|cancel|wait|again|driving|parked|drive|hands|free|bug|help|goodbye|bye|already)\b/.test(t)) return false; /* "I'm driving" is a switch, not a yes */
   return true;
 }
@@ -40,6 +43,7 @@ function readTurn(text, q = "") { const form = V ? V.action : "", c = readTurn.l
 function turnKind(text, q) {
   const raw = String(text || ""), t = turnText(raw); if (!t) return "partial";
   if (HOLD_RE.test(t)) return "hold";
+  if (FILLER_LEAD.test(t) && t.split(" ").length <= 2 && !hfYes(t)) return "partial"; /* "So", "Question": the start of what they meant to say */
   if (!/^(no|nope|nah)\b/.test(t) && (/[-–—…]\s*$|\.\.\.\s*$/.test(raw.trim()) || PARTIAL_RE.test(t) && (!hfYes(t) || /\b(but|and|or)$/.test(t)))) return "partial"; /* "No, change the amount to" is still a no */
   const yes = shortYes(raw, t), ended = END_WORDS.test(raw.toLowerCase().replace(/[’‘]/g, "'")) || END_STRONG.test(t);
   if (q === "hangup" || q === "end") return yes || ended || /^nothing( else)?\b/.test(t) ? "yes" : /^(no|nope|nah|not yet|don't)\b/.test(t) ? "no" : "other";
@@ -101,11 +105,13 @@ function roleCheck() {
 // The officer meant to end the call (plan v1.2 item 4, v1.1 item 5): their goodbye, or a no to Ara's "anything else / what next" question
 // ("No next steps for now. Thanks.", "No, that's all I needed."), read with the question it answers
 const WHAT_NEXT_Q = /^(is there )?(anything else|what else|what (would you like|do you want) to do( next| now)?|what next|what's next)\b[^?]*\?\s*$/i; /* read on the question sentence alone: a no to "Do you want to do that now?" isn't a goodbye (Nov 1 12:25 PM call) */
+const CLOSING = "nothing( else)?|that'?s (it|all)|no next|all set|i'?m (good|done|all set)", CLOSE_THANKS = new RegExp(`^(${CLOSING})( (right|for) now| today)?[,.!]? (thanks|thank you)\\b`);
 function endMeant() {
   const r = G.recent || [], said = r.filter(l => l.startsWith("Officer: ")).slice(-2).map(l => l.slice(9)), last = said[said.length - 1] || "";
   if (said.some(l => END_WORDS.test(l.toLowerCase().replace(/[’‘]/g, "'")))) return true;
+  if (CLOSE_THANKS.test(turnText(last)) && !/yes or no\?\s*$/i.test(String(G.lastBot || ""))) return true; /* "Nothing right now. Thanks." to "What do you need on her?" (Kip round 3, 22:04 UTC): a closing thanks ends after any question but a yes-or-no one */
   const at = r.lastIndexOf("Officer: " + last), q = [...r.slice(0, at < 0 ? r.length : at)].reverse().find(l => !l.startsWith("Officer: ")) || ""; /* the question their last words answered */
-  return WHAT_NEXT_Q.test(lastQuestionOf(q.replace(/^[^:]+: /, ""))) && /\b(nothing( else)?|that's (it|all)|no next|all set|i'm (good|done))\b/.test(turnText(last)) && (turnYesNo(last) === "no" || /^(nothing|that's)/.test(turnText(last))); }
+  return WHAT_NEXT_Q.test(lastQuestionOf(q.replace(/^[^:]+: /, ""))) && new RegExp(`\\b(${CLOSING})\\b`).test(turnText(last)) && (turnYesNo(last) === "no" || /^(nothing|that's)/.test(turnText(last))); }
 /* a bare "No." still gets Ara's end-the-call question (Carverhill, Nov 13 4:29 PM call): only a no that closes ("No, that's all I needed") ends */
 function ruleCheck(line) {
   const m = String(line).match(RULE_WORDS); if (!m || Date.now() - (G.ruleToolAt || 0) < 30000) return;

@@ -14,7 +14,8 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
       ["Hold on.", "", "hold"], ["Hang on a second.", "", "hold"], ["Give me a minute.", "", "hold"], ["Let me check.", "", "hold"], ["Wait.", "", "hold"],
       ["I'll leave it for now.", "", "no"], ["No.", "", "no"], ["Not now.", "", "no"], ["No, to change something.", "", "no"],
       ["Actually, the amount should be ten thousand.", "", "correction"], ["Wait, that's wrong.", "", "correction"],
-      ["What's the date on that?", "", "side"], ["Nothing else.", "hangup", "yes"], ["Let's do that for her.", "", "other"], ["No, change the amount to", "", "correction"], ["How many do I have left?", "", "side"]];
+      ["What's the date on that?", "", "side"], ["Nothing else.", "hangup", "yes"], ["Let's do that for her.", "", "other"], ["No, change the amount to", "", "correction"], ["How many do I have left?", "", "side"],
+      ["So", "", "partial"], ["Question", "", "partial"], ["Well", "", "partial"], ["Sure.", "", "yes"], ["Great.", "", "yes"], ["Do it.", "", "yes"], ["Go for it.", "", "yes"], ["Perfect.", "", "yes"] /* Kip round 3, Dec 16: "So" and "Question" were yeses */];
     const bad = await p.evaluate((cs) => cs.filter(([t, q, k]) => readTurn(t, q) !== k).map(([t, q, k]) => `"${t}"${q ? " (" + q + ")" : ""}: ${readTurn(t, q)}, wanted ${k}`), cases);
     ok(!bad.length, "read wrongly: " + bad.join("; "));
     const yn = await p.evaluate(() => [turnYesNo("Yes."), turnYesNo("Nothing else. Thanks."), turnYesNo("Hold on."), turnYesNo("You already saved it."), appYes("Give me an"), appYes("Let me check."), turnYesNo("Okay, bye.")]);

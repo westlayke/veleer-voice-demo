@@ -584,7 +584,7 @@ const micHighPass = () => Number(window.__micHp || 0);
 // xAI items taken from the Oct 25 review (built Oct 28, preview): the service's own idle timer as a backstop to the phone's (road noise keeps
 // the phone's from firing), audio as binary frames when the setting is on, and reasoning effort "none" when the setting is on
 const binAudio = () => !!PROV().extras && S.settings.binAudio === true; /* raw PCM16 frames both ways instead of base64 inside JSON (a third less data) */
-const quickThinking = () => !!PROV().extras && S.settings.reasoning === "none";
+const quickThinking = () => !!PROV().extras && (window.__reasoning || S.settings.reasoning) === "none"; /* window.__reasoning: the harness switch (Kip, Dec 16) */
 const IDLE_SERVER_EXTRA_MS = 3000; /* the service's idle timer fires this much after the phone's own, so it only acts when the phone's never did */
 const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructions(), turn_detection: Object.assign({ type: "server_vad" }, PROV().extras ? { idle_timeout_ms: idleMs() + IDLE_SERVER_EXTRA_MS } : {}), tools: toolDefs(),
   audio: { input: Object.assign({ format: { type: "audio/pcm", rate: 24000 } }, binAudio() ? { transport: "binary" } : {}), output: Object.assign({ format: { type: "audio/pcm", rate: 24000 }, speed: talkSpeed() * (spookyMode() ? 0.9 : 1) }, binAudio() ? { transport: "binary" } : {}) } }); // spooky mode: a touch slower, like a haunted-house host
@@ -754,6 +754,7 @@ async function startCall(opening) {
   G.freshStarts = new Set();
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
+  act("step", `Settings: scripted lines ${SCRIPTED()}, thinking ${quickThinking() ? "quick" : "careful"}`); /* so a test run shows which design it ran (Kip, Dec 16) */
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
   { const vb = document.querySelector("#overlay .vfill");
     if (vb) vb.remove(); }
@@ -764,7 +765,7 @@ async function startCall(opening) {
   G.respItems = [];
   G.handled = new Set(); /* every other per-call setting was cleared by freshCall */
   busy();
-  G.idleTick = setInterval(idleCheck, 1000);
+  G.tickAt0 = 0; G.idleTick = setInterval(idleCheck, 1000);
   paintCall();
   render();
   keepAwake();
@@ -1005,7 +1006,16 @@ function ask(request) {
 const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
 // the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
 // a command or answer of the app's took them.
-function officerSaid(text, itemId) { G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now();
+// A known person's first name heard with a different spelling ("Mae Ito" for Mei Ito, Kip round 3: the key terms don't change the service's spelling):
+// same last name, and a first name with the same first letter and consonants, is set to the known spelling before anything reads the words
+const nameSkeleton = (w) => w[0].toLowerCase() + w.slice(1).toLowerCase().replace(/[aeiouyhw]/g, "");
+function knownSpelling(text) {
+  let out = String(text || "");
+  const key = S.contacts.length + "/" + S.opps.length; if (!knownSpelling.names || knownSpelling.key !== key) { knownSpelling.key = key; knownSpelling.names = keyTerms().filter(w => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(w)).map(w => w.split(" ")); } /* built again only when contacts or opportunities change */
+  out = out.replace(/\b([A-Z][a-z]+)(?= ([A-Z][a-z]+)\b)/g, (f, _, last) => { const k = knownSpelling.names.find(([first, l]) => l === last && f !== first && f.length <= first.length + 1 && nameSkeleton(f) === nameSkeleton(first)); return k ? k[0] : f; }); /* the first name only, so "Add Mae Ito" is read pair by pair */
+  if (out !== text) act("step", `Name heard as spelled differently: "${text.slice(0, 80)}" read as "${out.slice(0, 80)}"`);
+  return out; }
+function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now();
   if (G.ending) { act("user", text); recent("Officer", text); act("step", `"${String(text).slice(0, 40)}" after the goodbye: the call is ending, nothing more is said`); return true; } /* v1.2 item 4: "hold on" after the goodbye got "I'm here", "Go on?" and a third goodbye */
   G.heardWait = null;
   if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
@@ -1128,6 +1138,7 @@ function onEvent(e) {
     if (!paused) G.noSoundSaid = false; } }
   else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
+  else if (t === "response.function_call_arguments.done" && G.dropNext && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
   else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
   else if (t === "conversation.created" && e.conversation && e.conversation.id) { if (G.convId !== e.conversation.id) vlog("conversation " + e.conversation.id); G.convId = e.conversation.id; }

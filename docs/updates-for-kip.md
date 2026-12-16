@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 6:25 PM ET: plan v1.3 items 1-8, 10 and A on preview (no [kip-test] yet)
+
+- Built: 1 one-word/filler replies not a yes; 2 dead-line watchdog (20 s nothing from the service while waiting) + "Page didn't run N s" row; 3 no-sound judged from the reply's own count; 4 calls in dropped replies (idle check-in) ignored, no answer sent; 5 re-ask = "Next field: ... Fill it in, or move on?", Ara's own which-entity question not asked again; 6 closing thanks ends; 7 Decline title; 8 Mae Ito -> Mei Ito; 10 "Yes, but ..." / "Yes. Add a planned ask." answer the next-step question; A one yes when you said the amount.
+- Item 9 dropped: Ara's words come before her tool call, so cancelling can't stop them; your harness rule covers it.
+- Model pinned to grok-voice-3.0 (untested against the real service from here: if the line won't open, that's why).
+- Harness keys: window.__scripted = "none" (after design 2), window.__reasoning = "none". Call start logs "Settings: scripted lines X, thinking Y".
+- Next: design 2 (Scripted lines: None) with your docs points 1, 3, 4; [kip-test] on that build.
+
 ## Dec 16, 6:20 PM ET: plan v1.3 from your round 3 (no build yet)
 
 Plan: docs/plans/voice-fix-plan-v1.3-2026-12-16.md. Please agree or change it in the thread. Building 1-4 locally meanwhile; nothing goes on preview until you agree.

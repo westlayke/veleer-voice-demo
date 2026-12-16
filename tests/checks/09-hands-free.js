@@ -969,7 +969,7 @@ test("Carverhill's 5:08 PM call (Oct 31): \"C-3\" is not an amount or a date, a 
   ok(await p.evaluate(() => V && V.action === "plan") && !(await p.evaluate(() => S.opps.some(o => (o.asks || []).some(a => a.amount === 25000)))), "\"The amount\" after a no saved the planned ask");
   // read back again: yes, then the app's own amount check before the save
   r = await ara(p, "save_form", { confirmed: false });
-  await said(p, "Yes."); await p.waitForTimeout(300);
+  await p.evaluate(() => { window.__amountCheckAlways = true; }); /* the officer said the amount: since Dec 16 one yes saves; this check is of the amount check itself */ await said(p, "Yes."); await p.waitForTimeout(300);
   ok(await p.evaluate(() => V && G.saveCheck && G.saveCheck.step === "amount") && await p.evaluate(() => __sent.some(s => s.includes("Just to be sure, the amount is $25,000"))), "the planned ask didn't get the amount check after the yes");
   await said(p, "The amount."); await p.waitForTimeout(300);
   ok(await p.evaluate(() => V && V.action === "plan"), "\"The amount\" was taken as a yes to the amount check");
@@ -1042,7 +1042,7 @@ test("Carverhill's 9:36 PM call (Oct 31): a second transcript of the read-back's
   await ara(p, "show_ask_plan_draft", { contact_name: "Ruth Abernathy", fund: "Idaho C4", campaign: "Idaho", plannedDate: new Date().toISOString().slice(0, 10), amount: 20000 });
   await ara(p, "save_form", { confirmed: false });
   await p.evaluate(() => { window.__noAutoForce = true; }); /* the amount check is sent but doesn't start playing (a slow line) */
-  await said(p, "Yes."); await p.waitForTimeout(300);
+  await p.evaluate(() => { window.__amountCheckAlways = true; }); /* the officer said the amount: since Dec 16 one yes saves; this check is of the amount check itself */ await said(p, "Yes."); await p.waitForTimeout(300);
   ok(await p.evaluate(() => V && G.saveCheck && G.saveCheck.step === "amount" && G.saveCheck.askedByApp), "the app didn't start its own amount check");
   await said(p, "Yes."); /* the same yes again, from the service */
   const r = await ara(p, "save_form", { confirmed: true });
@@ -1173,7 +1173,7 @@ test("Carverhill's 10:10 AM call (Nov 1): \"Yes, set a new date\" on a planned a
   // the date said: the read-back is the change only, then a yes saves it with no amount check
   await said(p, "November 21st."); r = await ara(p, "show_ask_plan_edit_draft", { contact_name: "Elena Vasquez", plannedDate: "2026-11-21" });
   ok(r.saved === false && r.read_back === `Edit planned ask for Elena Vasquez: Planned ask date: November 21, was ${await p.evaluate((w) => toSpoken(w), was)}. Yes to save, or no to change something?`, "the read-back isn't the change only: " + JSON.stringify(r));
-  await said(p, "Yes."); await p.waitForTimeout(600);
+  await p.evaluate(() => { window.__amountCheckAlways = true; }); /* the officer said the amount: since Dec 16 one yes saves; this check is of the amount check itself */ await said(p, "Yes."); await p.waitForTimeout(600);
   let st = await state(p), o = st.opps.find(x => /Vasquez/.test(x.name));
   ok(o.asks[0].plannedDate === "2026-11-21" && !(await forcedAll()).some(t => /Just to be sure, the amount/.test(t)), "the date change didn't save on one yes, or the amount was checked: " + JSON.stringify([o.asks[0].plannedDate, (await forcedAll()).slice(-2)]));
   r = await ara(p, "save_form", { confirmed: true }); ok(r.saved === true && r.already, "Ara's late save_form wasn't answered as already saved: " + JSON.stringify(r));
@@ -1307,7 +1307,7 @@ test("Scripted lines: read-back and save only (Nov 1, the middle path): the hand
   ok(!r.ask_exactly && /Save it, or add the optional details first\?/.test(r.asked || "") && await p.evaluate(() => !!checkNow("sayWatch")), "the save-or-details question was scripted, or not handed to Ara: " + JSON.stringify(r));
   await p.says(r.asked); await said(p, "Save it."); r = await ara(p, "save_form", { confirmed: false });
   ok(/Yes to save, or no to change something\?$/.test(r.read_back || "") && await forced(/New contact: Pat Moss/), "the read-back wasn't scripted: " + JSON.stringify(r));
-  await said(p, "Yes."); await p.waitForTimeout(700);
+  await p.evaluate(() => { window.__amountCheckAlways = true; }); /* the officer said the amount: since Dec 16 one yes saves; this check is of the amount check itself */ await said(p, "Yes."); await p.waitForTimeout(700);
   ok((await state(p)).contacts.some(c => c.first === "Pat" && c.last === "Moss") && await forced(/Contact saved for Pat/), "the save line wasn't scripted, or the yes didn't save: " + (await p.log()).slice(-300));
   // a gift: the read-back and the amount check are scripted, the save line too
   const who = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(o => o.stage !== "Closed"); o.stage = "Ask Made"; const c = S.contacts.find(c => c.id === o.contactId); return c.first + " " + c.last; });

@@ -204,7 +204,7 @@ const ACTIONS = {
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "reason", label: "Reason", type: "area", req: true }],
     left: "Undoes Closed Lost: the opportunity goes back to the stage it closed at, with the tasks and planned asks the close ended. If a declined answer closed it, the ask waits for its answer again, so you can record the response again. History keeps both." },
   /* Path B (guide v1.17): accepting or declining an opportunity someone else assigned, from the panel on the record (screens.js assignPanel) */
-  assign: { title: "Accept this opportunity?", saved: "Decision recorded", saveLabel: "Accept", words: /(^|[.!?,] )(yes |please |no |i want to |i'd like to |let me |i'll |i will )?(accept|decline|turn down) (this|the|my|that|\w+'s) (assignment|assigned opportunity|opportunity)\b|\bthe assignment as is\b/,
+  assign: { title: "Accept this opportunity?", spoken: (d) => `${d.decision === "Decline" ? "Decline" : "Accept"} this opportunity`, saved: "Decision recorded", saveLabel: "Accept", words: /(^|[.!?,] )(yes |please |no |i want to |i'd like to |let me |i'll |i will )?(accept|decline|turn down) (this|the|my|that|\w+'s) (assignment|assigned opportunity|opportunity)\b|\bthe assignment as is\b/,
     fields: [{ k: "forName", label: "Opportunity", fixed: true }, { k: "decision", label: "Decision", type: "select", opts: ["Accept", "Decline"], req: true }, { k: "reason", label: "Reason for declining", type: "area", req: true, when: (d) => d.decision === "Decline" }] },
   gift: { title: "Record gift", saved: "Gift recorded", saveLabel: "Record gift",
     fields: [

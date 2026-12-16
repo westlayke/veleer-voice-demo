@@ -162,7 +162,7 @@ function turnWatch() {
       askReply((typeof answerGuide === "function" && answerGuide(heard)) || `The officer just said: "${heard}". Answer that now, out loud in one or two sentences, or call the tool it needs.`); }); }
   else if (dt >= TURN_GIVE_UP_MS && G.turnStep === 2) { G.turnOpen = 0; act("step", `No reply ${TURN_GIVE_UP_MS / 1000} s after the officer spoke: fresh line`); G.retried = 0; reconnect("the voice service stopped answering"); }
 }
-function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWatch(); quietWatch();
+function idleCheck() { if (typeof keepAlive === "function") keepAlive(); pageWatch(); deadLineWatch(); turnWatch(); quietWatch();
   // a driver can't see the screen: a soft tick every 4 s while Ara is slow to answer or the line is reconnecting
   // Oct 27 (Carverhill), back on Oct 28 after the 1.0 reset dropped it: a spoken "Ara's taking a moment." instead of the ping the first time a reply is slow; the ping only repeats after it. While reconnecting the recorded lines speak at 5 s, so no ping
   if (G.live && G.asked && Date.now() - (G.askedAt || 0) >= TICK_MS && Date.now() - (G.tickAt || 0) >= TICK_MS) { G.tickAt = Date.now(); if (!quietSay("a reply")) { cue("wait"); vlog("still working: tick"); } } /* the quiet clock keeps the recordings coming every 5 s after this (Oct 30) */
@@ -185,9 +185,22 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
     if (talking) { G.speechSince = 0; return; } // the line is fine: it was background noise
     if (Date.now() - (G.lastAct || Date.now()) >= idleAskMs()) idleStart(); });
 }
+// The page itself stopped (a hidden or throttled tab, a phone that slept): the 1 s tick came late (Kip round 3, Dec 16:
+// rows from 21:42 reached the log after 21:48, and Ara seemed silent for minutes): logged, so a review can tell it from a dead line
+const PAGE_LATE_MS = 10000, SERVICE_QUIET_MS = 20000;
+function pageWatch() { const now = Date.now(), gap = now - (G.tickAt0 || now); G.tickAt0 = now;
+  if (G.live && gap > PAGE_LATE_MS) { act("step", `Page didn't run for ${Math.round(gap / 1000)} s (the tab was hidden or throttled)`); } }
+// The app is waiting on the voice service and nothing at all has come from it for SERVICE_QUIET_MS: the line is dead though open. Needs no mic level
+// (the stall check below does), so it also catches words that never reached the service.
+function deadLineWatch() {
+  if (!G.live || !lineUp() || lineIs("testing") || G.idleEnding) return;
+  const quiet = Date.now() - (G.lastMsg || 0), on = waitingOn();
+  if (!on || !G.lastMsg || quiet < SERVICE_QUIET_MS) return;
+  netLog(`Line stalled (nothing from the voice service for ${Math.round(quiet / 1000)} s while waiting on ${on})`); reconnect("the line stalled"); }
 // With a form open, quiet for FORM_REASK_MS and nothing awaited: Ara is asked to put the pending question again, in her own words; the app says
 // nothing itself (Carverhill, Oct 30 6:06 PM: "don't want the app to do the re-ask"). Once per quiet spell; the hang-up question still comes at 50 s.
-const reaskQ = (ask) => { const q = lastQuestionOf(String(ask)); return /\?\s*$/.test(q) && q.split(/\s+/).length >= 4 ? q : String(ask).slice(-220); }; /* a cut-short piece ("Patel?") falls back to the whole line */
+const reaskQ = (ask) => { const a = String(ask), m = a.match(/(?:Next|Last) field:[^]*$/); if (m) return m[0].trim(); /* "Next field: the potential amount. Fill it in, or move on?", never the "is on the form" before it: the bare "Fill it in, or move on?" names no field, so Ara said the whole line again (Kip round 3, O2) */
+  const q = lastQuestionOf(a); return /\?\s*$/.test(q) && q.split(/\s+/).length >= 4 ? q : String(ask).slice(-220); }; /* a cut-short piece ("Patel?") falls back to the whole line */
 function formReask(since) {
   if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || holding() || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
   if (since < FORM_REASK_MS || !(Date.now() - (G.loudAt || 0) >= FORM_REASK_MS || since >= NOISE_CAP_MS) || G.formReaskAt > (G.lastAct || 0)) return;
