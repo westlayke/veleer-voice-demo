@@ -5,7 +5,8 @@ const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfB
 // the computer top row's tabs (Carverhill, Dec 11): Home, then a tab for each record opened, which goes when its × is clicked, as SpiceCRM's own tabbed navigation works
 const REC_TABS_MAX = 6;
 const dropRecTab = (s, id) => (S.recTabs = (S.recTabs || []).filter(x => !(x.s === s && x.id === id)));
-function addRecTab(s, id) { const t = dropRecTab(s, id); t.push({ s, id }); if (t.length > REC_TABS_MAX) t.shift(); }
+function addRecTab(s, id) { const t = dropRecTab(s, id); t.push({ s, id }); if (t.length <= REC_TABS_MAX) return;
+  const gone = recTabName(t.shift()); if (gone && wide()) toast(`Closed the ${gone} tab: up to ${REC_TABS_MAX} records stay open as tabs.`); } /* the oldest goes, and says so (Kip, Dec 16) */
 const recTabName = (t) => { if (t.s === "contact") { const c = contactById(t.id); return c && `${c.last}, ${c.first}`; } const o = S.opps.find(x => x.id === t.id); return o && o.name; };
 function recTabs() {
   return (S.recTabs || []).map(t => { const name = recTabName(t); if (!name) return ""; const on = S.screen === t.s && S.sel[t.s] === t.id;
@@ -273,7 +274,7 @@ const myOpen = () => S.opps.filter(o => o.stage !== "Closed");
 const AWAIT_WARN_DAYS = 14; // tenant setting in the guide; demo default
 const daysAwaiting = (a) => Math.max(0, Math.round((new Date(todayISO()) - new Date(a.askedOn || todayISO())) / 864e5)); // days since the ask was made
 // the amount line on an opportunity's list row and board card
-const oppAmountText = (o, a) => o.pledge ? (o.pledge.implied ? "Committed " + money(o.pledge.amount) + " · implied" : o.pledge.outright ? "Committed " + money(o.pledge.amount) + " · gift to follow" : "Pledged " + money(o.pledge.amount)) : a ? (a.status === "Planned" ? "Planned ask " : "Asked ") + money(a.amount) : "Potential " + money(o.potential);
+const oppAmountText = (o, a) => o.pledge ? (o.pledge.implied ? "Committed " + money(o.pledge.amount) + " · implied" : o.pledge.outright ? "Committed " + money(o.pledge.amount) + " · gift to follow" : "Pledged " + money(o.pledge.amount)) : a ? (a.status === "Planned" ? "Planned ask " : a.status === "Not made" ? "Ask not made " : "Asked ") + money(a.amount) : "Potential " + money(o.potential);
 const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone; // opened from the home screen icon
 // an opportunity's alert: the pill (tone, text), whether it needs the officer (act), the to-do line on Home and the spoken line, from one table by kind
 const ALERT_LINES = {
@@ -327,7 +328,7 @@ function nextStep(o) {
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) { const due = o.pledge.firstDue, late = due && due < today;
     return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Outright gift agreed: ${money(o.pledge.amount)}`, sub: `At the ask on ${fmtDate(o.pledge.confirmedDate)}` }, { st: late ? "no" : "next", need: "Record the gift", sub: `Follow up by ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift when it arrives; it closes the opportunity as Closed Won.` }], line: `record the gift (${money(o.pledge.amount)} agreed)` }; }
   if (o.stage === "Commitment" && o.pledge) { const due = o.pledge.firstDue, late = due && due < today;
-    return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Pledge recorded: ${money(o.pledge.amount)}`, sub: `Confirmed by ${o.pledge.confirmedBy || "the investor"}` }, { st: late ? "no" : "next", need: "Record the first gift on the pledge", sub: `${moneyC(o.pledge.firstAmount)} due ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift closes the opportunity as Closed Won.` }], line: `record the first gift on the pledge (due ${fmtDate(due)})` }; }
+    return { to: "Closed Won", warn: late, items: [{ st: "yes", need: `Pledge recorded: ${money(o.pledge.amount)}`, sub: `Confirmed by ${o.pledge.confirmedBy || "the investor"}` }, { st: late ? "no" : "next", need: "Record the first gift on the pledge", sub: `${money(o.pledge.firstAmount)} due ${fmtDate(due)}${late ? ", now overdue" : ""}. Record gift closes the opportunity as Closed Won.` }], line: `record the first gift on the pledge (due ${fmtDate(due)})` }; }
   return null;
 }
 // a task's alert: the same pill on Home (Needs attention), the Tasks screen and the record screens
@@ -382,8 +383,8 @@ function upcomingPanel() {
 // My pipeline (guide, Fig 4): the officer's open opportunities by stage, with the potential total
 const PIPE_STAGES = STAGES.filter(st => st !== "Closed");
 function pipelinePanel() {
-  const open = myOpen(), n = PIPE_STAGES.map(st => open.filter(o => o.stage === st).length), top = Math.max(1, ...n), pot = open.reduce((t, o) => t + (o.potential || 0), 0);
-  return `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">${open.length} open · ${money(pot)} potential</span></div>
+  const open = myOpen(), n = PIPE_STAGES.map(st => open.filter(o => o.stage === st).length), top = Math.max(1, ...n), pot = open.reduce((t, o) => t + (o.potential || 0), 0), unest = open.filter(o => !o.potential).length; /* Kip, Dec 16: a total without them looked wrong */
+  return `<section class="panel"><div class="ph"><h2>My pipeline</h2><span class="meta">${open.length} open · ${money(pot)} potential${unest ? ` · ${unest} not estimated` : ""}</span></div>
     <div class="pipe">${PIPE_STAGES.map((st, k) => `<div class="prow tap" data-act2="ofilt" data-v="open"><span>${st}</span>${goalBar(n[k], top)}<b>${n[k]}</b></div>`).join("")}</div>
     <button type="button" class="linkbtn pmore" data-act2="ofilt" data-v="open">Open the pipeline list</button></section>`;
 }
@@ -499,7 +500,7 @@ function givingTiles(c) {
 const APG_F = { all: ["All", () => true], ask: ["Asks", r => r.kind === "ask"], pledge: ["Pledges", r => r.kind === "pledge"], gift: ["Gifts", r => r.kind === "gift"] };
 function apgPanel(c) {
   const opps = S.opps.filter(o => o.contactId === c.id), rows = [];
-  opps.forEach(o => { (o.asks || []).filter(a => a.status !== "Planned").forEach(a => rows.push({ kind: "ask", date: a.askedOn || a.plannedDate || "", amount: a.amount, fund: a.fund, what: `Ask · ${esc(a.askType || "Outright")} · ${esc(a.status === "Made" ? "Awaiting response" : a.status)}`, opp: o }));
+  opps.forEach(o => { (o.asks || []).filter(a => !unasked(a)).forEach(a => rows.push({ kind: "ask", date: a.askedOn || a.plannedDate || "", amount: a.amount, fund: a.fund, what: `Ask · ${esc(a.askType || "Outright")} · ${esc(a.status === "Made" ? "Awaiting response" : a.status)}`, opp: o }));
     if (o.pledge && !o.pledge.implied && !o.pledge.outright) rows.push({ kind: "pledge", date: o.pledge.firstDue || "", amount: o.pledge.amount, fund: o.pledge.fund, what: `Pledge · ${esc(o.pledge.status || "Current")}`, opp: o }); });
   (c.gifts || []).forEach(g => rows.push({ kind: "gift", date: g.date, amount: g.amount, fund: g.fund, what: `Gift${g.method ? " · " + esc(g.method) : ""}` }));
   rows.sort((x, y) => String(y.date).localeCompare(String(x.date)));
@@ -584,7 +585,7 @@ function interactionsPanel(list, always, title = "Interactions") {
   if (!list.length && !always) return "";
   const l = list.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
   return `<section class="panel"><div class="ph"><h2>${title}</h2><span class="meta">${l.length}</span></div>
-  ${l.length ? firstFew(l, title).map(i => `<div class="row tap" data-iopen="${i.id}" role="button" tabindex="0" aria-label="Open the ${esc(i.type)} of ${fmtDate(i.date)}"><div class="t">${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div><span class="chev">${CHEV}</span></div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
+  ${l.length ? firstFew(l, title).map(i => `<div class="row tap" data-iopen="${i.id}" role="button" tabindex="0" aria-label="Open the ${esc(i.type)} of ${fmtDate(i.date)}"><div class="t">${i.subject ? `<b>${esc(i.subject)}</b> · ` : ""}${esc(i.type)} · ${fmtDate(i.date)} ${i.kind === "ask" ? '<span class="alert info">Ask made</span>' : ""} ${(i.via ?? !i.example) /* saved before Dec 12: no via, marked as before */ ? `<span class="via">${mic(11)} via voice</span>` : ""}<div class="s">${esc(i.summary)}</div></div><span class="chev">${CHEV}</span></div>`).join("") : `<div class="empty">No interactions yet.</div>`}${showAllBtn(l, title)}</section>`;
 }
 /* an interaction row opens on tap, with Edit inside (Carverhill, Dec 12: no Edit button on every row); a note or an ask made shows without Edit */
 function interactionCard(id) {
@@ -605,7 +606,7 @@ const OTABS = { fundraising: "Fundraising", activities: "Activities", files: "Fi
 const CTABS = { activities: "Activities", opportunities: "Opportunities", details: "Details", files: "Files" };
 /* a pledge's installments on the Opportunity (guide item 6.7): each Scheduled, Paid or Overdue */
 const INST_PILL = { Paid: "ok", Overdue: "bad", Scheduled: "mute" };
-const instRows = (rows, cls = "") => `<table${cls ? ` class="${cls}"` : ""}><thead><tr><th>#</th><th>Due</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.n}</td><td>${r.due ? fmtDate(r.due) : "Choose the first due date"}</td><td class="r">${moneyC(r.amount)}</td><td><span class="alert ${INST_PILL[r.status]}">${r.status}</span></td></tr>`).join("")}</tbody></table>`;
+const instRows = (rows, cls = "") => `<table${cls ? ` class="${cls}"` : ""}><thead><tr><th>#</th><th>Due</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.n}</td><td>${r.due ? fmtDate(r.due) : "Choose the first due date"}</td><td class="r">${money(r.amount)}</td><td><span class="alert ${INST_PILL[r.status]}">${r.status}</span></td></tr>`).join("")}</tbody></table>`;
 const instTable = (p) => instRows(installments(p), "sched");
 const curTab = () => S.screen === "opp" ? (OTABS[S.oTab] ? S.oTab : "fundraising") : (CTABS[S.cTab] ? S.cTab : "activities"); /* the record tab on screen, an unknown one read as the first */
 const tabRow = (T, tk, act) => `<div class="rtabs" role="tablist">${Object.entries(T).map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tk}" class="${k === tk ? "on" : ""}" data-act2="${act}" data-v="${k}">${l}</button>`).join("")}</div>`;
@@ -703,7 +704,7 @@ function journeyNext(c, ints = S.interactions.filter(i => c && i.contactId === c
   if (c.dnc) return { line: "nothing for now. They're marked Do Not Contact", btn: null };
   if (c.ally) return { line: "nothing to ask. They're an Ally - Do Not Solicit", btn: null };
   if (o) { const n = nextStep(o); return { line: n && n.line, warn: n && n.warn, btn: oppPrimary(o) || { label: "Open opportunity", open: o.id }, opp: o }; }
-  if (!ints.length) return { line: `log an interaction with ${c.first}`, btn: { label: "Log interaction", form: "interaction", cid: c.id } };
+  if (!ints.length || !talkedSinceClose(c)) return { line: `log an interaction with ${c.first}`, btn: { label: "Log interaction", form: "interaction", cid: c.id } }; /* after a close, a substantive one first */
   if (!c.capacity) return { line: `set a capacity rating for ${c.first}`, btn: { label: "Set capacity rating", rate: c.id } };
   return { line: `create an opportunity for ${c.first}`, btn: { label: "Create opportunity", form: "opportunity", cid: c.id } };
 }
@@ -722,12 +723,12 @@ function trackHTML(idx, closed, dash) {
 }
 /* one row of the opportunity's Ask history (guide item 6.6, previous design): every ask kept, newest first, with its response.
    later is the next newer ask, earlier the next older: a counter's follow-on sits directly newer than it, and carries the terms */
-const ASK_PILL = { Planned: "info", Made: "info", Accepted: "ok", Countered: "warn", Declined: "bad" };
+const ASK_PILL = { Planned: "info", Made: "info", Accepted: "ok", Countered: "warn", Declined: "bad", "Not made": "mute" };
 function askRow(o, x, later, earlier, outright) {
   const top = x === latestAsk(o), followOn = !!earlier && earlier.status === "Countered";
   const terms = x.status === "Countered" && later ? later.terms : followOn ? "" : x.terms; /* beside the countered ask, as in the previous design */
   const pill = x.status === "Made" ? "Awaiting response" : x.status === "Countered" && later ? `Countered → ${money(later.amount)}` : x.status;
-  const sub = followOn ? "Follow-on to the countered ask" : x.status === "Planned" ? `Planned for ${fmtDate(x.plannedDate)}` : [x.askType || "Outright", x.campaign].filter(Boolean).map(esc).join(" · ");
+  const sub = followOn ? "Follow-on to the countered ask" : unasked(x) ? `${x.status === "Planned" ? "Planned" : "Was planned"} for ${fmtDate(x.plannedDate)}` : [x.askType || "Outright", x.campaign].filter(Boolean).map(esc).join(" · ");
   const btn = x.status === "Planned" && top && o.stage !== "Closed" ? `<button type="button" class="rowedit" data-form="editPlan" data-cid="${o.contactId}" aria-label="Edit the planned ask">Edit</button>`
     : x.status === "Made" && top && awaitingAnswer(o, x) ? `<button type="button" class="rowedit" data-form="response" data-cid="${o.contactId}" aria-label="Record the response">Record the response</button>`
     : agreed(x) && top && o.stage === "Ask Made" && !outright ? `<button type="button" class="btn blue sm" data-form="pledge" data-cid="${o.contactId}">Record pledge</button>` : "";
@@ -791,7 +792,7 @@ function oppScreen() {
   if (o.stage === "Ask Planning" && a) alert = `<span class="alert info">Ask planned for ${fmtDate(a.plannedDate)}</span>`;
   if (o.stage === "Ask Made" && a && a.status === "Made") { const days = daysAwaiting(a); alert = `<span class="alert ${days >= 14 ? "warn" : "info"}">Awaiting response · ${days} day${days === 1 ? "" : "s"}</span>`; }
   if (o.stage === "Closed") alert = o.closed === "Lost" ? `<span class="alert warn">Closed Lost${o.lostReason ? ": " + esc(o.lostReason) : ""}</span>` : `<span class="alert ok">Closed Won${o.gift ? " · gift of " + money(o.gift.amount) + " received" : o.pledge && o.pledge.implied ? " · implied commitment, gift received" : o.pledge && o.pledge.outright ? " · agreed gift received" : o.pledge && o.pledge.payments ? " · first gift on the pledge received" : ""}</span>`;
-  if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${moneyC(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
+  if (o.stage === "Commitment" && o.pledge && !o.pledge.outright) alert = `<span class="alert ok">First payment of ${money(o.pledge.firstAmount)} due ${fmtDate(o.pledge.firstDue)}</span>`;
   if (o.stage === "Commitment" && o.pledge && o.pledge.outright) alert = `<span class="alert ok">Agreed, gift to follow · ${money(o.pledge.amount)}</span>`;
   if (backWaits(o)) alert += `${alert ? " " : ""}<span class="alert info">Move back to ${esc(o.stageBack.to)} waiting for the Chief Gift Officer's approval</span>`;
   const { outright } = stageAction(o, a);

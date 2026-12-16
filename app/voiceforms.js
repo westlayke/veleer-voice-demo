@@ -402,9 +402,9 @@ const PLAN_KEYS = ["installments", "frequency", "firstAmount", "firstDue"];
 function planSpoken(d) {
   const n = Math.max(1, Math.round(toNum(d.installments) || 1)), total = toNum(d.amount), fa = toNum(d.firstAmount), due = d.firstDue ? dateSpoken(d.firstDue) : "";
   const rows = scheduleOf(d), first = rows.length ? rows[0].amount : fa || total; /* the first installment as the schedule preview lays it out (guide item 6.7) */
-  if (n === 1) return `one payment${first ? " of " + moneyC(first) : ""}${due ? ", due " + due : ""}`;
+  if (n === 1) return `one payment${first ? " of " + money(first) : ""}${due ? ", due " + due : ""}`;
   const fq = d.frequency && d.frequency !== "One payment" ? String(d.frequency).toLowerCase() + " " : "";
-  return `${n} ${fq}payments${first ? " of " + moneyC(first) : ""}${due ? `, the first due ${due}` : ""}`;
+  return `${n} ${fq}payments${first ? " of " + money(first) : ""}${due ? `, the first due ${due}` : ""}`;
 }
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
