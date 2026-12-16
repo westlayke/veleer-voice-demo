@@ -8,7 +8,7 @@
 // side (a question of their own), partial (cut off mid-sentence: "Give me an"), other.
 const HOLD_RE = /^(ara )?(hold on|hang on|wait|hold that thought|bear with me|one (sec|second|moment|minute)|just a (sec|second|moment|minute)|give me (a|one) (sec|second|moment|minute)|let me (think|check|look)( about it| on that)?)( (a|one|just a) (sec|second|moment|minute))?( please)?( ara)?$/;
 /* "Give me an" (8:20 AM call, Dec 16): cut off before its last word, never an answer; a clear yes word still counts unless "but" follows it */
-const PARTIAL_RE = /\b(a|an|the|to|and|or|but|um|uh)$/; /* not "for her" or "with them": whole replies end that way */
+const PARTIAL_WORDS = "a|an|the|to|and|or|but|um|uh", PARTIAL_RE = new RegExp(`\\b(${PARTIAL_WORDS})$`); /* not "for her" or "with them": whole replies end that way */
 /* a decline: "I'll leave it for now" (8:20 AM call, Dec 16: a nudge re-asked after it) */
 const LEAVE_RE = /\b(leave it|leave that|not now|not right now|not today|maybe later|skip (it|that)|never ?mind|forget it|i'?ll pass|no thanks|not this time)\b/;
 /* words that mean the officer wants the call over, whatever was asked */
@@ -73,3 +73,42 @@ const REFUSE = {
 };
 // every other refusal: what Ara may say about it (toolReply adds it)
 const REFUSE_RULE = "Never tell the officer the app failed, broke or isn't finishing on its end: the app held this back on purpose. Say what's needed instead.";
+
+// ---- Final words only (plan v1.1 item 1, from Kip's xAI capture of Dec 16) ----
+// xAI sends ...transcription.completed again and again while the officer speaks, with status "in_progress", for the words so far; the final one
+// has no status and comes with input_audio_buffer.committed for the same item. Acting on the pieces undid Elena's interaction report on a bare
+// "Undo" (from "Undo declining Daniel Reyes") and took "Let's do" as a yes (Kip's runs, Dec 16). Pieces now only show as words so far; the turn
+// chain (officerSaid in voice.js) runs once, on the final words. An engine that sends no commit (Gemini, OpenAI's adapter) has every one final.
+const UNFINISHED_RE = new RegExp(`\\b(${PARTIAL_WORDS}|about|of|with|from|my|your|because)$`); /* PARTIAL_RE plus words a whole reply never ends on (not "on", "in", "for": "turn hands free on", "log it in") */
+const UNFINISHED_MS = 2500, MORE_WORDS_MS = 8000, FOLLOW_ON_MS = 1500, EARLY_FINAL_MS = 1500;
+function wordsCommitted(e) {
+  if (!e.item_id) return;
+  G.sawCommit = true; (G.committed = (G.committed || []).slice(-19)).push(e.item_id);
+  if ((G.earlyFinals || {})[e.item_id]) releaseEarly(e.item_id); }
+// "piece": the words so far; "early": final words before their commit (held for it); "final"
+function transcriptKind(e) {
+  if (e.status === "in_progress") return "piece";
+  return G.sawCommit && e.item_id && !(G.committed || []).includes(e.item_id) ? "early" : "final"; }
+function holdEarly(e) { /* one per item: two short replies can both come before their commits */
+  const id = e.item_id; (G.earlyFinals = G.earlyFinals || {})[id] = { e, timer: setTimeout(() => { if (G.live && G.earlyFinals[id]) { (G.committed = G.committed || []).push(id); releaseEarly(id); } }, EARLY_FINAL_MS) }; }
+function releaseEarly(id) { const h = G.earlyFinals[id]; delete G.earlyFinals[id]; clearTimeout(h.timer); onEvent(h.e); }
+// final words that stop mid-sentence ("Please save the note. About", Kip's capture, with "And mention the scholarship program." 2 s later)
+const unfinished = (text) => !/[.?!]["')]?\s*$/.test(String(text).trim()) && UNFINISHED_RE.test(turnText(text));
+function holdUnfinished(text, itemId) {
+  G.heldTurn = { text, itemId, at: Date.now() }; dropReply("the officer stopped mid-sentence");
+  act("step", `Unfinished words ("${text.slice(-60)}"): waiting for the rest before anything is done`); heldWait(UNFINISHED_MS); }
+function heldWait(ms) { clearTimeout(G.heldTimer); G.heldTimer = setTimeout(heldRelease, ms); }
+// nothing more came: the words are taken as they are, and Ara asks the officer to go on unless the app took them
+function heldRelease() {
+  const h = G.heldTurn; G.heldTurn = null; if (!h || !G.live) return;
+  act("step", "No more words came after the unfinished ones");
+  if (!officerSaid(h.text, h.itemId)) guide(`The officer stopped mid-sentence ("${h.text}"). Say only: "Go on?"`); }
+// the words to act on: unfinished words held before are joined to these
+function joinHeld(text) {
+  const h = G.heldTurn; if (!h) return text;
+  G.heldTurn = null; clearTimeout(G.heldTimer); act("step", "The rest of the sentence came: both parts are read as one"); return `${h.text} ${text}`; }
+function dropReply(why, started) { if (!(started || araIs("generating", "playing")) || G.forced) return; /* an open reply ("busy" has none) */ send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why})`); }
+// on speech_started: held words wait for these; Ara's unheard reply to the words just before is dropped, and she answers both parts together
+function moreWords() {
+  if (G.heldTurn) heldWait(MORE_WORDS_MS);
+  else if (G.lastFinalAt && Date.now() - G.lastFinalAt < FOLLOW_ON_MS && !G.respTool && !G.respAsked && heardResp() !== G.respSeq) dropReply("the officer went on speaking: she answers both parts together"); }

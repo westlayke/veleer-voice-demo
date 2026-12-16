@@ -622,12 +622,35 @@ function undoOffer(text) {
   s.offered = { heardN: G.heardN || 0 }; act("step", `A change of mind right after the save ("${String(text).slice(0, 50)}"): Ara offers the undo`);
   const g = `The form was saved a moment ago, and the officer's words ("${String(text).trim()}") sound like a change of mind. Ask exactly: "${UNDO_Q}"`; sayWatch(UNDO_Q, g); guide(g); return true;
 }
+// "undo" more than UNDO_DIRECT_MS after the save: Ara names the save and asks first (Kip's runs, Dec 16)
+const UNDO_DIRECT_MS = 60000;
+const SAVED_NAMES = { contact: "the new contact", interaction: "the interaction report", meeting: "the meeting", task: "the task", opportunity: "the new opportunity", plan: "the planned ask",
+  ask: "the ask", response: "the response", pledge: "the pledge", cultivate: "the Cultivation decision", note: "the note", participant: "the participant", stageBack: "the stage-back request",
+  closeLost: "the close as lost", assign: "the assignment decision", gift: "the gift", payment: "the gift" };
+function savedName(s) { const c = s.ids && s.ids.contactId != null && contactById(s.ids.contactId); return (SAVED_NAMES[s.action] || "the last save") + (c ? ` for ${nameOf(c)}` : ""); }
+function undoAsk(s) {
+  const mins = Math.max(1, Math.round((Date.now() - s.at) / 60000)), q = `The last save was ${savedName(s)}, ${mins === 1 ? "a minute" : mins + " minutes"} ago. Do you want me to undo that, yes or no?`;
+  s.offered = { heardN: G.heardN || 0, confirm: true }; act("step", `Undo asked for ${mins} min after the save: Ara names it and asks first`);
+  const g = `The officer said "undo". Ask exactly: "${q}"`; sayWatch(q, g); return g; }
+// the "undo" command on a hands-free save: at once within UNDO_DIRECT_MS, naming it; later Ara names it and asks first (the "Undo" of Dec 16 took
+// Elena's report from 2.5 min before, unnamed). The state before the undo is kept for "put it back" until anything else is saved.
+function undoLastSave(s) {
+  if (Date.now() - s.at > UNDO_DIRECT_MS && !s.confirmed) return undoAsk(s);
+  G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr");
+  G.lastUndo.after = S.history[0]; G.lastUndo.at = Date.now(); /* put back only while the undo is the last change (putBack) */
+  return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?` }; }
+function putBack(text) {
+  const u = G.lastUndo, stale = u && (S.history[0] !== u.after || Date.now() - u.at > 5 * 60e3); /* anything recorded since would be lost with the snapshot */
+  if (!u || V || stale) return `The officer said "${text}", but there is no undone save to put back${V ? " while a form is open" : stale ? " (something else changed since the undo)" : ""}. Say so in one short sentence.`;
+  G.lastUndo = null; S = JSON.parse(u.snap); log(`Put back after the undo: ${u.save.said}`, u.save.ids); save(); render(); if (u.line) (G.saves = G.saves || []).push(u.line);
+  G.lastSave = { ...u.save, at: Date.now(), offered: null, confirmed: false };
+  return `The officer asked to put back the save they undid. The app put back ${savedName(u.save)}; it is saved again. Say so in one short sentence, then ask what they'd like to do.`; }
 // the officer's answer to the undo offer: yes undoes the save, no keeps it
 function undoAnswer(text) {
   const s = G.lastSave, o = s && s.offered; if (!o || o.done || (G.heardN || 0) <= o.heardN || (G.lastHeard && G.lastHeard.repeat)) return false;
   if (!/do you want me to undo that, yes or no\?\s*$/i.test(String(G.lastBot || "").trim())) return false; /* only an answer after Ara asked it */
   const a = followAnswer(text); if (!a) return false; o.done = true;
-  if (a === "yes") { act("step", "The officer said yes to the undo offer"); voiceCommand("undo"); return true; }
+  if (a === "yes") { act("step", "The officer said yes to the undo offer"); s.confirmed = true; stopPlayback(); const say = undoLastSave(s); forceSay(say.force); return true; }
   act("step", "The officer said no to the undo offer: the save stands"); guide(`The officer said "${String(text).trim()}": the save stands. Say so in a few words, then ask what they'd like to do.`); return true;
 }
 // after a save, the read-back that was still waiting to play (a slow line) is dropped, and Ara's late telling of it is cut when it comes

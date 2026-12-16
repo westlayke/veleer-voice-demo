@@ -1,0 +1,797 @@
+[
+ {
+  "t": 1797438198.889,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438198.89,
+  "type": "conversation.item.added",
+  "item_id": "9ca47300-50c5-49a5-9316-11ec137df2a9",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438198.955,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438200.521771,
+  "type": "--- LINE 1 (one continuous sentence)"
+ },
+ {
+  "t": 1797438203.334,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438204.055,
+  "type": "conversation.item.added",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": "user",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438204.055,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I"
+ },
+ {
+  "t": 1797438204.058,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I"
+ },
+ {
+  "t": 1797438205.067,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana"
+ },
+ {
+  "t": 1797438205.068,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana"
+ },
+ {
+  "t": 1797438205.862,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438205.983,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438206.628,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the"
+ },
+ {
+  "t": 1797438206.628,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the"
+ },
+ {
+  "t": 1797438207.653,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho Donor"
+ },
+ {
+  "t": 1797438207.653,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho Donor"
+ },
+ {
+  "t": 1797438208.677,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday."
+ },
+ {
+  "t": 1797438208.677,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday."
+ },
+ {
+  "t": 1797438209.113,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438209.426,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438210.036,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said"
+ },
+ {
+  "t": 1797438210.036,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said"
+ },
+ {
+  "t": 1797438211.062,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested"
+ },
+ {
+  "t": 1797438211.062,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested"
+ },
+ {
+  "t": 1797438212.125,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the"
+ },
+ {
+  "t": 1797438212.125,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the"
+ },
+ {
+  "t": 1797438213.142,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the scholarship program"
+ },
+ {
+  "t": 1797438213.142,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the scholarship program"
+ },
+ {
+  "t": 1797438214.153,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the scholarship program next"
+ },
+ {
+  "t": 1797438214.153,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the scholarship program next"
+ },
+ {
+  "t": 1797438214.646,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438215.41,
+  "type": "input_audio_buffer.committed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438215.41,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "1a44101d-2ebe-4146-8282-477fc670ad19",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "I met Dana Whitfield at the Idaho donor breakfast last Tuesday, and she said she is interested in funding the scholarship program next spring."
+ },
+ {
+  "t": 1797438215.41,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438215.41,
+  "type": "conversation.item.added",
+  "item_id": "7cc9b266-ff90-45ec-9b42-c00d09f0a5aa",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438216.948,
+  "type": "conversation.item.added",
+  "item_id": "7cc9b266-ff90-45ec-9b42-c00d09f0a5aa-call-f9f03e91-6112-4053-a8ee-648deb84b769",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438216.955,
+  "type": "conversation.item.added",
+  "item_id": "7cc9b266-ff90-45ec-9b42-c00d09f0a5aa-call-51527fd0-8439-40da-bb9a-36ec2dcdea01",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438217.041,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438217.042,
+  "type": "conversation.item.added",
+  "item_id": "7be7c73f-afcd-47c8-a50f-87af4face500",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438217.042,
+  "type": "conversation.item.added",
+  "item_id": "584033ae-3073-4e36-962e-f41ef4f8c9c9",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438217.112,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438217.561,
+  "type": "conversation.item.added",
+  "item_id": "d172902a-bc2e-4798-917f-0945b97ecb83",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438218.349,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438220.010133,
+  "type": "--- LINE 2 (two halves with a 0.8 second pause)"
+ },
+ {
+  "t": 1797438222.681,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438222.809,
+  "type": "conversation.item.added",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": "user",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438222.809,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "Please save"
+ },
+ {
+  "t": 1797438222.809,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "Please save"
+ },
+ {
+  "t": 1797438222.868,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438223.021,
+  "type": "conversation.item.added",
+  "item_id": "1bc8aa82-cb7e-46d2-9dea-36c40d035bdf",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438223.148,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438223.441,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438224.278,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438224.278,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438224.638,
+  "type": "input_audio_buffer.committed",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438224.638,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "053a536e-e648-4641-876d-c404f0dc85a6",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "Please save the note. About"
+ },
+ {
+  "t": 1797438224.638,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438224.638,
+  "type": "conversation.item.added",
+  "item_id": "42b6973c-9508-42e8-8e33-922864479355",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438225.816,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438226.818,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438226.971,
+  "type": "conversation.item.added",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": null,
+  "role": "user",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438226.982,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "And mention"
+ },
+ {
+  "t": 1797438226.983,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "And mention"
+ },
+ {
+  "t": 1797438227.965,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "And mention the scholarship"
+ },
+ {
+  "t": 1797438227.966,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "And mention the scholarship"
+ },
+ {
+  "t": 1797438228.723,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438230.121,
+  "type": "input_audio_buffer.committed",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438230.121,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "05dd4f85-b7e4-40a1-8b6b-02de9ef8ce82",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "And mention the scholarship program."
+ },
+ {
+  "t": 1797438230.121,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438230.121,
+  "type": "conversation.item.added",
+  "item_id": "83e1a76d-6ff8-4c1c-8796-bccf70eeb612",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438230.379,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438231.892586,
+  "type": "--- LINE 3 (short yes)"
+ },
+ {
+  "t": 1797438233.661,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438233.661,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438233.901,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438234.63,
+  "type": "conversation.item.added",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": "user",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438234.63,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "No, that's all for now."
+ },
+ {
+  "t": 1797438234.63,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "No, that's all for now."
+ },
+ {
+  "t": 1797438235.024,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438235.222,
+  "type": "input_audio_buffer.speech_started",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438235.848,
+  "type": "conversation.item.input_audio_transcription.updated",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "No, that's all for now. Goodbye."
+ },
+ {
+  "t": 1797438235.848,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": "in_progress",
+  "role": null,
+  "resp": null,
+  "text": "No, that's all for now. Goodbye."
+ },
+ {
+  "t": 1797438235.926,
+  "type": "input_audio_buffer.speech_stopped",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438236.387,
+  "type": "input_audio_buffer.committed",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438236.387,
+  "type": "conversation.item.input_audio_transcription.completed",
+  "item_id": "cfa086b0-7676-4eca-9133-44ef69184027",
+  "status": "(none)",
+  "role": null,
+  "resp": null,
+  "text": "No, that's all for now. Goodbye."
+ },
+ {
+  "t": 1797438236.387,
+  "type": "response.created",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "in_progress",
+  "text": null
+ },
+ {
+  "t": 1797438236.387,
+  "type": "conversation.item.added",
+  "item_id": "b7caa4f2-cde1-4e6f-b7fd-d77710554475",
+  "status": null,
+  "role": "assistant",
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438236.735,
+  "type": "conversation.item.added",
+  "item_id": "b7caa4f2-cde1-4e6f-b7fd-d77710554475-call-57cc4bce-6d80-4f55-9828-7b89e7811d35",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ },
+ {
+  "t": 1797438236.737,
+  "type": "response.done",
+  "item_id": null,
+  "status": null,
+  "role": null,
+  "resp": "completed",
+  "text": null
+ },
+ {
+  "t": 1797438236.805,
+  "type": "conversation.item.added",
+  "item_id": "39dedae1-73e8-4fda-8f70-6501aab725d9",
+  "status": null,
+  "role": null,
+  "resp": null,
+  "text": null
+ }
+]

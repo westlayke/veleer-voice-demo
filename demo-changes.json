@@ -2,6 +2,20 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 12:29 PM",
+      "change": "Preview: the app acts only on the officer's final words. xAI's in-progress transcript pieces now only update the caption; the turn chain and the log row come once per sentence (a bare \"Undo\" piece of \"Undo declining Daniel Reyes\" undid Elena's saved report). Words that stop mid-sentence (\"Please save the note. About\") wait for the rest and are read as one sentence; with nothing more, Ara asks \"Go on?\". Ara's reply to unfinished words, and any tool call in it, is dropped. Undo now names the save (\"Undone: the task for Ruth Abernathy.\"); more than a minute after the save, Ara names it and asks first; \"put it back\" restores an undone save while nothing else has changed. New checks replay Kip's raw xAI capture.",
+      "area": "Voice",
+      "requestedBy": "Kip (Carverhill's tester), agreed with Claude under Carverhill's agreement rule (Dec 16, 12:01 PM)",
+      "why": "Voice fix plan v1.1 item 1: Kip's preview runs on Dec 16 lost a saved interaction report to a partial \"Undo\", and took \"Let's do\" and \"And mention\" as yeses."
+    },
+    {
+      "date": "Dec 16, 12:23 PM",
+      "change": "Decision (not yet built): plan v1.1 item 4, option A. After the officer talks over the read-back, the app replays only the part that was cut off, then asks for the yes again. Follows items 1 to 3.",
+      "area": "Voice",
+      "requestedBy": "Carverhill (approved Dec 16, 12:23 PM ET, relayed by Kip)",
+      "why": "Item 4 touches the Nov 1 \"Ara asks\" rule, so it was Carverhill's decision; it had wrongly been noted under the Kip agreement rule."
+    },
+    {
       "date": "Dec 16, 10:42 AM",
       "change": "Preview: Reopen… in an opportunity's Actions menu undoes Closed Lost: the opportunity goes back to the stage it closed at, with the tasks and planned asks the close ended; if a declined answer closed it, the ask waits for its answer again at Ask Made, so Record the response can be done again. Needs a reason; History keeps both. Greyed unless the opportunity is Closed Lost and the investor has no other open opportunity. Record the ask and Record the response: a reason declined that is only an amount is refused (choose Countered instead), and a tapped Declined asks for one more tap on Close as lost.",
       "area": "Opportunities",

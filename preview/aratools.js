@@ -316,6 +316,8 @@ function onTool(callId, name, args, held) {
   busy(); G.respTool = true; G.toolHeardN = G.heardN || 0;
   const nd = checkNow("nudge"); if (nd) { act("step", `Ara called ${name} on ask ${nd.tries} of ${TOOL_ASKS} (${Math.round((Date.now() - nd.at) / 100) / 10} s after the first)`); checkEnd("the tool was called", "nudge"); }
   if (!callId || G.handled.has(callId)) return;
+  if (G.heldTurn) { G.handled.add(callId); act("step", `${name} while the officer's sentence was unfinished: nothing done`); /* turns.js holdUnfinished */
+    toolReply(callId, { ok: false, error: "The officer hasn't finished the sentence. Nothing was done; wait for the rest." }, false); return; }
   // the engine's transcript of the officer's last turn is still to come (speech ended, no transcript yet): the call waits for it, up to
   // HEARD_WAIT_MS, so the evidence rule judges the fields against what the officer just said (OpenAI sends the call first)
   if (!held && G.heardWait && (G.heardN || 0) <= G.heardWait.n && Date.now() - G.heardWait.at < HEARD_WAIT_MS) {
