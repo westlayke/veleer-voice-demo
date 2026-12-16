@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 5:22 PM ET: the "Scripted line (5:59 PM call)" check fixed (test only, no app change)
+
+- It failed on and off since Oct 29. Cause: between step 2 and step 3 the app was still waiting on Ara's reply to the handed-over line, and the test gave no sound for it, so the quiet clock rightly said "Ara's taking a moment." in the 300 ms gap on some runs.
+- The check now marks Ara's handed-over line as heard, and step 3 sends a second of her sound every second, as on a real line. It passes 6 of 6 on its first try. The full suite has no known flaky checks left.
+
 ## Dec 16, 5:00 PM ET: the "undo line once per call" check fixed (test only, no app change)
 
 - It failed on every run this afternoon, on older builds too. Cause: in the check, Ara's save_form came in the same instant as the officer's "Yes, save it.", so the fake voice service answered the tool call before the app's scripted save line. The line then waited out its 8 s check, and the second save line queued behind it. On a real line the service plays the scripted line first, and the 8 s check recovers it anyway.
