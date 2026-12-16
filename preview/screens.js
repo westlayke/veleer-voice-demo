@@ -895,7 +895,8 @@ function oppActions(btn) {
   const form = (label, act, ok = fits(act)) => [label, () => openForm(act, c.id, o.id), !(open && ok)], later = (label, ok) => [label, () => notYet(label.replace(/…$/, "")), !ok];
   popMenu(btn, `Actions for ${o.name}`, [form("Add ask", "plan"), form("Record pledge", "pledge"), form("Record gift", "gift"), null,
     ...activityItems(btn, c, o, !open) /* a note also goes on a closed opportunity */, form("Add participant", "participant", true), null,
-    form("Move stage back…", "stageBack", STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning") && !backWaits(o)), form("Close as lost…", "closeLost", true), later("New opportunity from this one", o.stage === "Closed")]);
+    form("Move stage back…", "stageBack", STAGES.indexOf(o.stage) >= STAGES.indexOf("Ask Planning") && !backWaits(o)), form("Close as lost…", "closeLost", true),
+    ["Reopen…", () => openForm("reopen", c.id, o.id), o.closed !== "Lost" || !!openOpp(c.id)] /* the same test as resolveTarget's reopen */, later("New opportunity from this one", o.stage === "Closed")]);
 }
 const taskWhere = (t) => { const o = t.oppId && oppById(t.oppId); return o ? o.name : nameOf(contactById(t.contactId)); };
 /* ---------- task statuses: To do, In progress, Waiting, Done (SpiceCRM: Not Started, In Progress, Pending Input, Completed) ---------- */

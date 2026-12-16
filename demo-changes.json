@@ -2,6 +2,13 @@
   "note": "Changes to the Citizens VCRM demo, newest first, from the demo's change log. Dates are when each change was made on the preview; most went live the same day.",
   "changes": [
     {
+      "date": "Dec 16, 10:42 AM",
+      "change": "Preview: Reopen… in an opportunity's Actions menu undoes Closed Lost: the opportunity goes back to the stage it closed at, with the tasks and planned asks the close ended; if a declined answer closed it, the ask waits for its answer again at Ask Made, so Record the response can be done again. Needs a reason; History keeps both. Greyed unless the opportunity is Closed Lost and the investor has no other open opportunity. Record the ask and Record the response: a reason declined that is only an amount is refused (choose Countered instead), and a tapped Declined asks for one more tap on Close as lost.",
+      "area": "Opportunities",
+      "requestedBy": "Carverhill",
+      "why": "Carverhill, Dec 16: \"Implement reopen\", then \"Actually build both\", after Bug 9 (Tiffany picked Declined for Ken Ito's counter and typed 20000 as the reason, so it closed as lost with no way back)."
+    },
+    {
       "date": "Dec 16, 10:30 AM",
       "change": "Preview: one turn interpreter (preview/turns.js) reads the officer's words for every question: yes, no, end the call, hold on, a correction, a side question, or cut off mid-sentence. Every yes-or-no reader uses it (the read-back, the hang-up and end-the-call questions, the next step, the follow-up task, the undo offer, the open question). Fixes: \"Give me an\" is no longer a yes to hanging up; \"You already saved it.\" is no longer a yes to hearing what's next; \"I'll leave it for now\" is a no, so Ara isn't nudged into opening the form; \"Nothing else. Thanks.\" ends the call; \"Hold on\" pauses the hang-up question and the form's re-ask for a minute and keeps the read-back open. Talking over Ara's line is logged as an \"Interruption:\" row with its kind and how much of her line was left. Refusals: an unclear answer to the read-back gets the app's line \"Should I save it, or change something?\", a save that fails says what's missing, a save before any answer is silent, and every other refusal tells Ara never to say the app failed.",
       "area": "Voice",

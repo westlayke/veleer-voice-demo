@@ -508,15 +508,15 @@ test("Opportunity Actions menu (Carverhill, Dec 11): the previous design's list,
   await signIn(p);
   const items = async (last) => { await p.evaluate((l) => { const d = window.__demo.state, c = d.contacts.find(x => x.last === l); d.sel.opp = d.opps.find(o => o.contactId === c.id).id; go("opp"); }, last); await p.waitForTimeout(300);
     await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); return p.$$eval(".cmpop [data-pm]", bs => bs.map(b => (b.disabled ? "-" : "") + b.textContent.trim())); };
-  const ALL = "Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|New opportunity from this one";
+  const ALL = "Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|Reopen…|New opportunity from this one";
   let t = await items("Ito");
   ok(t.map(x => x.replace(/^-/, "")).join("|") === ALL, "the menu isn't the previous design's list: " + t.join("|"));
-  ok(t.join("|") === "-Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|-New opportunity from this one", "Ask Made awaiting: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|Record pledge|Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|Move stage back…|Close as lost…|-Reopen…|-New opportunity from this one", "Ask Made awaiting: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Add task")'); await p.waitForTimeout(300);
   ok(await p.isVisible('#overlay h3:has-text("New task")'), "Add task did not open the task form");
   await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
   t = await items("Okafor");
-  ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|-Move stage back…|Close as lost…|-New opportunity from this one", "Qualification: " + t.join("|"));
+  ok(t.join("|") === "-Add ask|-Record pledge|-Record gift|Log call|Log meeting|Add task|Add note|Send email|Add participant|-Move stage back…|Close as lost…|-Reopen…|-New opportunity from this one", "Qualification: " + t.join("|"));
   await p.tap('.cmpop [data-pm]:has-text("Close as lost")'); await p.waitForTimeout(250);
   ok(await p.isVisible('#overlay h3:has-text("Close as lost")'), "Close as lost didn't open its form"); await p.tap("#overlay [data-act=close]"); await p.waitForTimeout(200);
   await p.tap("main [data-oppactions]"); await p.waitForTimeout(200); await p.tap('.cmpop [data-pm]:has-text("Record gift")', { force: true }); await p.waitForTimeout(200);
