@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 12:41 PM ET: adding you to the project
+
+Carverhill asked how to add you to the project. It's private to him, so as far as Claude can tell he can't add members as things stand; if his plan allows sharing, that would be in Project settings. Until then, this file is the route.
+
 ## Dec 16, 12:41 PM ET: how these updates reach you
 
 Carverhill asked for these updates to reach you as they happen. Claude can only post in his project, so this file is pushed right after each message there. His project is private, so this file is the real-time route. Your requests are logged as "Kip (via Carverhill's account)".
