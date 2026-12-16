@@ -51,13 +51,9 @@ const HF_YES = /\b(yes|yeah|yep|yup|ya|correct|right|sure|save|go ahead|do it|co
 const HF_NO = /^(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b|\b(don't|dont|do not|not|never) (save|do it|go ahead)|\b(not yet|hold on|hang on|wait a|change|wrong|incorrect|isn't right|not right|that's off|fix)\b/;
 // the app asked its own yes/no question: a short reply (4 words or fewer) that isn't a no, a question or a command counts as yes, whatever the
 // words ("looks good", "lock it in", "it was") (Oct 29 phrase-list review: a yes list always misses the next phrasing)
-const appYes = (text) => { const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
-  if (/\?\s*$/.test(String(text)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || (typeof HEARD_WORDS !== "undefined" && HEARD_WORDS.test(String(text)))) return false; /* a question is never a yes: "Are you there?" saved a gift (6:23 PM call, Oct 29); nor is "Actually, Ara", the start of a change of mind (Tiffany, Nov 29) */
-  if (hfYes(t)) return true;
-  if (namesField(t)) return false; /* "The amount": what to change, not a yes */
-  if (!t || t.split(" ").length > 4 || HF_NO.test(t) || /^(no|nope|nah|not|never|don't|dont|what|which|how|why|when|where|who|say|repeat|undo|cancel|wait|hold|hang|stop|skip|back|change|hmm|um|uh|huh|pardon|sorry)\b/.test(t) || /\b(no|not|don't|dont|wrong|change|undo|cancel|wait|again|driving|parked|drive|hands|free|bug|help|goodbye|bye)\b/.test(t)) return false; /* "I'm driving" is a switch, not a yes */
-  return true; };
-const hfYes = (text) => { const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); return HF_YES.test(t) && !HF_NO.test(t); };
+const appYes = (text) => readTurn(text) === "yes"; /* the turn interpreter's yes (turns.js): one rule for every question */
+const turnText = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); /* lower case, letters only: the form every word list reads */
+const hfYes = (text) => { const t = turnText(text); return HF_YES.test(t) && !HF_NO.test(t); };
 const YES_WORDS = /\b(yes|yeah|yep|sure|ok|okay|fine|allowed|permitted|go ahead|of course|absolutely)\b/, NO_WORDS = /^(no|nope|nah|not)\b|\b(don't|do not|not ok|not okay|shouldn't|can't)\b/;
 // a reply that names a field of the open form ("The amount", "the date") is the officer saying what to change, never a yes (5:08 PM call, Oct 31:
 // "The amount" after "No, to change something" saved a $3 ask)

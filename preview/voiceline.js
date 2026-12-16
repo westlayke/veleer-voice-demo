@@ -175,7 +175,7 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
   // the officer is talking but the voice service hasn't heard anything: the line may have stalled without closing (seen Oct 24 in a dead spot)
   const talking = G.speechSince && Date.now() - G.speechSince > STALL_MS && Date.now() - (G.lastMsg || 0) > STALL_MS;
   const since = Date.now() - (G.lastAct || Date.now());
-  const quiet = since >= idleAskMs() && (Date.now() - (G.loudAt || 0) >= idleAskMs() || since >= NOISE_CAP_MS) && !G.turnOpen; /* the question comes IDLE_ASK_BEFORE_MS before the limit (Oct 30) */ /* never a goodbye while the officer's words are unanswered (turnWatch reconnects instead) */ // sound on the mic counts as talking, but not for more than a minute (road noise)
+  const quiet = !holding() && since >= idleAskMs() && (Date.now() - (G.loudAt || 0) >= idleAskMs() || since >= NOISE_CAP_MS) && !G.turnOpen; /* the question comes IDLE_ASK_BEFORE_MS before the limit (Oct 30) */ /* never a goodbye while the officer's words are unanswered (turnWatch reconnects instead) */ // sound on the mic counts as talking, but not for more than a minute (road noise)
   formReask(since);
   if (!talking && !quiet) return;
   smSend("TEST_START"); const ln = lineN();
@@ -188,7 +188,7 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
 // With a form open, quiet for FORM_REASK_MS and nothing awaited: Ara is asked to put the pending question again, in her own words; the app says
 // nothing itself (Carverhill, Oct 30 6:06 PM: "don't want the app to do the re-ask"). Once per quiet spell; the hang-up question still comes at 50 s.
 function formReask(since) {
-  if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
+  if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || holding() || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
   if (since < FORM_REASK_MS || !(Date.now() - (G.loudAt || 0) >= FORM_REASK_MS || since >= NOISE_CAP_MS) || G.formReaskAt > (G.lastAct || 0)) return;
   const fp = formPosition(); if (!fp || !fp.ask) return; G.formReaskAt = Date.now();
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
@@ -207,7 +207,7 @@ function idleStart() {
 // the officer's answer to HANGUP_Q (from the transcript): a yes ends the call with the goodbye; anything else was already a call-off (speech_started)
 function idleAnswer(text) {
   if (!G.idleAsked || Date.now() - G.idleAsked > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
-  const yes = typeof appYes === "function" && appYes(text); G.idleAsked = 0;
+  const yes = readTurn(text, "hangup") === "yes"; G.idleAsked = 0;
   if (yes) { idleGoodbye(`the officer said yes ("${String(text).slice(0, 40)}")`); return true; }
   act("step", `The officer answered the hang-up question with other words: the call carries on`); return false;
 }
@@ -215,7 +215,7 @@ function idleAnswer(text) {
 function endAnswer(text) {
   if (!G.endAsked || Date.now() - G.endAsked.at > END_ASK_MS || G.goodbye) return false;
   if (!((G.heardN || 0) > G.endAsked.n) || (G.lastHeard && G.lastHeard.repeat && (G.lastBotAt || 0) < G.endAsked.at)) return false; /* the words that brought the hang-up call land again 2-3 times before Ara's question: not an answer */
-  const yes = (typeof appYes === "function" && appYes(text)) || END_WORDS.test(String(text).toLowerCase().replace(/[’‘]/g, "'")); G.endAsked = 0;
+  const yes = readTurn(text, "end") === "yes"; G.endAsked = 0;
   if (yes) { checkEnd("", "sayWatch"); idleGoodbye(`the officer said yes to ending the call ("${String(text).slice(0, 40)}")`); return true; }
   act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
 }

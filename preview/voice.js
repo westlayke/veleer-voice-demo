@@ -66,7 +66,7 @@ function officerResponse() {
 }
 // the last few officer lines, newest last, and the line Ara said just before the officer's latest
 /* the officer's own words about ending the call; the ambiguous ones only as the whole end of a line ("that's it" also skips an optional field, "I'm done with this contact" is a cancel) */
-const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?(,? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?)[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
+const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?([,.!]? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?|nothing else[,.!]? (thanks|thank you))[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
 function araLines(n = 3) { return (G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-n).map(l => l.replace(/^[^:]+: /, "")).join(" "); } /* Ara's last n lines, whoever spoke between them */
 function officerLines(n = 4) { return (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-n).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
 function askedBefore(n = 1) { const r = G.recent || [];
@@ -1040,6 +1040,7 @@ function onEvent(e) {
     smSend("WORDS", { text: e.transcript });
     act("user", e.transcript);
     recent("Officer", e.transcript);
+    turnHeard(e.transcript); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
     const took = (typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript)) || (typeof undoAnswer === "function" && undoAnswer(e.transcript))
       || (typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) || voiceCommand(e.transcript) || (typeof undoOffer === "function" && undoOffer(e.transcript));
     if (!took && typeof nextStepNo === "function") nextStepNo(e.transcript);
@@ -1061,7 +1062,7 @@ function onEvent(e) {
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
   else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…"; G.lastSpeechStop = Date.now();
@@ -1246,6 +1247,7 @@ function toolCheck(r) {
   let kind = "", guide = "";
   const acted = (G.heardN || 0) <= (G.toolHeardN || 0); /* a tool call already answered the officer's last words (Patient Pat: "In person." was filled, then Ara's "Okay." to the app's guidance drew three asks) */
   if (acted) return;
+  const declined = heard ? readTurn(heard) : ""; if (["no", "hold", "partial"].includes(declined)) return; /* "I'll leave it for now" (8:20 AM call, Dec 16): nothing to nudge */
   if (!V && heard && (PROMISE_RE.test(G.bot) || FORM_REQ_RE.test(heard) && !NOT_ANSWER_RE.test(heard))) { kind = "open the form"; /* her own promise counts even after a bare yes (Patient Pat: "Sure, let's add that." to the next-step yes, no tool) */
     guide = (PROMISE_RE.test(G.bot) ? `Your reply ("${G.bot.slice(0, 120)}") promised a form but had no tool call` : `The officer asked for a form ("${heard.slice(0, 120)}") and your last reply had no tool call`) + `, so nothing opened on the screen. Call that form's tool now, with whatever fields you have (none is fine); the app then asks the first question. Say nothing else.`; }
   else if (V && V.fromVoice && !formIs("optional") && heard && !NOT_ANSWER_RE.test(heard) && !hfYes(heard) && !/\?\s*$/.test(G.bot) && heard.split(/\s+/).length <= 40) { const tl = TOOLS.find(x => x.action === V.action); if (!tl) return; kind = "fill the form";
@@ -1267,7 +1269,8 @@ const ESCAPE = "If you can't do what this asks, tell the officer in one short se
 function toolReply(callId, out, speak = true) {
   const { say, status, instructions, ask_exactly, read_back, keep, ...data } = out || {}; /* keep: a line that stays scripted whichever way the scripted-lines setting goes (a save line) */
   if (ask_exactly) data.asked = ask_exactly; if (read_back) data.read_back = read_back;
-  if (data.ok === false && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
+  if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
+  if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
   if (data.ok === false) G.toolRefusedSeq = G.respSeq; /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(data) } });
   const line = ask_exactly || read_back;

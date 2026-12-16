@@ -10,7 +10,7 @@ const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is i
 // the officer's answer to the suggested follow-up task: "yes" when a short answer that isn't a no (the rule every yes-or-no question uses), "no" on a no, else null (not answered yet)
 /* "Save it" after a save is still about that form, never a yes to the step offered after it (5:34 PM call, Oct 31; 3:47 PM call, Dec 13) */
 const stepAnswer = (t) => /\bsave\b/i.test(String(t)) ? null : followAnswer(t);
-const followAnswer = (last) => { if (!last) return null; const t = String(last).toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); if (/^(no|nope|nah)\b/.test(t) || (t.split(" ").length <= 8 && HF_NO.test(t))) return "no"; return appYes(last) ? "yes" : null; };
+const followAnswer = (last) => last ? turnYesNo(last) : null; /* the turn interpreter (turns.js) */
 const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
 const SUBST_Q = "Was it a substantive interaction, one that advanced the relationship, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
@@ -547,12 +547,13 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (c.askedByApp && c.step === "amount" && !amountAnswered(c)) { guardFired("save_form while the app asks its own amount check"); toolReply(callId, { ok: true, saved: false, already: true, note: "The app took the officer's yes and asked its own amount check; after their next yes it saves. Say nothing; wait for the officer." }, false); return; } /* hfYesHeard is ahead of this call */
   const heard = await hfHeardAfter(c.n);
   if (!V || G.saveCheck !== c) { toolReply(callId, { ok: false, saved: false, error: "The form changed while waiting. Nothing was saved. Read it back again and ask for a yes." }); return; }
-  if (!heard) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet. Wait for them to say yes, then call save_form with confirmed true." }); return; }
-  if (!hfYes(heard.text)) { c.n = G.heardN; toolReply(callId, { ok: false, saved: false, error: `Not saved: the officer said "${heard.text}", which isn't a clear yes. In one short sentence, ask whether to save it or what to change. If they then say yes, call save_form with confirmed true again (no new read-back needed).` }); return; }
+  if (!heard) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet. Say nothing; after their yes, call save_form with confirmed true." }, false); return; } /* say nothing (the refusal table's rule for a save before the answer) */
+  if (["hold", "partial"].includes(readTurn(heard.text))) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet (they asked you to wait, or were cut off). Say nothing; after their yes, call save_form with confirmed true." }, false); return; }
+  if (!hfYes(heard.text)) { c.n = G.heardN; toolReply(callId, { ok: false, saved: false, ask_exactly: REFUSE.unclear, error: `Not saved: the officer said "${heard.text}", which isn't a clear yes; the app asked whether to save it or change something. If they then say yes, call save_form with confirmed true again (no new read-back needed).` }); return; }
   const k2 = secondYes(); if (k2 && c.step === "read") { c.step = "amount"; c.n = G.heardN; paintCall();
     toolReply(callId, { ok: true, saved: false, read_back: `Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, next: "Money gets a second check; the app said read_back aloud. After the officer's yes, call save_form again with confirmed true." }); return; }
   const r = hfCommit();
-  if (!r.ok) { toolReply(callId, { ok: false, saved: false, error: `Not saved. ${r.err} Ask for what's missing in one short question, update the draft, then read it back again.` }); return; }
+  if (!r.ok) { toolReply(callId, { ok: false, saved: false, ask_exactly: REFUSE.notSaved(r.err), error: `Not saved: ${r.err} The app asked the officer; after their answer, update the draft, then read it back again.` }); return; }
   if (r.force) toolReply(callId, { ok: true, saved: true, said: "The app said the save and the next step itself; wait for the officer's answer.", ask_exactly: r.force, keep: true });
   else toolReply(callId, { ok: true, saved: true, say: r.say || `Say in a few words that it's saved, then ask "What's next?"` });
 }
@@ -588,13 +589,14 @@ function hfYesHeard(text) {
   const c = G.saveCheck; if (!V || !c || !G.hands) return false;
   // a no closes the read-back: nothing counts as a yes to it until the form is read back again (5:08 PM call, Oct 31: "No, to change something",
   // then "The amount" saved the $3 ask)
-  const tl = String(text).toLowerCase().trim();
-  if (HF_NO.test(tl.replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim()) || /^(no|nope|nah)\b/.test(tl)) { G.saveCheck = null; formBack(); paintCall(); act("step", `the officer's no ("${String(text).slice(0, 60)}") closed the read-back: the form is read back again before any yes saves it`); return false; }
+  const k = readTurn(text), t = turnText(text);
+  if (k === "no" || k === "correction" || /^(no|nope|nah)\b/.test(t) || (k !== "hold" && HF_NO.test(t))) { G.saveCheck = null; formBack(); paintCall(); act("step", `the officer's no ("${String(text).slice(0, 60)}") closed the read-back: the form is read back again before any yes saves it`); return false; }
   if (c.cutAt || (c.overQ && !hfYes(text))) { if (c.cutTold !== (c.cutAt || c.overQ)) { c.cutTold = c.cutAt || c.overQ;
       act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the officer talked over the read-back`);
       guide(`The officer talked over your read-back, so it isn't confirmed and nothing is saved. Answer what they said ("${String(text).trim()}"). If they still want the form as it is, ask exactly: "${SAVE_Q}"`); }
     return false; }
-  if (!appYes(text)) return false;
+  if (k === "hold" || k === "partial") { act("step", `"${String(text).slice(0, 40)}" isn't an answer (${k}): the read-back stays open`); return false; }
+  if (k !== "yes" && !(k === "end" && hfYes(text))) return false; /* "Yes, save it. Bye." saves */
   // a short reply that isn't a yes word counts only straight after the app's own question, with nothing from Ara in between
   if (!hfYes(text)) { const last = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ")) || "";
     if (!RB_Q.test(last)) { act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the read-back is no longer the last question`); return false; } }
@@ -605,7 +607,7 @@ function hfYesHeard(text) {
   const k2 = secondYes(); if (k2 && c.step === "read") { c.step = "amount"; c.n = G.heardN; c.askedByApp = true; c.askedAt = Date.now(); paintCall(); act("step", `the officer's yes to the ${title} read-back: the app checks the amount itself`);
     forceSay(`Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, undefined, undefined, 0, true); return true; }
   const r = hfCommit();
-  if (!r.ok) { act("step", `the officer's yes to the ${title} read-back, but it can't be saved: ${r.err}`); guide(`Not saved. ${r.err} Ask for what's missing in one short question, update the draft, then read it back again.`); return true; } /* the same guidance save_form gets; never spoken as is */
+  if (!r.ok) { act("step", `the officer's yes to the ${title} read-back, but it can't be saved: ${r.err}`); guide(`Not saved. Say exactly: "${REFUSE.notSaved(r.err)}" After their answer, update the draft, then read it back again.`); return true; } /* the same guidance save_form gets; never spoken as is */
   G.savedByWords = Date.now(); G.savedByWordsLine = r.force || ""; /* the spoken line only; r.say is guidance for Ara */ act("step", `the officer's yes to the read-back saved the ${title} form itself, from their words`);
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   if (r.force) forceSay(r.force, undefined, undefined, 0, true); else guide(r.say || `Say in a few words that it's saved, then ask "What's next?"`);

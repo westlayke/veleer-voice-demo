@@ -8,7 +8,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
   test("Root fixes, Dec 16 (A): a call that ended with a goodbye leaves nothing behind, so a yes to Ara's end-the-call question in the next call hangs up", async (p) => {
     await signIn(p); await live(p);
     for (const call of [1, 2]) {
-      await said(p, "Nothing else. Thanks."); await p.waitForTimeout(150); await ara(p, "stop_conversation", {}); await p.waitForTimeout(300);
+      await said(p, "Okay, I think that covers everything."); await p.waitForTimeout(150); await ara(p, "stop_conversation", {}); await p.waitForTimeout(300);
       await araSays(p, endQ); await p.waitForTimeout(200);
       await p.evaluate(() => { window.__noAutoForce = true; }); await said(p, "Yes."); await p.waitForTimeout(400);
       ok(await p.evaluate(() => G.goodbye && G.forced && /^Goodbye for now/.test(G.forced.text)), `call ${call}: the yes to "${endQ}" didn't bring the goodbye: ` + (await p.log()).slice(-300));
