@@ -439,6 +439,9 @@ function draftTool(callId, name, data) {
   if ((tool.action === "contact" || tool.action === "editContact") && data.permText === undefined) { const t = officerSaidTexting(); if (t !== null) { data.permText = t; vlog(`${name}: texting ${t ? "permitted" : "not permitted"}, from the officer's words`); } }
   if ((tool.action === "interaction" || tool.action === "ask") && !String(data.summary || "").trim() && !(V && V.action === tool.action && V.data && String(V.data.summary || "").trim())) {
     const t = officerSummary(); if (t) { data.summary = t; vlog(`${name}: summary taken from the officer's words`); } }
+  // the meeting type said in passing in a long sentence and left out by Ara (Kip's round 2, O3): this turn's words only, as an older line can be another meeting
+  if (ACTIONS[tool.action].fields.some(f => f.k === "meetingType") && !data.meetingType && !(V && V.action === tool.action)) { /* the words that asked for the form, not an answer to a later question ("Call her next week") */ const h = G.lastHeard, m = h && G.live && h.at >= speechAt() ? listMatch("meetingType", h.text).hits : [];
+    if (m.length === 1) { data.meetingType = m[0]; if (data._dropped) data._dropped = data._dropped.filter(x => !/type/i.test(x)); vlog(`${name}: meetingType ${m[0]}, from the officer's words`); } }
   if (tool.action === "ask" && !data.response && !(V && V.action === "ask" && V.data && V.data.response)) { const r = officerResponse(); if (r) { data.response = r; vlog(`${name}: response ${r}, from the officer's words`); } }
   // a next-step due date with no next step, on the meeting's own day or earlier, is the meeting date filed in the wrong place (seen Oct 24)
   if (tool.action === "interaction" && data.nextDue && !String(data.nextStep || "").trim() && !(V && V.data && String(V.data.nextStep || "").trim())) { const nd = normDate(data.nextDue);
@@ -484,6 +487,8 @@ function draftTool(callId, name, data) {
     A.fields.filter(f => f.type === "select" && !f.fixed && f.k !== "fund" && fieldBlank(f, d[f.k])).forEach(f => { const opts = (typeof f.opts === "function" ? f.opts(d) : f.opts || []).filter(o => String(o).length >= 3);
       const hit = opts.find(o => optionAnswered(String(o), lines.map(l => wordsForList(f.k, l)), asked)); if (hit === undefined) return;
       d[f.k] = hit; V.fromVoice.add(f.k); vlog(`${name}: ${f.k} filled by the app from the officer's answer: ${hit}`); act("step", `The app filled the ${optLabel(f)} from the officer's answer to the question just asked`); }); renderOverlay(); }
+  // whether it was substantive, said in passing in a long sentence (Kip's round 2, O3): taken, not asked
+  if (R.alwaysAsk === "substantive" && !V.askedSubst && !V.fromVoice.has("substantive")) { const v = substSaid(); if (v !== null) { d.substantive = v; V.fromVoice.add("substantive"); act("step", `substantive ${v}, from the officer's words`); renderOverlay(); } } /* in place: d is V.data for the rest of this call (hfSave's takeSubstantive rebuilds it) */
   const missingFields = A.fields.filter(f => ((f.req && shownWhen(f, d)) || condReq.has(f.k)) && !f.fixed && fieldBlank(f, d[f.k]));
   const missing = missingFields.map(f => f.k === "campaign" && d.fund ? `Campaign (${d.badCampaign ? d.badCampaign + " isn't a campaign for " + d.fund + "; " : ""}the entity, ${d.fund}, is already set; its campaign is ${campaignsFor(d.fund).join(" or ")})` : f.label);
   // what is already on the form (filled in by the app from earlier records, or said before), so Ara never asks for it again

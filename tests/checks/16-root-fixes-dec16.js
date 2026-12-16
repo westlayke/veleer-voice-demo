@@ -30,10 +30,8 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(faq.ok && /Move stage back is done by tapping[^.]*: in the opportunity's Actions menu/.test(JSON.stringify(faq.answers)), "the Process FAQ didn't give the tap-only answer for moving a stage back: " + JSON.stringify(faq).slice(0, 300));
     ok(/"my pipeline": show_list opportunities/.test(rules), "an overview of the officer's own pipeline still goes to the process tour");
     for (const [words, tool, args, re] of [
-      ["Decline this assignment. The reason is I don't know him and my portfolio is full.", "show_cultivation_decision", { contact_name: "Daniel Reyes", decision: "Defer", reason: "I don't know him" }, /Accept or decline an assigned opportunity is done by tapping[^.]*: in the Accept or Decline panel at the top of the opportunity/],
-      ["Add a note to Ken Ito's opportunity.", "show_opportunity_draft", { contact_name: "Ken Ito", notes: "" }, /Add note is done by tapping[^.]*: in the opportunity.s Actions menu/],
       ["Add participant Mae Ito to this opportunity as a household member.", "show_ask_plan_edit_draft", { contact_name: "Ken Ito", participants: "Mae Ito (household member)" }, /Add participant is done by tapping/],
-      ["Close Elena Vasquez's opportunity as lost.", "show_ask_response_draft", { contact_name: "Elena Vasquez", response: "Declined" }, /Close as lost is done by tapping/]]) {
+      ["Move Ken back to Ask Planning.", "show_ask_plan_edit_draft", { contact_name: "Ken Ito" }, /Move stage back is done by tapping/]]) { /* Add note, Close as lost and Accept or Decline are voice forms since Dec 16 (25-voice-actions.js) */
       await said(p, words); await p.waitForTimeout(150);
       const r = await ara(p, tool, args);
       ok(r.ok === false && re.test(r.error) && /give no other reason/.test(r.error) && !(await p.evaluate(() => !!V)), `"${words}" didn't get the tap-only answer: ` + JSON.stringify(r).slice(0, 300));

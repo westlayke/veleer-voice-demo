@@ -87,6 +87,7 @@ const FORM_WORDS = {
   task: /\b(task|remind|to-do|todo|follow[- ]?up|reminder|note to)\b/,
   editTask: /\b(change|edit|update|fix|correct|wrong|task|due|move it|push|postpone|done)\b/,
   opportunity: /\b(opportunit)/,
+  note: /\bnotes?\b/, closeLost: /\b(lost|close it|close (the|this|her|his))\b/, assign: /\b(accept|declin|assign|turn (it |this )?down|take (it|this) on)/, /* by voice since Dec 16 */
   plan: /\b(plan|planned|ask planning|planning|add (an |a |the )?ask|an ask)\b/, /* "let's go add an ask" was refused on the Oct 26 drive */
   editPlan: /\b(change|edit|update|fix|correct|wrong|plan|planned|amount|date)\b/,
   ask: /\b(ask|asked|asking|response|answer|accepted|declined|countered|said yes|said no|turned|agreed|proposal|pitch|result|outcome)\b/,
@@ -169,6 +170,12 @@ const TOOLS = [
     installments: { type: "number", description: "Number of payments" }, frequency: { type: "string", enum: FREQUENCIES }, firstAmount: { type: "number" }, firstDue: S_DATE }) },
   { action: "cultivate", name: "show_cultivation_decision", description: "Show the Move to Cultivation? decision for an opportunity in Qualification: move it, or defer with a reason and an optional reconsider-on date.", req: ["contact_name", "decision"], props: Object.assign({}, FOR, {
     decision: { type: "string", enum: DECISIONS }, reason: { type: "string", description: "Required to defer" }, reconsiderOn: S_DATE }) },
+  { action: "note", name: "show_note_draft", description: "Show the Add note form: a dated note that is not about a meeting (strategy, a remark passed on, a change in the investor's circumstances), filed on the contact's opportunity, or on the contact when there is none. The note is the officer's own words.", req: ["contact_name", "notes"], props: Object.assign({}, FOR, {
+    notes: { type: "string", description: "The note, in the officer's words" } }) },
+  { action: "closeLost", name: "show_close_lost_draft", description: "Show the Close as lost form for a contact's open opportunity when the officer wants to close it as lost. The lost reason is required; a note is optional.", req: ["contact_name", "lostReason"], props: Object.assign({}, FOR, {
+    lostReason: { type: "string", enum: LOST_REASONS }, notes: { type: "string", description: "Optional, in the officer's words" } }) },
+  { action: "assign", name: "show_assignment_decision", description: "Accept or decline an opportunity someone else assigned to the officer (it waits for their review). Declining needs a reason and sends it back to whoever assigned it.", req: ["contact_name", "decision"], props: Object.assign({}, FOR, {
+    decision: { type: "string", enum: ["Accept", "Decline"] }, reason: { type: "string", description: "Required to decline, in the officer's words" } }) },
   { action: "gift", name: "show_gift_draft", description: "Show a Record gift draft when money comes in on an opportunity in Ask Made or Commitment. In Ask Made the gift is an implied commitment (no pledge needed); in Commitment it is applied to the pledge. Saving closes it as Closed Won.", req: ["contact_name", "amount", "method"], props: Object.assign({}, FOR, {
     amount: { type: "number" }, fund: { type: "string", enum: FUNDS, description: "The entity receiving the money" }, date: { type: "string", description: "YYYY-MM-DD the gift arrived; use today if not said" }, method: { type: "string", enum: PAY_METHODS } }) },
   { action: "payment", hidden: true, name: "show_payment_draft", description: "Show a Record payment draft for a payment on the pledge of an opportunity in Commitment. The first payment closes it as Closed Won.", req: ["contact_name", "method"], props: Object.assign({}, FOR, {
@@ -545,9 +552,9 @@ const talkSpeed = () => nearSpeed(Number(S.settings.speed) || 1);
 // words for the speech recognizer to listen for, and pronunciation fixes. Each is sent in its own session.update after the
 // main one: xAI keeps the previous settings when it turns one down, so a rejected extra can't cost Ara her instructions.
 const SAY_AS = { "Fed PAC": "Fed pack", "State PAC": "State pack" }; /* no legal name ("C.A. ...") reaches the voice service (toSpoken, Oct 31); the screens use the spoken names since Dec 9 */
-const KEY_WORDS = ["Citizens Alliance", "Qualification", "Cultivation", "Ask Planning", "Ask Made", "Commitment", "Closed Won", "Closed Lost", "substantive", "Ally", "Do Not Solicit", "Do Not Contact", "hands-free", "pledge", "Ara", "New Hampshire", "North Dakota", "Pennsylvania", "Idaho"];
+const KEY_WORDS = ["Citizens Alliance", "Qualification", "Cultivation", "Ask Planning", "Ask Made", "Commitment", "Closed Won", "Closed Lost", "substantive", "Ally", "Do Not Solicit", "Do Not Contact", "hands-free", "pledge", "Ara", "New Hampshire", "North Dakota", "Pennsylvania", "Idaho", "Mei Ito" /* the tester guide's household member, heard as "Mae" (Kip's round 2) */];
 function keyTerms() {
-  const all = [...KEY_WORDS, ...FUNDS, OFFICER, ...S.contacts.map(c => `${c.first} ${c.last}`)].map(w => String(w || "").trim().slice(0, 50)).filter(Boolean);
+  const all = [...KEY_WORDS, ...FUNDS, OFFICER, ...S.contacts.map(c => `${c.first} ${c.last}`), ...S.opps.flatMap(o => (o.participants || []).map(p => p.name))].map(w => String(w || "").trim().slice(0, 50)).filter(Boolean);
   return [...new Set(all)].slice(0, 100);
 }
 const transcriptionCfg = () => ({ language_hint: "en", keyterms: keyTerms() });
@@ -1048,6 +1055,7 @@ function onEvent(e) {
     if (t === "response.done" && G.idleEnding && G.goodbye) { clearTimeout(G.idleTimer); const left = G.ctx ? Math.max(0, G.playHead - G.ctx.currentTime) : 0; G.idleTimer = setTimeout(idleHangUp, left * 1000 + 500); }
     if (t === "response.created" || t === "response.done" || /function_call/.test(t)) G.turnOpen = 0; /* a reply or a tool call started, or a reply finished: the officer's turn is answered (turnWatch) */
   if (t === "response.done" && G.lateForced && G.lateForced.resp === G.respSeq) G.lateForced.firstAudio = G.audioSamples || 0;
+  if (t === "response.done" && G.bot) copyOfficerCheck();
     if (t === "response.done") { if (G.tourEnding) { G.tour = false; G.tourEnding = false; } setTimeout(() => { G.audioSamples = 0; }, 0); if (G.echoPeak) vlog(`mic while Grok spoke: peak ${G.echoPeak.toFixed(3)}, ${G.barge || 0} loud frames passed (interrupt level ${BARGE_RMS})`); G.echoPeak = 0; G.barge = 0; }
     vlog("← " + t + (t === "response.done" ? ` ${e.response && e.response.status}${G.audioSamples ? ` (${(G.audioSamples / 24000).toFixed(1)}s of audio)` : ""}${G.bot ? ' "' + G.bot + '"' : ""}` : "") + (/function_call_arguments\.done/.test(t) ? " " + e.name + " " + String(e.arguments || "").slice(0, 80) : "")
       + (t === "error" ? " " + JSON.stringify(e.error || e).slice(0, 200) : "") + (/input_audio_transcription\.completed/.test(t) ? ' "' + (e.transcript || "") + '"' : ""));

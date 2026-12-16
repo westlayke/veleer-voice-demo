@@ -319,7 +319,7 @@ function nextStep(o) {
   }
   if (o.stage === "Cultivation") return { to: "Ask Planning", items: [{ st: "next", need: "Add a planned ask", sub: "Tap + Add planned ask: entity, campaign, planned date and amount." }], line: "add a planned ask" };
   if (o.stage === "Ask Planning" && a) { const n = days(a.plannedDate), late = n < 0;
-    return { to: "Ask Made", warn: late, items: [{ st: late ? "no" : "next", need: `Make the ${money(a.amount)} ask, then record it`, sub: late ? `The planned date, ${fmtDate(a.plannedDate)}, has passed. Make the ask or set a new date.` : `Planned for ${fmtDate(a.plannedDate)}${n === 0 ? " (today)" : n === 1 ? " (tomorrow)" : ` (in ${n} days)`}.` }], line: `record the ask (${late ? "date passed " : ""}${fmtDate(a.plannedDate)})` }; }
+    return { to: "Ask Made", warn: late, items: [{ st: late ? "no" : "next", need: `Make the ${money(a.amount)} ask, then record it`, sub: late ? `The planned date, ${fmtDate(a.plannedDate)}, has passed. Make the ask or set a new date.` : `Planned for ${fmtDate(a.plannedDate)}${n === 0 ? " (today)" : n === 1 ? " (tomorrow)" : ` (in ${n} days)`}.` }], line: `record the ask planned for ${fmtDate(a.plannedDate)}${late ? " (that date has passed)" : ""}` }; } /* "the ask planned for Jan 3", not "the ask, Jan 3" (Kip's round 2) */
   if (o.stage === "Ask Made" && a) {
     if (agreed(a)) return { to: "Commitment", items: [{ st: "next", need: "Record the pledge", sub: `${first} said yes to ${money(a.amount)}. Record the pledge once it's confirmed by email, phone or in person, or Record gift if the money arrives first.` }], line: "record the pledge" };
     const n = Math.max(0, -days(a.askedOn || today)), late = n >= AWAIT_WARN_DAYS;

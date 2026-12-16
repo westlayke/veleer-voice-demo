@@ -23,6 +23,11 @@ function officerSubstantive() { const r = G.recent || []; let j = r.length - 1; 
   let i = j; while (i >= 0 && r[i].startsWith("Officer: ")) i--; if (j < 0 || i < 0 || !substAsked(r[i])) return null; /* the line before the officer's block must be the question */
   const t = r.slice(i + 1, j + 1).map(l => l.slice(9)).join(" ").trim(); /* the whole block: "Yes." then "She's keen." */
   if (/\b(not|no|wasn't|isn't)\b/i.test(t) && !/\bbut yes\b/i.test(t)) return false; return hfYes(t) || /\bsubstantive\b/i.test(t) || appYes(t) ? true : null; } /* "It was." / "Very much so" to the question */
+/* said unasked since the last form, plainly ("a really substantive lunch"): taken, not asked again (Kip's round 2, O3). A question or any
+   negation near it ("nothing substantive", "not particularly substantive") is left to the question: null */
+function substSaid() { const t = evidenceLines().slice(-3).join(". ").split(/(?<=[.!?])\s+/).filter(x => /\bsubstantive\b/.test(x));
+  return t.length && !t.some(x => /\?|\b(not|no|nothing|wasn't|isn't|non|hardly|barely|never|if|whether)\b|n't\b/.test(x)) ? true : null; }
+function takeSubstantive(v) { const cur = readDraft(); cur.substantive = v; V.fromVoice.add("substantive"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `substantive ${v}, from the officer's words`); }
 /* Ara asks the substantive question herself, with the say-check (Carverhill, Nov 1: the app always makes Ara ask); the app says nothing */
 const OUTCOME_Q = `What was the outcome: ${OUTCOMES.map(o => o.toLowerCase()).join("; ").replace(/; ([^;]*)$/, "; or $1")}?`; /* Ara asks it after the substantive question (Carverhill, Dec 12) */
 function askSubstantive(lead) { V.askedSubst = true; act("step", "Ara is asked whether the interaction was substantive herself"); sayWatch(SUBST_Q, `Ask exactly: "${SUBST_Q}"`); return `${lead ? `First say: "${lead.replace(/"/g, "'")}" ` : ""}Ask exactly: "${SUBST_Q}"`; }
@@ -127,9 +132,10 @@ function optAsk(callId, said) { // the app itself says what it heard and the nex
 // question): Ara names the ones still to go, then asks whether to go through them. Once per form.
 const OPT_NAMES = { capacity: "a capacity rating", howMet: "how you met", permText: "whether texting is permitted", permSource: "where that permission came from", flags: "the Ally or Do Not Contact flags",
   fund: "the entity they're most likely to give to", campaign: "its campaign", potential: "the potential amount", notes: "notes", askType: "the ask type", installments: "the number of payments", frequency: "how often they pay", firstAmount: "the first payment" };
-function optListAsked() { const t = officerLines(1)[0] || ""; return !!V && !V.optListed && !hfYes(t) && /\?|\b(what|which|tell me|explain|remind me)\b/.test(t) && /\b(optional|details|fields|those|them|they)\b/.test(t); }
+/* asked again ("What were they again?"), the app lists them again: Ara's own list named a field the form hasn't ("any interest", Kip's round 2) */
+function optListAsked() { const t = officerLines(1)[0] || ""; return !!V && V.optListed !== (G.heardN || 0) && !hfYes(t) && /\?|\b(what|which|tell me|explain|remind me|again|repeat|list)\b/.test(t) && /\b(optional|details|fields|those|them|they|options)\b/.test(t); }
 function optList(callId) {
-  V.optListed = true; const d = readDraft(), done = V.opt ? V.opt.done : [];
+  V.optListed = G.heardN || 0; const d = readDraft(), done = V.opt ? V.opt.done : [];
   const names = optSteps().filter(st => !done.includes(st.k) && (!st.when || st.when(d)) && (st.group || st.f.type === "bool" || optEmpty(d[st.k]))).map(st => OPT_NAMES[st.k] || optLabel(st.f));
   const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] || "";
   if (!list) { optAsk(callId); return; }
@@ -409,7 +415,7 @@ function ownWordsReadback(action, d, who) { const first = who.split(" ")[0];
 // the policy's shape: only fields with a value; money, dates and choices bare, text as "label, value", long text as "noted", flags by name
 // a pledge's payment plan, said as one phrase: "one payment of $50,000, due Dec 2" (Tiffany, Nov 29: the count of payments was read out as "$1",
 // and "1, One payment, $50,000, Dec 2" gave no names to its parts)
-const PLAN_KEYS = ["installments", "frequency", "firstAmount", "firstDue"];
+const PLAN_KEYS = ["installments", "frequency", "firstAmount", "firstDue"], SHORT_TEXT_WORDS = 12;
 function planSpoken(d) {
   const n = Math.max(1, Math.round(toNum(d.installments) || 1)), total = toNum(d.amount), fa = toNum(d.firstAmount), due = d.firstDue ? dateSpoken(d.firstDue) : "";
   const rows = scheduleOf(d), first = rows.length ? rows[0].amount : fa || total; /* the first installment as the schedule preview lays it out (guide item 6.7) */
@@ -419,15 +425,15 @@ function planSpoken(d) {
 }
 function readbackParts(A, R, d, only) {
   const dflt = R.defaultOn || [], out = [], plan = A.fields.some(f => f.k === "installments");
-  A.fields.filter(f => !f.fixed && shownWhen(f, d) && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k];
+  A.fields.filter(f => !f.fixed && shownWhen(f, d) && (!only || only.includes(f.k))).forEach(f => { const v = d[f.k], t = String(v ?? "").trim().replace(/[.!?\s]+$/, ""); /* text without its end stop: no "gala.." (Kip round 2) */
     if (v === null || v === undefined || v === "" || (plan && PLAN_KEYS.includes(f.k)) || (f.k === "status" && v === "Held")) return; /* Held is the report's default: not said */
     if (f.k === R.alwaysAsk) { out.push(v ? "substantive" : "not substantive"); return; } // always said: it decides whether the opportunity can move on
     if (f.type === "bool") { if (v && !dflt.includes(f.k)) out.push(f.label); return; }
-    if (f.type === "area") { out.push(`${optLabel(f)} noted`); return; } // long text is on the form; reading it out made the read-back about 13 s (Oct 24)
+    if (f.type === "area") { out.push(t.split(/\s+/).length <= SHORT_TEXT_WORDS ? `${optLabel(f)}, ${t}` : `${optLabel(f)} noted`); return; } // short text is read out so it can be checked by ear (Carverhill, Dec 16 2:35 PM ET); long text stays "noted" (a 13 s read-back, Oct 24)
     if (f.type === "money") { out.push(money(v)); return; }
     if (f.type === "date") { out.push(`${/^Next step due/.test(f.label) ? "due " : /^(Received|Confirmed) on/.test(f.label) ? f.label.replace(/ on$/, "").toLowerCase() + " on " : ""}${dateSpoken(v)}`); return; }
     if (f.type === "select") { out.push(f.k === "capacity" ? `rated ${v}` : f.k === "method" ? `by ${String(v).toLowerCase()}` : String(v)); return; }
-    let x = String(v); const w = x.split(/\s+/); if (w.length > 14) x = w.slice(0, 14).join(" ") + "…";
+    let x = t; const w = x.split(/\s+/); if (w.length > 14) x = w.slice(0, 14).join(" ") + "…";
     out.push(/^(first|last|text|title)$/.test(f.k) ? x : `${optLabel(f)}, ${x}`); });
   // a declared pair of plain-text fields (first and last name) is one item
   (A.pairs || []).forEach(([a, b]) => { const fa = A.fields.find(f => f.k === a), fb = A.fields.find(f => f.k === b); if (!fa || !fb || fa.type || fb.type || !d[a] || !d[b]) return;
@@ -517,9 +523,9 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (voiceRule(V.action).noVoiceSave) { toolReply(callId, { ok: false, saved: false, error: "Scheduling a meeting finishes in Google Calendar, which needs the screen. Say it's kept as a draft for when they've parked." }); return; }
   // an interaction report is never read back without the substantive answer (Oct 25: saved as not substantive, never asked)
   if (voiceRule(V.action).alwaysAsk === "substantive" && !V.fromVoice.has("substantive")) {
-    const v = V.askedSubst ? officerSubstantive() : null;
+    const v = V.askedSubst ? officerSubstantive() : substSaid();
     if (v === null) { toolReply(callId, { ok: false, saved: false, field: "substantive", error: "Not read back yet: whether it was substantive is still unanswered.", status: `Not read back yet. ${askSubstantive(lead)}`, next: "After the answer, call show_interaction_draft with substantive true or false." }); return; }
-    const cur = readDraft(); cur.substantive = v; V.fromVoice.add("substantive"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `substantive ${v}, from the officer's words`);
+    takeSubstantive(v);
   }
   if (outcomeDue(V.action, readDraft())) { const lines = officerLines(1), hit = OUTCOMES.find(o => optionAnswered(o, lines.map(l => wordsForList("outcome", l)), askedBefore(1))); /* Ara answered the outcome question with save_form (like the next step, Dec 11) */
     if (hit) { const cur = readDraft(); cur.outcome = hit; V.fromVoice.add("outcome"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `outcome ${hit}, from the officer's words`); } }

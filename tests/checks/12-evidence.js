@@ -19,7 +19,10 @@ const SAID = {
     "Wire": ["by wire", "wired the money"], "Stock": ["a gift of stock", "appreciated shares"], "Other": ["in cash", "through venmo", "from a donor advised fund"] },
   askType: { "Outright": ["an outright gift", "a one-time gift"], "Pledge": ["a pledge over three years", "in installments"], "Planned gift": ["a planned gift", "in her will", "a bequest"] },
   frequency: { "Annual": ["annual payments", "once a year"], "Quarterly": ["quarterly"], "Monthly": ["monthly payments"], "One payment": ["one payment", "a lump sum", "paid in full"] },
-  decision: { "Move to Cultivation": ["move him to cultivation", "she's ready", "yes, go ahead"], "Defer": ["defer it", "not yet", "let's wait on that"] },
+  decision: { "Move to Cultivation": ["move him to cultivation", "she's ready", "yes, go ahead"], "Defer": ["defer it", "not yet", "let's wait on that"],
+    "Accept": ["accept it", "i'll take it", "accept the assignment"], "Decline": ["decline it", "turn it down", "send it back to luis"] },
+  lostReason: { "No response": ["she never got back to us", "no response since june", "he stopped answering"], "Not interested now": ["not interested", "not right now"], "Giving elsewhere": ["she's giving to another cause", "giving elsewhere"],
+    "Capacity lower than thought": ["he can't afford it", "capacity is lower than we thought"], "Moved or passed away": ["she moved to florida", "he passed away"], "Other": ["other"] },
   ally: { true: ["he's an ally, do not solicit", "never ask her for money"] }, dnc: { true: ["do not contact him", "no contact please"] }, permText: { true: ["texting is fine", "you can text her"] },
   outcome: { "Interested, continue cultivation": ["she's really interested", "it went well", "he's on board"], "Ask made": ["I asked him for the gift", "I pitched it"], "Ask accepted": ["she accepted", "he said yes"],
     "Not now, revisit": ["not now, maybe next year", "the timing isn't right"], "Not interested": ["he's not interested", "she passed on it"], "Referred elsewhere": ["she referred me to her foundation", "he sent me to his brother"] }

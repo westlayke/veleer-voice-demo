@@ -124,7 +124,11 @@ const LIST_WORDS = {
     "Wire": /\bwire/, "Stock": /\bstock|\bshares\b|\bsecurities\b|\bappreciated\b/, "Other": /\bcash\b|\bonline\b|\bpaypal\b|\bvenmo\b|\bzelle\b|\bcrypto|\bbitcoin\b|\bdaf\b|\bdonor advised\b|\bother\b/ },
   askType: { "Outright": /\boutright\b|\bone[- ]time\b|\bsingle gift\b|\bcash gift\b/, "Pledge": /\bpledge|\binstallment|\bover \w+ years\b|\bmulti[- ]?year\b|\bpayments\b|\bper year\b|\ba year for\b/, "Planned gift": /\bplanned gift\b|\bestate\b|\bbequest\b|\bwill\b|\blegacy\b|\btrust\b/ },
   frequency: { "Annual": /\bannual|\byear|\byearly\b/, "Quarterly": /\bquarter/, "Monthly": /\bmonth/, "One payment": /\bone payment\b|\bsingle\b|\blump\b|\ball at once\b|\bone time\b|\bin full\b|\bup front\b/ },
-  decision: { "Move to Cultivation": /\bmove\b|\bready\b|\bcultivat|\badvance\b|\bpromote\b|\byes\b|\bgo ahead\b|\bdo it\b/, "Defer": /\bdefer\b|\bwait\b|\bnot yet\b|\bhold\b|\blater\b|\bno\b|\bnot ready\b|\bpostpone\b/ },
+  decision: { "Accept": /\baccept|\btake (it|this|her|him|them) on\b|\bi'll take (it|this)\b/, "Decline": /\bdeclin|\bturn(ed|ing)? (it |this )?down\b|\bpass on (it|this)\b|\bsend (it|this) back\b|\bgive (it|this) back\b/, /* the assignment decision (assign); listMatch keeps to the form's own options */
+    "Move to Cultivation": /\bmove\b|\bready\b|\bcultivat|\badvance\b|\bpromote\b|\byes\b|\bgo ahead\b|\bdo it\b/, "Defer": /\bdefer\b|\bwait\b|\bnot yet\b|\bhold\b|\blater\b|\bno\b|\bnot ready\b|\bpostpone\b/ },
+  lostReason: { "No response": /\bno (response|reply|answer)\b|\bnever (heard|got back|responded|answered|replied)\b|\bstopped (responding|answering|replying)\b|\bghost|\bwent (quiet|silent|dark)\b|\bunresponsive\b/, "Not interested now": /\bnot interested\b|\bno interest\b|\bnot (right )?now\b|\bnot this year\b|\bnot a priority\b/,
+    "Giving elsewhere": /\belsewhere\b|\b(another|other) (cause|causes|organi[sz]ations?|groups?|charit(y|ies)|nonprofits?)\b|\bgiving to\b/, "Capacity lower than thought": /\bcapacity\b|\b(can't|cannot|couldn't) afford\b|\bless (money|than (we|i) thought)\b|\bdoesn't have the money\b/,
+    "Moved or passed away": /\bmoved\b|\bpassed away\b|\bdied\b|\brelocat|\bdeceased\b/, "Other": /\bother\b/ },
   ally: { true: /\bally\b|\bdo not solicit\b|\bdon't solicit\b|\bnever (ask|solicit)\b|\bno solicit/, false: /\bnot an ally\b|\bsolicit/ },
   dnc: { true: /\bdo not contact\b|\bdon't contact\b|\bno contact\b|\bnever contact\b/, false: /\bcontact\b/ },
   permText: { true: /\btext/, false: /\btext/ }
@@ -140,7 +144,7 @@ function normCap(v) {
 
 // every list by the form field that uses it
 const LISTS = () => ({ fund: FUNDS, campaign: CAMPAIGNS, capacity: Object.keys(CAPACITY), meetingType: MEET_TYPES, response: RESPONSES, confirmedBy: CONFIRMED_BY,
-  method: PAY_METHODS, askType: ASK_TYPES, frequency: FREQUENCIES, decision: DECISIONS, outcome: OUTCOMES, duration: DURATIONS, status: Object.values(TASK_STATUS) });
+  method: PAY_METHODS, askType: ASK_TYPES, frequency: FREQUENCIES, decision: [...DECISIONS, "Accept", "Decline"] /* Move to Cultivation, and the assignment decision */, lostReason: LOST_REASONS, outcome: OUTCOMES, duration: DURATIONS, status: Object.values(TASK_STATUS) });
 // a rating in the officer's words: a letter ("B", "bee", "it's a C"), or a dollar figure that falls in a range
 function capFromWords(raw) {
   const t = String(raw || "").trim().replace(/^(it's|its|make it|let's say|lets say|say|rating|capacity|rate (him|her|them)|give (him|her|them))\s+(an? )?/i, "").replace(/^(bee|be)\b/i, "B").replace(/^(see|sea|cee)\b/i, "C").replace(/^dee\b/i, "D").replace(/^ee\b/i, "E");

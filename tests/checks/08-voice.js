@@ -253,8 +253,8 @@ test("Evidence rule: a value the officer never said is left off the form and nam
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
   await said(p, "Log an interaction with Ruth. I met her for lunch today and we talked about the Idaho campaign.");
   let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", meetingType: "Phone call", date: new Date().toISOString().slice(0, 10), summary: "Lunch, talked about the Idaho campaign." });
-  ok((await p.inputValue("#f_meetingType")) === "", "a meeting type the officer never gave stayed on the form: " + (await p.inputValue("#f_meetingType")));
-  ok(/type/.test(JSON.stringify(r)) && /Left out/.test(JSON.stringify(r)), "Ara wasn't told the meeting type was left out: " + JSON.stringify(r).slice(0, 300));
+  ok((await p.inputValue("#f_meetingType")) === "In person", "Ara's Phone call stayed, or the officer's own \"lunch\" wasn't taken as In person (Kip's round 2, O3): " + (await p.inputValue("#f_meetingType")));
+  ok(!/Left out[^"]*type/.test(JSON.stringify(r)), "Ara was told to ask for a meeting type the officer's words gave: " + JSON.stringify(r).slice(0, 300));
   ok((await p.inputValue("#f_summary")).length > 5, "the summary (free text) was wrongly dropped");
   await said(p, "It was in person."); r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", meetingType: "In person" });
   ok((await p.inputValue("#f_meetingType")) === "In person", "a meeting type the officer gave was not kept");
@@ -1010,9 +1010,13 @@ test("Ara: sees opportunities closed this year, passes a question on after any y
   const snap = await p.evaluate(() => { const o = S.opps.find(x => x.stage !== "Closed"); o.stage = "Closed"; o.closed = "Won"; o.closedOn = todayISO(); return crmSnapshot(); });
   ok(/closed this year: Closed Won on /.test(snap), "Ara's records don't show opportunities closed this year");
   ok(await p.evaluate(() => /even when they ask for something else in the same breath: call pass_question_to_team first/.test(grokInstructions())), "Ara isn't told to pass a question on after a yes in other words");
-  await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: "2026-10-21", meetingType: "Phone call", summary: "Talked at length about the spring gala and her new grandchild" });
+  await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: "2026-10-21", meetingType: "Phone call", summary: "Talked at length about the spring gala, the new wing and her new grandchild in Boise" });
   const rb = await p.evaluate(() => hfReadback());
-  ok(/summary noted/.test(rb) && !/grandchild/.test(rb), "the hands-free read-back still reads out the summary: " + rb);
+  ok(/summary noted/.test(rb) && !/grandchild/.test(rb), "the hands-free read-back still reads out a long summary: " + rb);
+  /* text of 12 words or fewer is read out, so it can be checked by ear, with no double full stop (Carverhill, Dec 16 2:35 PM ET) */
+  await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", summary: "Met at the gala." });
+  const rb2 = await p.evaluate(() => hfReadback());
+  ok(/summary, Met at the gala[,.]/.test(rb2) && !/\.\./.test(rb2), "a short summary wasn't read out: " + rb2);
 });
 test("Ara: a planned ask for an entity with a state campaign leaves the campaign blank so Ara asks for it", async (p) => {
   await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);

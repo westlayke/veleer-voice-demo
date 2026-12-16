@@ -82,6 +82,12 @@ function copyQuestionCheck() {
   const r = G.lastLine; if (G.respAsked || replyFate() || !r || !r.app || !/\?\s*$/.test(r.line || "") || Date.now() - r.at > COPY_Q_MS || speechAt() > r.from) return;
   const said = sameWords(G.bot), q = sameWords(lastQuestionOf(r.line)); if (said.split(" ").length < 5 || wordOverlap(said, q) < 0.6) return;
   cutReply(`Ara repeated the app's question straight after it ("${G.bot.slice(0, 60)}"): cut, the officer heard it once`); }
+/* Ara's whole reply is the officer's answer said back word for word (Kip's round 2, O5): what is left of it isn't played; judged when the reply is done,
+   so a confirmation that goes on ("Send her the proposal Friday. Is that right?") is kept */
+function copyOfficerCheck() {
+  const h = G.lastHeard; if (!h || Date.now() - h.at > COPY_Q_MS) return; /* cutReply leaves a reply already cut or the app's own */
+  const o = sameWords(h.text); if (o.split(" ").length < 4 || sameWords(G.bot) !== o) return;
+  cutReply(`Ara said the officer's own words back as her line ("${G.bot.slice(0, 60)}"): cut`); }
 // the rest of Ara's current reply is not played or logged as said; why is the log row
 function cutReply(why) { if (replyFate() === "over" || replyFate() === "app") return; smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); stopResp(G.respSeq); G.cutLoggedSeq = G.respSeq; if (why) act("step", why); }
 const floorHeld = () => { const w = floorWhy(); if (!w || !G.live) return false;

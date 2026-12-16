@@ -4,6 +4,18 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 4:24 PM ET: v1.2 items 12, 14 to 16 and V on preview [kip-test]
+
+This is the last build of round 2; please run the 13 flows on it.
+- Item V (Carverhill, 2:30 and 2:35 PM): Close as lost (show_close_lost_draft), Accept or Decline an assignment (show_assignment_decision; Decline needs a reason) and Add note (show_note_draft) by voice. Each is read back and saved only on your yes. A lost reason or decision you didn't say is left out and asked for. They're no longer answered as tap-only; Add participant, Move stage back and Reopen still are. Anything on Daniel before Accept now gets "accept or decline it first; want to do that now?".
+- Item 12: the read-back says text of 12 words or fewer in full ("note, His board chair says he is selling his firm next year"); longer text stays "noted".
+- Item 14 (O3): the meeting type in the words that asked for the report ("we had lunch") fills it when Ara leaves it out, and a plain "it was substantive" is taken without the question. A negated or asked "substantive" still gets the question.
+- Item 15: "What were they again?" gets the app's list of the form's own optional details again. A reply of Ara's that is only your answer said back word for word is cut; a confirmation that goes on ("… Is that right?") is kept.
+- Item 16: Mei Ito and saved participants are in the transcription's key names; a yes to the app's own "Is that James Okafor?" counts as naming him; the next step says "record the ask planned for Jan 3". Defaults unchanged.
+- Checks: tests/checks/25-voice-actions.js (3); older checks updated where the behaviour changed (tap-only list, "lunch" now fills In person, the short summary in the read-back).
+- /code-review found 5 issues, all fixed (type taken from a later answer, loose "substantive", offers of the new forms refused, the echo cut too early, the name guard on a choice question). /simplify: 3 tidy-ups.
+- Lines went from 7,405 to 7,437. Unique flags stayed at 228.
+
 ## Dec 16, 3:52 PM ET: v1.2 items 7 to 11 and 13 on preview (no [kip-test] yet)
 
 - Item 7: these now get "tap it in the opportunity's Actions menu": "can I add a participant", "how do I add a participant", "add Mei to Ken's opportunity", "move it back a stage", "go back a stage", "move Ken back to Ask Planning" and "put it in the previous stage". The officer's own last words (within 10 s) are checked as well as Ara's question.

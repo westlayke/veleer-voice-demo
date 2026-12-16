@@ -78,7 +78,8 @@ function resolveTarget(action, spoken, sel = {}) {
     if (o.stage !== "Ask Made" || !a || a.status !== "Made") return { error: o.stage === "Ask Made" ? `${o.name} already has its answer: ${a ? a.status : "none"}. Offer to record the pledge or a gift.` : o.stage === "Ask Planning" ? `${o.name} hasn't been asked yet; the ask is planned for ${fmtDate(latestAsk(o).plannedDate)}. When it's made, record the ask with its response.` : `${o.name} is in ${o.stage}, with no ask waiting for an answer.` };
     return { contact, opp: o, item: a }; }
   if (action === "interaction") return { contact, opp: openOpp(contact.id) || null };
-  if (action === "note") return { contact, opp: (sel.id && oppById(sel.id)) || openOpp(contact.id) || null }; /* a note also goes on a closed opportunity, or on the contact alone */
+  const waits = (o) => `${o.name} was assigned to the officer and waits for them to accept or decline it before anything else is done on it. Offer to do that now (show_assignment_decision).`; /* guide v1.17: Accept or Decline comes first (Carverhill's 8:22 AM call, Dec 16) */
+  if (action === "note") { const o = (sel.id && oppById(sel.id)) || openOpp(contact.id) || null; return o && awaitingReview(o) ? { error: waits(o) } : { contact, opp: o }; } /* a note also goes on a closed opportunity, or on the contact alone; not before Accept (the Actions menu greys it) */
   if (action === "assign") { const o = sel.id ? oppById(sel.id) : openOpp(contact.id); return o && awaitingReview(o) ? { contact, opp: o } : { error: "Nothing on this contact is waiting for your review." }; }
   if (action === "reopen") { const o = sel.id && oppById(sel.id);
     if (!o || o.closed !== "Lost") return { error: "Only a Closed Lost opportunity can be reopened." };
@@ -86,7 +87,7 @@ function resolveTarget(action, spoken, sel = {}) {
   if (action === "task" || action === "meeting") return { contact, opp: openOpp(contact.id) || null };
   const opp = openOpp(contact.id);
   if (!opp) return { error: `${nameOf(contact)} has no open opportunity yet. Offer to create one first.` };
-  if (awaitingReview(opp)) return { error: `${opp.name} was assigned to the officer and waits for them to accept or decline it before anything else is done on it. ` + tapOnlyReply(ACTIONS.assign) }; /* guide v1.17: Accept or Decline comes first (Carverhill's 8:22 AM call, Dec 16) */
+  if (awaitingReview(opp)) return { error: waits(opp) };
   const qual = `${opp.name} is still in Qualification. An ask can be planned only once it is in Cultivation, which needs a capacity rating, a substantive interaction and the officer's confirmation${cultMissing(contact).length ? "; it still needs " + cultMissing(contact).join(" and ") : "; the criteria are met, so offer to move it to Cultivation"}.`;
   if (action === "cultivate") {
     if (opp.stage !== "Qualification") return { error: `${opp.name} is already in ${opp.stage}. Say so and offer what comes next there.` };
