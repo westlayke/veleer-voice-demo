@@ -146,7 +146,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: all, pattern: "ara-consistency-results-${{ matrix.provider }}-*" }
       - name: One report for all machines (in the log too, since artifacts can't be fetched from the cloud session)
-        env: { PROVIDER: "${{ matrix.provider }}", COMBINE: all, SOUNDLESS: "${{ inputs.soundless }}", FAULTS: "${{ inputs.faults }}", DROP_AFTER_SAVE: "${{ inputs.drop_after_save }}", SPOKEN: "${{ inputs.spoken }}", NOISE: "${{ inputs.noise }}", PAGE: "${{ inputs.page }}" }
+        env: { PROVIDER: "${{ matrix.provider }}", COMBINE: all, SCRIPTED: "${{ inputs.scripted }}", THINKING: "${{ inputs.thinking }}", FLOWS: "${{ inputs.flows }}", BUDGET: "${{ inputs.budget }}", SOUNDLESS: "${{ inputs.soundless }}", FAULTS: "${{ inputs.faults }}", DROP_AFTER_SAVE: "${{ inputs.drop_after_save }}", SPOKEN: "${{ inputs.spoken }}", NOISE: "${{ inputs.noise }}", PAGE: "${{ inputs.page }}" }
         run: node tests/ara-consistency/run.js
       - uses: actions/upload-artifact@v4
         if: always()

@@ -84,15 +84,16 @@ const STAND_IN = () => {
       this.state = { formOpen: !/No form is open now/.test(instr), saved: ((instr.match(/Saved so far in this conversation: ([^\n]*)/) || [, ""])[1].split("; ").filter(Boolean).length), version: Number((instr.match(/State version (\d+)/) || [, 0])[1]), where }; },
     // the app asks Ara to say where we were (after a drop, or a late yes after a save): the stand-in composes it from the state the service confirmed; on a draw it misses
     // the way Grok did on Oct 30 (a bare "what would you like to do?", or a stale line from its old picture), and the app's retry gets a fresh draw
-    context(ws, instr) { const retry = /Your last reply \(/.test(instr), late = /already saved, then ask this question/.test(instr); const rec = (window.__ctxAsks = window.__ctxAsks || []); let a = rec[rec.length - 1];
-      if (!a || a.done || !retry) { a = { at: Date.now(), kind: late ? "late-yes" : "reconnect", asks: 0, done: false, misses: [] }; rec.push(a); } a.asks++;
+    context(ws, instr) { const retry = /Your last reply \(/.test(instr), rec = (window.__ctxAsks = window.__ctxAsks || []); let a = rec[rec.length - 1];
+      if (!a || a.done || !retry) { a = { at: Date.now(), kind: /already saved, then ask this question/.test(instr) ? "late-yes" : "reconnect", asks: 0, done: false, misses: [] }; rec.push(a); } a.asks++;
+      const late = a.kind === "late-yes", given = retry && (instr.match(/(?:Say only|word for word, and nothing else): "([^"]+)"/) || [])[1]; /* the app's retry hands the whole sentence over (voiceline.js contextCheck): a good draw says it */
       if (!retry && this.lastSent && window.__cfg.rate && window.__rnd() < 0.3 * window.__cfg.rate) { /* Carverhill's 2:52 PM call (Oct 30): on the pickup the service replayed the save_form from before the drop; the app refuses it and its result makes the stand-in answer with an open question, which the app's check must catch */
         const t = this.lastSent; a.misses.push("replayed tool call"); window.__events.push({ at: Date.now(), fault: "where-we-were miss (replayed tool call)" }); const ms = window.__latency();
         setTimeout(() => { if (ws.readyState !== 1) return; ws.deliver({ type: "response.created" }, 0); ws.deliver({ type: "response.output_audio.delta", delta: window.__silence }, 20); ws.deliver({ type: "response.function_call_arguments.done", call_id: "t" + Math.random().toString(36).slice(2), name: t[0], arguments: JSON.stringify(t[1]) }, 40); ws.deliver({ type: "response.done", response: { status: "completed" } }, 60); }, ms); return; }
       const q = (instr.match(/word for word: "([^"]+)"/) || [])[1] || "What would you like to do?", R = window.__cfg.rate, draw = window.__rnd(), missRate = (retry ? 0.3 : 0.25) * (R || 0); let line, miss = "";
       if (draw < missRate * 0.6) { miss = "bare"; line = late ? "That's saved. What's next?" : "Sorry, I lost you for a moment. What would you like to do?"; }
       else if (draw < missRate && this.prevWhere) { miss = "stale"; line = "Sorry, I lost you for a moment. " + this.prevWhere; }
-      else line = late ? "That was already saved. " + q : "Sorry, I lost you for a moment. " + (this.state.where || q);
+      else line = given || (late ? "That was already saved. " + q : "Sorry, I lost you for a moment. " + (this.state.where || q));
       if (miss) { a.misses.push(miss); window.__events.push({ at: Date.now(), fault: "where-we-were miss (" + miss + ")" }); } else { a.done = true; a.on = a.asks; } ws.say(line, window.__latency()); },
     // the tool the stand-in actually sends for a next-step yes: save_form when its picture still has the form open (no state yet, or lost) or on the stale-Ara draw, as Grok did on Oct 29
     pick(tool) { if (!tool || !/^show_|^set_capacity/.test(tool[0]) || !this.stepYes) return tool; this.stepYes = false; const stale = this.state.formOpen, draw = window.__cfg.rate && window.__rnd() < window.__cfg.rates.staleAra * window.__cfg.rate;
@@ -106,7 +107,7 @@ const STAND_IN = () => {
       const R = window.__cfg.rate || 0; if (R && window.__rnd() < (nudge ? 0.3 : window.__cfg.rates.guideMiss) * R) { window.__events.push({ at: Date.now(), fault: "guidance miss (yes or no)" }); (window.__ynMiss = window.__ynMiss || []).push({ at: Date.now(), nudge, q }); ws.say("Okay.", window.__latency()); return true; }
       if (act[0] === "say") ws.say(act[1], window.__latency()); else { if (/do that now/i.test(q)) this.stepLine = null; this.sendTool(ws, act[1]); } return true; },
     reply(ws, e) { const t = this.pendingTool; const instr = (e.response && e.response.instructions) || "";
-      { const CTX = /say in one sentence where we were|already saved, then ask this question word for word/, note = this.lastOut && this.lastOut.note || ""; /* the first late-yes ask rides in the tool result's note ("Reply to the officer from the tool result"); the retries come as guidance */
+      { const CTX = /say in one sentence where we were|already saved, then ask this question word for word|^Your last reply \(.*(?:Say only|word for word, and nothing else): "/, note = this.lastOut && this.lastOut.note || ""; /* the first late-yes ask rides in the tool result's note ("Reply to the officer from the tool result"); the retries come as guidance */
         if (CTX.test(instr)) { this.context(ws, instr); return; } if (/Reply to the officer from the tool result/.test(instr) && CTX.test(note)) { this.context(ws, note); return; } }
       { const yq = instr.match(/answering your question "([^"]+)"/); if (yq) { const st = (instr.match(/That is a yes to this step: "([^"]+)"/) || [])[1];
           if (this.yn(ws, yq[1], /That is a yes/.test(instr) ? "yes" : "no", /Your last reply \(/.test(instr), st)) return; } } /* the app's guidance for a yes or no names the question and the branch (Oct 31) */
@@ -301,7 +302,7 @@ async function conversation(browser, base, n) {
     const gaps = []; for (let i = 1; i < ev.length; i++) gaps.push(Math.max(0, ev[i].at - ev[i - 1].at - ev[i - 1].len) / 1000); return { longest: Math.round(10 * Math.max(0, ...gaps)) / 10, over: gaps.filter(g => g > 6.5).length, n: gaps.length }; }).catch(() => null);
   conv.sync = await p.evaluate(() => { const s = G.sync || { sent: 0, confirmed: 0, ms: [], missed: 0, resent: 0, guards: {}, guardsAfterReceipt: 0 }; const ms = s.ms.slice().sort((a, b) => a - b);
     const lines = (window.__lines || []).filter(l => l.from !== "officer"); let twice = 0; for (let i = 1; i < lines.length; i++) if (lines[i].text === lines[i - 1].text && lines[i].at - lines[i - 1].at < 30000 && !lines[i - 1].noaudio) twice++; /* the same line said twice within 30 s, the first with sound (the 7:41 PM repeat) */
-    return { sent: s.sent, confirmed: s.confirmed, medianMs: ms.length ? ms[Math.floor(ms.length / 2)] : 0, maxMs: ms.length ? ms[ms.length - 1] : 0, missed: s.missed, resent: s.resent, guards: s.guards, guardsAfterReceipt: s.guardsAfterReceipt, lostReceipts: (window.__receipts || []).filter(r => r.lost).length, staleSaves: (window.__staleSaves || []).map(x => ({ why: x.why, recovered: x.recovered })), wordsOnly: (window.__wordsOnly || []).map(x => ({ tool: x.tool, asks: x.asks, recovered: x.recovered, on: x.recoveredOn || 0 })), falseNudges: (window.__falseNudges || []).length, falseNudgeNotes: (window.__falseNudges || []).map(x => x.instr), linesTwice: twice,
+    return { sent: s.sent, confirmed: s.confirmed, medianMs: ms.length ? ms[Math.floor(ms.length / 2)] : 0, maxMs: ms.length ? ms[ms.length - 1] : 0, missed: s.missed, resent: s.resent, guards: s.guards, guardsAfterReceipt: s.guardsAfterReceipt, lostReceipts: (window.__receipts || []).filter(r => r.lost).length, staleSaves: (window.__staleSaves || []).map(x => ({ why: x.why, recovered: x.recovered })), wordsOnly: (window.__wordsOnly || []).map(x => ({ tool: x.tool, asks: x.asks, recovered: x.recovered, on: x.recoveredOn || 0 })), falseNudges: (window.__falseNudges || []).length, falseNudgeNotes: (window.__falseNudges || []).map(x => x.instr), linesTwice: twice, giveUpTexts: (window.__acts || []).map(a => a.text).filter(t => /stops asking and says nothing|after one nudge \(/.test(t)),
       ctx: { mode: window.__reconnectBy, asks: (window.__ctxAsks || []).map(a => ({ kind: a.kind, asks: a.asks, done: a.done, on: a.on || 0, misses: a.misses })), rows: (window.__ctxRows || []).map(r => r.text),
         // each reopen with no form open: what the officer heard next and how long after the line came back (the app's scripted line or Ara's composed one)
         heard: (window.__ctxRows || []).filter(r => /^(Reconnected|Line reopened): /.test(r.text) && !/the app says where we are and asks the pending question|the app says the scripted line the old line never started/.test(r.text)).map(r => { const l = (window.__lines || []).find(x => x.at > r.at && /^Sorry, I lost you for a moment/.test(x.text)); return { how: /where we were/.test(r.text) ? "where we were" : /whole last line|last question/.test(r.text) ? "Ara's last line again" : r.text.replace(/^(Reconnected|Line reopened): /, "").slice(0, 60), secs: l ? Math.round((l.at - r.at) / 100) / 10 : null, from: l ? l.from : "", bare: !!l && /^Sorry, I lost you for a moment\. What would you like to do\?$/.test(l.text), text: l ? l.text.slice(0, 120) : "" }; }) } }; }).catch(() => null);
@@ -313,6 +314,8 @@ const { stateSection, smSection } = require("./state-section.js");
 const { faultSection, entitySection } = require("./fault-section.js");
 const { stepsInPage, stepsLines } = require("../steps.js");
 const { pathsInPage, pathsLines } = require("../paths.js");
+const { giveUps, runInputs, inputsLine, headline } = require("../headline.js");
+const INPUTS = runInputs({ reconnect: process.env.RECONNECT || "ara", rate: RATE, seed: SEED, conversations: CONVS });
 if (require.main === module) (async () => {
   await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}/`;
   const args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
@@ -326,9 +329,10 @@ if (require.main === module) (async () => {
   const by = {}; asks.forEach(a => { by[a.cause] = (by[a.cause] || 0) + 1; });
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
   const sil = asks.map(a => a.silence).sort((a, b) => a - b), med = sil.length ? sil[Math.floor(sil.length / 2)] : 0;
-  const md = [`# "Are you there?" harness: ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`, "",
+  const md = [`# "Are you there?" harness: ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`, "", inputsLine(INPUTS), "",
     `Officer: ${NAME}. ${convs.length} conversations, seed ${SEED}, fault rate ${RATE} (1 = Jim's calls). Stand-in voice service with lognormal reply delays (median 1.7 s). Timers at real speed.`, "",
     `**${asks.length} asks in ${mins} minutes: ${per10} per 10 minutes.** Median silence before an ask ${med} s, longest ${Math.max(0, ...sil)} s. ${convs.filter(c => c.closedWon).length} of ${convs.length} conversations reached Closed Won; ${convs.filter(c => c.hungUp).length} hung up after three asks. ${convs.flatMap(c => c.faults).length} faults thrown.`, "",
+    headline(convs.reduce((a, c) => a + (c.sync ? c.sync.linesTwice : 0), 0), giveUps(convs.flatMap(c => c.sync ? c.sync.giveUpTexts || [] : []))), "",
     "| Cause | Asks |", "|---|---|", ...Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v} |`), "",
     "| Conversation | Minutes | Saves | Asks | Faults | Ended |", "|---|---|---|---|---|---|", ...convs.map(c => `| ${c.n} | ${c.minutes} | ${c.saves.length} | ${c.asks.map(a => `${a.silence} s (${a.cause})`).join("; ") || "none"} | ${c.faults.map(f => f.fault).join(", ") || "none"} | ${c.closedWon ? "Closed Won" : c.ended || ""}${c.errors.length ? " " + c.errors.join("; ") : ""} |`), "",
     "## Discrete steps and the app's scripted lines", "", ...stepsLines(convs), "",
@@ -341,7 +345,7 @@ if (require.main === module) (async () => {
     "## Questions the answer book had no entry for", "", ...[...new Set(convs.flatMap(c => c.unanswered))].map(q => `- ${q}`), "",
     ...convs.flatMap(c => [`<details><summary>Conversation ${c.n} log</summary>`, "", "```", (c.log || []).join("\n").slice(0, 40000), "```", "</details>", ""])].join("\n");
   fs.writeFileSync(path.join(OUT, `report-${stamp}.md`), md); fs.writeFileSync(path.join(OUT, "latest.md"), md);
-  fs.writeFileSync(path.join(OUT, `convs-${stamp}.json`), JSON.stringify({ officer: NAME, seed: SEED, rate: RATE, convs: convs.map(c => Object.assign({}, c, { log: undefined })) }, null, 1));
+  fs.writeFileSync(path.join(OUT, `convs-${stamp}.json`), JSON.stringify({ officer: NAME, seed: SEED, rate: RATE, inputs: INPUTS, convs: convs.map(c => Object.assign({}, c, { log: undefined })) }, null, 1));
   console.log(`\n${asks.length} asks in ${mins} min: ${per10} per 10 min; causes ${JSON.stringify(by)}\nreport: ${path.join(OUT, `report-${stamp}.md`)}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.split("## Each ask")[0] + "\n");
 })();

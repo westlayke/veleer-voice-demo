@@ -8,8 +8,13 @@ const mins = Math.round(convs.reduce((a, c) => a + (c.minutes || 0), 0) * 10) / 
 const by = {}; asks.forEach(a => { by[a.cause] = (by[a.cause] || 0) + 1; });
 const sil = asks.map(a => a.silence).sort((a, b) => a - b), med = sil.length ? sil[Math.floor(sil.length / 2)] : 0;
 const faults = convs.flatMap(c => c.faults || []), fby = {}; faults.forEach(f => { fby[f.fault] = (fby[f.fault] || 0) + 1; });
+const { giveUps, inputsLine, headline } = require("../headline.js");
+const inp = Object.assign({}, (runs[0] || {}).inputs); delete inp.seed; inp.seeds = runs.map(r => r.seed).join("/"); inp.run = process.env.GITHUB_RUN_ID ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : inp.run;
+const mixed = ["scripted", "thinking", "commit"].filter(k => new Set(runs.map(r => (r.inputs || {})[k])).size > 1); /* machines that ran something different: said, never hidden */
 const out = [`# Patient Pat, combined: ${runs.length} run(s), ${convs.length} conversations, ${mins} minutes, fault rate ${[...new Set(runs.map(r => r.rate))].join("/")}`, "",
+  inputsLine(inp) + (mixed.length ? ` **Mixed across machines: ${mixed.join(", ")}.**` : ""), "",
   `**${asks.length} asks: ${per10} per 10 minutes.** Median silence before an ask ${med} s, longest ${Math.max(0, ...sil)} s. ${convs.filter(c => c.closedWon).length} of ${convs.length} reached Closed Won; ${convs.filter(c => c.hungUp).length} hung up after three asks. ${faults.length} faults thrown.`, "",
+  headline(convs.reduce((a, c) => a + (c.sync ? c.sync.linesTwice : 0), 0), giveUps(convs.flatMap(c => c.sync ? c.sync.giveUpTexts || [] : []))), "",
   "| Cause | Asks | Per 10 min | Median silence |", "|---|---|---|---|",
   ...Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => { const s = asks.filter(a => a.cause === k).map(a => a.silence).sort((a, b) => a - b); return `| ${k} | ${v} | ${mins ? Math.round(v / mins * 100) / 10 : 0} | ${s[Math.floor(s.length / 2)]} s |`; }), "",
   "| Fault | Thrown |", "|---|---|", ...Object.entries(fby).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v} |`), "",
