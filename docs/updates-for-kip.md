@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 11:35 PM ET: Pat retry fix, take 2 (harness only)
+
+- 718a0bb: the app's retry guidance arrives prefixed "App guidance for this reply only (never read it aloud): ", so 94e1c57's ^ anchor never matched. Anchor dropped; local check (3 conversations, RATE 2, drops after saves) scores reconnect try 2 (2 of 21). Late-yes retries use the same request. #45 ran on the old harness.
+- Also posted: v1.4.1 plan (handed line never requested after a refused save_form; same root cause as None's doubles), awaiting agreement.
+
 ## Dec 16, 11:15 PM ET: harness commit pushed, short All/None rerun started, #42 vs #43 readout
 
 - Harness-only commit 94e1c57: Pat's stand-in now follows the where-we-were retries; both reports stamp inputs + commit; headline "Lines said twice" and "Silent give-ups".
