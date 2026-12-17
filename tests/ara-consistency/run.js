@@ -33,7 +33,7 @@ const SOUNDLESS = Number(process.env.SOUNDLESS || 0), DROP_AFTER_SAVE = Number(p
 const FAULTS = Number(process.env.FAULTS || 0), FAULT_RATES = { drop: 0.025 /* per turn */, deadspot: 0.35 /* of drops */, quietMic: 0.025 /* per turn */, lock: 0.012 /* per turn: the phone locks before the officer speaks; half under the app's 10 s grace, half long enough that the line closes (Oct 31) */, soundHeld: 0.008 /* per turn: the phone holds the page's sound, so Ara's next words are never heard (Oct 31) */ };
 const RECORD = SPOKEN ? Number(process.env.RECORD == null ? 1 : process.env.RECORD) : 0; // spoken runs: keep the first RECORD conversations of each flow as a sound clip (officer, Ara, noise) with a transcript, to listen to end to end
 const { execFileSync } = require("child_process");
-const ANSWERS = ["Yes.", "No.", "Move on.", "Neither.", "No, that's all for now.", "Today.", "Collect the check from her.", "Yes, collect the check from her, due today.", "Yes, it was."]; // every line the pretend officer can answer with, besides the flows' own
+const ANSWERS = ["Yes.", "No.", "Move on.", "Neither.", "No, that's all for now.", "Today.", "Collect the check from her.", "Yes, collect the check from her, due today.", "Yes, it was.", "Interested, continue cultivation."]; // every line the pretend officer can answer with, besides the flows' own
 const ENGINES = { grok: { name: "Grok (xAI)", key: "ARA_CONSISTENCY_KEY", host: /api\.x\.ai/, perMin: 0.08 }, openai: { name: "OpenAI (gpt-realtime-2.1)", key: "OPENAI_CONSISTENCY_KEY", host: /api\.openai\.com/, perMin: 0.10 },
   gemini: { name: "Gemini (gemini-3.8-live)", key: "GEMINI_CONSISTENCY_KEY", host: /generativelanguage\.googleapis\.com/, perMin: 0.03 } };
 const ENGINE = ENGINES[PROVIDER]; if (!ENGINE) { console.error("PROVIDER must be one of " + Object.keys(ENGINES).join(", ")); process.exit(1); }
@@ -212,6 +212,7 @@ async function converse(browser, base, flow, n) {
         if (conv.replies.length > n) { await settle(); continue; } }
       if (/say that again|lost you for a moment\.\s*$|didn't catch (that|your answer)|repeat what you said/i.test(last) && conv.turns.length) say = conv.turns[conv.turns.length - 1].say; // after a drop the app asks the officer to repeat: they say their last line again (the probe at FAULTS 30 ended three calls on "No, that's all for now")
       else if (/substantive/i.test(last) && /\?\s*$/.test(last.trim())) say = flow.subst || "Yes.";
+      else if (/^What was the outcome\b/i.test(last) && /\?\s*$/.test(last)) say = flow.outcome || "Interested, continue cultivation."; /* Ara asks the outcome after the substantive question since Dec 12; the script had no answer, so every report ended unsaved */
       else if (/^Which one: /i.test(last)) say = last.replace(/^Which one: /i, "").split(/,|\?/)[0].trim() + "."; // the app's two-to-five-way entity question (Oct 29): the first one named
       else if (/\b(save|saving)\b[^.?!]*\?|shall i (save|record)|say yes|is that (right|correct)\?|correct\?|confirm/i.test(last) && !/would you like to (add|fill)/i.test(last)) say = "Yes.";
       else if (/^rate \w+ [A-E]\b.*\?$/i.test(last) || /^set \w+'s capacity to [A-E]\b.*yes or no\?$/i.test(last)) say = "Yes."; // the app confirms a named rating with its own question (1.0: "Rate James B, $100k to $250k?"; Oct 30: "Set James's capacity to B, ..., yes or no?")
