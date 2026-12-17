@@ -10,6 +10,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await setup(p);
     await said(p, "Which Ruth is this, the one in Boise?"); await p.waitForTimeout(300);
     ok(/Ara answers it, then the talked-over part/.test(await p.log()), "the side question wasn't answered first: " + (await p.log()).slice(-400));
+    ok(await p.evaluate(() => !__sent.some(x => String(x).includes("talked over your read-back with a question"))), "M1: in All a guide went on top of her own answer (two answers)");
     await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Ruth Abernathy, your contact in Boise." }, { type: "response.done", response: { status: "completed" } }]);
     await p.waitForTimeout(900);
     ok(/You missed: due Dec 30\. Yes to save, or no to change something\?/.test(await p.log()), "the missed part didn't follow the answer: " + (await p.log()).slice(-400));
@@ -24,5 +25,20 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await said(p, "Which Ruth is this, the one in Boise?"); await p.waitForTimeout(300);
     await p.fire([{ type: "response.created" }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(900);
     ok(!/You missed: due Dec 30/.test(await p.log()), "the replay played with the toggle off");
+  });
+  test("Item 3 M1 (Kip, Dec 17, None): her own reply to the side question is cut or dropped, and one guided reply answers it with the handed words", async (p) => {
+    await setup(p); await p.evaluate(() => { window.__scripted = "none"; });
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio.delta", delta: "AAAA" }, { type: "response.output_audio_transcript.delta", delta: "Sure, Ruth is" }]); await p.waitForTimeout(150);
+    await said(p, "Which Ruth is this, the one in Boise?"); await p.waitForTimeout(200);
+    await p.fire([{ type: "response.done", response: { status: "cancelled" } }]); await p.waitForTimeout(1200);
+    ok(/own reply to the side question: cut/.test(await p.log()) && await p.evaluate(() => __sent.some(x => String(x).includes("response.cancel")) && __sent.some(x => String(x).includes("word for word") && String(x).includes("You missed: due Dec"))), "None: her own reply wasn't cut, or no one guided reply: " + (await p.evaluate(() => JSON.stringify(__sent.filter(x => !/input_audio_buffer.append/.test(String(x))).filter(x => String(x).includes("word for word")).map(x => String(x).slice(-300))))));
+  });
+
+  test("Item 3 M1 (None): an unrequested reply that starts just after the side question is dropped", async (p) => {
+    await setup(p); await p.evaluate(() => { window.__scripted = "none"; });
+    await said(p, "Which Ruth is this, the one in Boise?"); await p.waitForTimeout(300);
+    await p.evaluate(() => { G.asked = 0; G.createAt = 0; });
+    await p.fire([{ type: "response.created" }]); await p.waitForTimeout(150);
+    ok(/own reply to the side question: dropped/.test(await p.log()) && await p.evaluate(() => G.dropNext), "None: her unrequested reply wasn't dropped: " + (await p.log()).slice(-300));
   });
 };

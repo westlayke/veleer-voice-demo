@@ -664,11 +664,13 @@ const SIDE_REPLAY = () => window.__sideReplay === "on", SIDE_ANSWER_WAIT_MS = 60
 function sideThenReplay(c, text) {
   c.sideAt = Date.now(); const ans = `The officer talked over your read-back with a question ("${String(text).trim()}"). Answer it in one or two short sentences, and say nothing about the form`;
   act("step", `A question over the read-back ("${String(text).slice(0, 40)}"): Ara answers it, then the talked-over part is said again`);
-  if (SCRIPTED() === "none") { const g = `${ans}. Then say this, word for word: "${c.replay}"`; c.replayAt = Date.now(); c.n = G.heardN || 0; G.handed = { text: c.replay, at: Date.now() }; sayWatch(c.replay, g); guide(g); return; } /* one reply: her answer, then the handed words */
-  guide(`${ans}; the app then says the rest of the read-back itself.`);
+  /* M1 (Kip, Dec 17): one answer, not two. None: her own reply to the question is cut (or dropped when it starts) and one guided reply
+     answers it and says the handed words. All: her own reply is the answer (no guide on top), then the app's replay */
+  if (SCRIPTED() === "none") { const g = `${ans}. Then say this, word for word: "${c.replay}"`; c.replayAt = Date.now(); c.n = G.heardN || 0; G.handed = { text: c.replay, at: Date.now() };
+    if (!cancelReply("Ara's own reply to the side question: cut, one guided reply answers it", true)) G.dropAuto = Date.now(); sayWatch(c.replay, g); guide(g); return; }
   /* once her answer has started, the replay queues behind it (forceSay waits for her reply and its sound) */
   const seq = G.respSeq || 0, t0 = Date.now(), after = () => { if (G.saveCheck !== c || !c.cutAt || c.replayAt) return;
-    if ((G.respSeq || 0) === seq && Date.now() - t0 < SIDE_ANSWER_WAIT_MS) { setTimeout(after, 200); return; } replayMissed(c); };
+    if ((G.respSeq || 0) === seq && !araBusy() && Date.now() - t0 < SIDE_ANSWER_WAIT_MS) { setTimeout(after, 200); return; } replayMissed(c); };
   setTimeout(after, 200); }
 function hfYesHeard(text) {
   const c = G.saveCheck; if (!V || !c || !G.hands) return false;
