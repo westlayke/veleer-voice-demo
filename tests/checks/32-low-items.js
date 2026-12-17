@@ -6,7 +6,7 @@ module.exports = ({ test, ok, signIn, ara }) => {
   test("Low items (Kip, Dec 17): a speed change during Ara's reply waits for it to finish before the session.update goes", async (p) => {
     await signIn(p); await live(p);
     await p.fire([{ type: "response.created" }, { type: "response.output_audio.delta", delta: "AAAA" }]); await p.waitForTimeout(150);
-    const n0 = await updates(p); await p.evaluate(() => sessWhenIdle()); await p.waitForTimeout(200); /* what set_speaking_speed and the theme tools call */
+    const n0 = await updates(p); await p.evaluate(() => whenIdle("sess")); await p.waitForTimeout(200); /* what set_speaking_speed and the theme tools call */
     ok(await updates(p) === n0, "the session.update went mid-reply");
     await p.evaluate(() => { G.playHead = 0; }); await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(400);
     ok(await updates(p) > n0, "the session.update never went after the reply");

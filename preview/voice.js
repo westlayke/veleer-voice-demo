@@ -1300,10 +1300,9 @@ function toolCheck(r) {
   const started = checkStart("nudge", { what: kind, guide }); guardFired("Ara talked but didn't " + kind, `"${G.bot.slice(0, 80)}" after "${heard.slice(0, 60)}"`);
   act("step", `Ara talked but didn't ${kind} ("${G.bot.slice(0, 80)}"): asked again for the tool call (1 of ${TOOL_ASKS})`); setTimeout(() => { if (G.live && checkNow("nudge") === started) askReply(guide); }, 0);
 }
-/* a session.update (theme, speed) waits for the running reply to finish: sent mid-reply it changed her voice partway (Kip, Dec 17 low items) */
-function sessWhenIdle() { if (!araBusy()) { sessUpdate(sessionCfg()); return; } G.qSess = true; clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); }
+/* kind "sess": a session.update (theme, speed) waits for the running reply too: sent mid-reply it changed her voice partway (Kip, Dec 17 low items) */
 function whenIdle(kind) {
-  if (kind === "instr") G.qInstr = true; else G.qCreate = true;
+  if (kind === "instr") G.qInstr = true; else if (kind === "sess") G.qSess = true; else G.qCreate = true;
   if (!araBusy()) { flushQueued(); return; }
   clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); // in case response.done never arrives
 }
