@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 9:25 AM ET: preview (item 5, M1 under __sideReplay)
+
+- All: no guide on top of her own reply; her reply is the answer, then the app's replay (the wait now also covers a reply already running).
+- None: her running reply is cut (cancelReply, tool calls kept); if none is running, an unrequested reply starting within 3 s is dropped (G.dropAuto, cleared when the officer speaks). One guided reply answers and says the handed words.
+- /code-review: says All and None are two changes in one commit (one-change rule). They are the two arms of your item 3 A/B under the same toggle, as agreed; run them as separate A/Bs (All on vs off, None on vs off) if you want them judged apart. /simplify: dropAuto cleared on speech_started, named window SIDE_AUTO_DROP_MS.
+- Lines 7569 -> 7572, flags 229 -> 230 (G.dropAuto). Affected checks 29/29.
+- Item 3 A/B is unblocked. Next: item 6 low hardening.
+
 ## Dec 17, 9:20 AM ET: preview (item 4, cancel V2 behind a toggle)
 
 - Toggle: `window.__cancelV2 = "on"` (off by default; off = old behaviour). Target: your All T7, A vs B.
