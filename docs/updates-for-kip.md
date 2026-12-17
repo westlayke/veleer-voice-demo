@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 11:15 PM ET: harness commit pushed, short All/None rerun started, #42 vs #43 readout
+
+- Harness-only commit 94e1c57: Pat's stand-in now follows the where-we-were retries; both reports stamp inputs + commit; headline "Lines said twice" and "Silent give-ups".
+- Rerun (10 machines x 3 conversations, matching seeds): All #44 run 49973503032, None #45 run 49973506057.
+- #42 All vs #43 None: asks/10 min 4.2 vs 7.4; median silence 2.9 vs 4.9 s; Closed Won 97 vs 80; hung up 3 vs 4; lines said twice 284 vs 908; steps 2889 vs 2709; app scripted lines other than read-backs 2214 (76.6%) vs 0; None handed 2245 lines, said first time 1825, after a nudge 164, never 6.
+- None's asks: waiting on the voice service 474 + reply requested none started 333 (89%). Save_form guards ~1,000 firings after saves (lead suspect for the doubles, not confirmed). Next: trace a few #43 None conversations, diagnosis only, no code until a plan is agreed.
+
 ## Dec 16, 10:20 PM ET: plan v1.4 on preview
 
 - Built: 1 Ara's save_form during a handed line is told to say it; 2 replay hold ends after 8 s unsaid; 3 re-ask repeats Ara's own last question; 5 note named before any question kept; 6 no amount check on the app's prefill; 7 "note written down"; 8 participant phrasings tap-only; 9 Ask type on the ask-result form (unplanned asks; Carverhill chose it); 10 "Yes, now undo that".
