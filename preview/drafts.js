@@ -81,7 +81,10 @@ function resolveTarget(action, spoken, sel = {}) {
   if (action === "interaction") return { contact, opp: openOpp(contact.id) || null };
   const waits = (o) => `${o.name} was assigned to the officer and waits for them to accept or decline it before anything else is done on it. Offer to do that now (show_assignment_decision).`; /* guide v1.17: Accept or Decline comes first (Carverhill's 8:22 AM call, Dec 16) */
   if (action === "note") { const o = (sel.id && oppById(sel.id)) || openOpp(contact.id) || null; return o && awaitingReview(o) ? { error: waits(o) } : { contact, opp: o }; } /* a note also goes on a closed opportunity, or on the contact alone; not before Accept (the Actions menu greys it) */
-  if (action === "assign") { const o = sel.id ? oppById(sel.id) : openOpp(contact.id); return o && awaitingReview(o) ? { contact, opp: o } : { error: "Nothing on this contact is waiting for your review." }; }
+  if (action === "assign") { const o = sel.id ? oppById(sel.id) : openOpp(contact.id), s = typeof G !== "undefined" && G.lastSave;
+    return o && awaitingReview(o) ? { contact, opp: o } : { error: s && s.action === "assign" && (s.ids || {}).contactId === contact.id && typeof undoable === "function" && undoable(s)
+      ? `It was just declined and sent back. Say exactly: "You just declined it. Say undo to put it back, then accept." Nothing else.` /* not an invented rule (Kip All T7 B2, Dec 17: "only the Chief Gift Officer can reassign it") */
+      : "Nothing on this contact is waiting for your review." }; }
   if (action === "reopen") { const o = sel.id && oppById(sel.id);
     if (!o || o.closed !== "Lost") return { error: "Only a Closed Lost opportunity can be reopened." };
     const other = openOpp(contact.id); return other ? { error: `${nameOf(contact)} already has an open opportunity, ${other.name}. An investor has one open opportunity at a time.` } : { contact, opp: o }; }

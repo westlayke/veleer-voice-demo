@@ -911,7 +911,7 @@ function tellPicked(kind) {
 }
 // Commands the app carries out itself, so they work the same way every time instead of depending on the model
 const VOICE_CMDS = [
-  [/^(undo( that| it)?|undo (the )?last (change|one))$/, "undo"],
+  [/^(undo( that| it)?|undo (the )?last (change|one)|undo (that|the|this|my) [a-z]+)$/, "undo"], /* "Undo that decline" (Kip All T7 B2, Dec 17) */
   [/^(put (it|that) back|bring (it|that) back|undo (the|that) undo|restore (it|that)|i want (it|that) back)$/, "putback"], /* not "redo": that starts a form over (CMD_RESTART) */
   [/^(go back|back|take me back)$/, "back"],
   [/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)$/, "hfon"],
@@ -935,14 +935,19 @@ function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.actio
 function cmdOf(text) { /* which voice command the words are, if any */
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)); return hit ? hit[1] : formCommand(t); }
+/* "Undo that decline. I want to accept the assignment.": the undo opens the sentence and the rest is the next ask (Kip All T7 B2, Dec 17) */
+function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
 function voiceCommand(text) {
-  const cmd = cmdOf(text); if (!cmd) return false;
+  const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
   else if (cmd === "left") { if (!V || !ACTIONS[V.action]) return false; say = fieldsLeft(); }
   else if (cmd === "cancel") { if (!V) return false; const what = cancelForm(); say = { force: "Cancelled, nothing was saved. What would you like to do?" }; }
   else if (cmd === "hfon" || cmd === "hfoff") { setHandsFree(cmd === "hfon"); say = null; }
   /* every save in the call, however it was made (Kip round 2, T7: "Undo" after a save that wasn't hands-free got "The app handles that one") */
+  else if (cmd === "undo" && rest && !V && voiceSave(G.lastSave) && undoable(G.lastSave) && Date.now() - G.lastSave.at <= UNDO_DIRECT_MS) { const s = G.lastSave; undoLastSave(s, true);
+    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: `Then do what the officer asked next, in their words: "${rest}"` }; }
+  else if (cmd === "undo" && rest) return false; /* not undone at once: the whole sentence goes on as said */
   else if (cmd === "undo" && !(V && (V.history || []).length) && voiceSave(G.lastSave)) say = undoable(G.lastSave) ? undoLastSave(G.lastSave) : `The officer said "undo". The last save, ${savedName(G.lastSave)}, was more than 5 minutes ago, so it can't be undone by voice. Say that in one sentence: a saved record is changed on screen with Edit. Nothing else.`;
   else if (cmd === "putback") say = putBack(text);
   else if (cmd === "undo") { if (!V || !(V.history || []).length) say = `The officer said "undo", but there is no change on an open form to undo. Say so in one short sentence; a saved record is changed with Edit.`;

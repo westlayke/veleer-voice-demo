@@ -734,9 +734,9 @@ function undoAsk(s) {
   const g = `The officer said "undo". Ask exactly: "${q}"`; sayWatch(q, g); return g; }
 // the "undo" command on a hands-free save: at once within UNDO_DIRECT_MS, naming it; later Ara names it and asks first (the "Undo" of Dec 16 took
 // Elena's report from 2.5 min before, unnamed). The state before the undo is kept for "put it back" until anything else is saved.
-function undoLastSave(s) {
+function undoLastSave(s, more) { /* more: the officer asked for something after the undo, so Ara answers next (no floor kept) */
   if (Date.now() - s.at > UNDO_DIRECT_MS && !s.confirmed) return undoAsk(s);
-  G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr"); floorOwn("undo"); /* the app's "Undone" is the answer: no reply of Ara's after it (Kip, Dec 16: three) */
+  G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr"); if (!more) floorOwn("undo"); /* the app's "Undone" is the answer: no reply of Ara's after it (Kip, Dec 16: three) */
   G.lastUndo.after = S.history[0]; G.lastUndo.at = Date.now(); /* put back only while the undo is the last change (putBack) */
   return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?` }; }
 function putBack(text) {

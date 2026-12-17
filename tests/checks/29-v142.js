@@ -93,4 +93,18 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.fire([{ type: "error", error: { code: "slow_down", message: "Too many requests" } }]); await p.waitForTimeout(200);
     ok(/Rate limited: Voice service error slow_down/.test(await p.log()), "no Rate limited row: " + (await p.log()).slice(-300));
   });
+  test("Undo then accept (Kip All T7 B2, Dec 17): \"Undo that decline. I want to accept...\" undoes at once and passes the rest to Ara; an accept on a just-declined opportunity is refused with the undo, not an invented rule", async (p) => {
+    await signIn(p); await live(p);
+    const decline = async () => { await said(p, "Decline Daniel Reyes's assignment. I don't know him and my portfolio is full."); await p.waitForTimeout(150);
+      const r = await ara(p, "show_assignment_decision", { contact_name: "Daniel Reyes", decision: "Decline", reason: "I don't know him and my portfolio is full." });
+      await p.says(r.read_back); await p.waitForTimeout(150); await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes. Save."); await p.waitForTimeout(600); };
+    await decline();
+    let o = (await state(p)).opps.find(x => /^Reyes/.test(x.name)); ok(!o, "the decline didn't save: " + (await p.log()).slice(-300));
+    const r = await ara(p, "show_assignment_decision", { contact_name: "Daniel Reyes", decision: "Accept" });
+    ok(/Say undo to put it back, then accept/.test(JSON.stringify(r)), "the accept after a decline wasn't refused with the undo: " + JSON.stringify(r).slice(0, 300));
+    await p.evaluate(() => { G.forced = null; G.pendingForce = null; });
+    await said(p, "Undo that decline. I want to accept the assignment for Daniel Reyes."); await p.waitForTimeout(600);
+    o = (await state(p)).opps.find(x => /^Reyes/.test(x.name));
+    ok(o && !o.acceptedOn && /Undone: the assignment decision/.test(await p.log()) && await p.evaluate(() => __sent.some(x => String(x).includes("I want to accept the assignment for Daniel Reyes"))), "the undo with a next ask wasn't done, or the rest wasn't passed on: " + (await p.log()).slice(-500));
+  });
 };
