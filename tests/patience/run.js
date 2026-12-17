@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
 
 // ---------- in the page: the stand-in line with its faults, the silent mic, the key holder ----------
 const FAKES = (cfg) => {
-  window.__sent = []; window.__logs = []; window.__lines = []; window.__events = []; window.__cfg = cfg; window.__reconnectBy = cfg.reconnect || "ara"; window.__scripted = cfg.scripted || "all"; /* who says where we were after a drop: Ara (checked by the app) or the app's scripted line */
+  window.__sent = []; window.__logs = []; window.__lines = []; window.__events = []; window.__cfg = cfg; window.__reconnectBy = cfg.reconnect || "ara"; window.__scripted = cfg.scripted || "all"; window.__reasoning = cfg.reasoning === "quick" ? "none" : undefined; /* who says where we were after a drop: Ara (checked by the app) or the app's scripted line */
   let s = cfg.seed >>> 0; const rnd = () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__rnd = rnd;
   const R = cfg.rate, P = cfg.rates;
   // the voice service's reply delay: lognormal around Jim's measured median (1.7 s quiet), with a long tail; a "slow" draw adds 10-25 s
@@ -119,7 +119,7 @@ const STAND_IN = () => {
       if (t) { this.pendingTool = null; const ms = window.__latency(); setTimeout(() => { if (ws.readyState !== 1) return; ws.deliver({ type: "response.created" }, 0); ws.deliver({ type: "response.output_audio.delta", delta: window.__silence }, 20);
         ws.deliver({ type: "response.function_call_arguments.done", call_id: "t" + Math.random().toString(36).slice(2), name: t[0], arguments: JSON.stringify(t[1]) }, 40); ws.deliver({ type: "response.done", response: { status: "completed" } }, 60); }, ms); return; }
       // guidance that asks Ara to say something: say the gist (a stand-in can't compose; it answers "are you there" and repeats a line it is asked to repeat)
-      const m = instr.match(/Say (?:this now|it again now), word for word[^"]*"([^"]+)"/); if (m) { ws.say(m[1], window.__latency()); return; }
+      const m = instr.match(/(?:Say (?:this now|it again now),|Read this back) word for word[^"]*"([^"]+)"/); /* "Read this back": scripted lines none (design 2, Dec 16) */ if (m) { ws.say(m[1], window.__latency()); return; }
       if (/whether you.?re there|whether you are there|are you there/i.test(instr) || /whether Ara is there/.test(instr)) { ws.say("I'm here." + (this.lastLine ? " " + this.lastLine : ""), window.__latency()); return; }
       if (/Say in a few words that it's saved|Confirm it once/.test(instr)) { ws.say("That's saved. What's next?", window.__latency()); return; }
       if (/The app just said|don't say it (or anything like it )?again|The app is saying so itself/.test(instr)) { const ms = window.__latency(); setTimeout(() => { if (ws.readyState !== 1) return; ws.deliver({ type: "response.created" }, 0); ws.deliver({ type: "response.done", response: { status: "completed" } }, 30); }, ms); return; } /* the app said the line itself: Ara stays quiet (the stand-in used to read the quoted question out, and the line was heard twice) */
@@ -206,7 +206,7 @@ const AGENDA_TOOL = [["show_contact_draft", { first: "Jordan", last: "Pike" }], 
 
 // ---------- one conversation ----------
 async function conversation(browser, base, n) {
-  const seed = SEED * 1000 + n, cfg = { seed, rate: RATE, rates: RATES, reconnect: process.env.RECONNECT || "ara", scripted: process.env.SCRIPTED || "all" };
+  const seed = SEED * 1000 + n, cfg = { seed, rate: RATE, rates: RATES, reconnect: process.env.RECONNECT || "ara", scripted: process.env.SCRIPTED || "all", reasoning: process.env.THINKING || "careful" };
   const conv = { n, seed, entity: "", entityAsks: 0, asks: [], faults: [], saves: [], unanswered: [], started: Date.now(), errors: [], turns: 0, hungUp: false, closedWon: false };
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, permissions: ["microphone"] });
   await ctx.addInitScript(FAKES, cfg); await ctx.addInitScript(STAND_IN); await ctx.addInitScript({ content: `window.__stepTool = (() => { const C = ${JSON.stringify(C)}, T = ${JSON.stringify(T)}; return ${STEP_TOOL.toString()}; })();` }); /* the step a next-step offer names, for the stand-in's yes */
