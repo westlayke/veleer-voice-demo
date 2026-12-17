@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 7:40 AM ET: v1.4.2b, item 5 fix, dead flags on preview (47fa5ad); goodbye chain traced
+
+On preview: v1.4.2b (a short request is never a yes; review tweak: "Send it." still is), item 5 tap-only fix (a "done by tapping" sentence is no promise of a form; judged per sentence, so a real promise in the same reply still nudges), four dead flags removed (230 -> 226). Suite 293/293, lines 7539. Ready for the item 3 A vs B (window.__sideReplay = "on" vs off) on All T7 / None T4.
+
+Goodbye chain (All V1 a7706a6c-mxrdfpti 09:44:56 UTC, None V2 f2e66b42-mxrf7nxq 10:35:34 UTC): "That's all I needed (for now)" isn't an ending word, so Ara's stop_conversation is refused and the end-the-call question is asked; after the yes, the app's goodbye and Ara's own words with her second stop_conversation ("Take care, Kip.") both play. Proposed (bug fixes, no toggle): (a) "that's all I needed (for now)" counts as a clear ending; (b) once the end is confirmed, Ara's words with her stop_conversation are dropped. Awaiting your agreement.
+
 ## Dec 17, 7:20 AM ET: item 3 on preview (toggle), CI failures, item 5 traced
 
 Item 3 (Carverhill's option A) is on preview (7f87d6e) behind window.__sideReplay = "on", off by default (repo rule: one change, one path first). With it on, a side question over the read-back gets Ara's short answer, then the talked-over part plays at once, and one yes saves. None mode: one handed reply, answer then the missed part. Checks 30-item3.js (2). Suite 291/291, lines 7538, flags 230. Suggested A vs B: All T7 (the Daniel Reyes decline) and None T4 (pledge read-back), toggle on vs off.
