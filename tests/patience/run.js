@@ -237,7 +237,7 @@ async function conversation(browser, base, n) {
   const t0 = Date.now(); let seenLines = 0, seenEvents = 0;
   try {
     while (true) { if (Date.now() - t0 >= MAX_MS) { conv.ended = `ran out of time (${Math.round(MAX_MS / 60000)} min cap)`; break; }
-      await p.waitForTimeout(150); const st = await state(); if (!st.live) { conv.ended = "the app ended the call: " + ((await p.evaluate(() => (ACT.q.filter(a => a.role === "end").pop() || { text: "" }).text).catch(() => "")) || "?").replace(/^Conversation ended\s*/, "").slice(0, 80); break; }
+      await p.waitForTimeout(150); const st = await state(); if (!st.live) { conv.ended = "the app ended the call: " + ((await p.evaluate(() => ((window.__acts || []).filter(a => a.role === "end").pop() || { text: "" }).text).catch(() => "")) || "?").replace(/^Conversation ended\s*\(?/, "").replace(/\).*$/, "").slice(0, 80); break; } /* window.__acts keeps every row; ACT.q empties as rows go to the log */
       bookCtx.form = st.form; form = st.form; bookCtx.saves = st.saves;
       if (st.events > seenEvents) { const ev = await p.evaluate((n) => window.__events.slice(n), seenEvents); conv.faults.push(...ev.map(e => Object.assign({}, e, { at: e.at - t0 }))); seenEvents = st.events; } /* the page's faults are stamped in page time; the report counts from the start */
       if (st.saves > conv.saves.length) { const sv = await p.evaluate(() => G.saves.slice()); conv.saves = sv; asksInRow = 0;
