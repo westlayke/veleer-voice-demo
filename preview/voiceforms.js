@@ -517,7 +517,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
         : saveWords ? `${about} the next step. Say nothing and open nothing; wait for the officer.`
         : `That form was already saved (${G.savedLine}) and closed; the officer heard it. Don't say it again. Answer their last words instead: "${spokeSince.text}"` }, !saveWords || !!reask); return; }
     if (G.savedByWords && Date.now() - G.savedByWords < SAVE_ECHO_MS) { guardFired("save_form within 8 s of a save by words");
-      toolReply(callId, { ok: true, saved: true, already: true, said: G.savedByWordsLine, note: handedNote(`The app already saved it on the officer's yes (${G.savedLine}) and said so itself. Say nothing; wait for the officer.`) }, false);
+      handedReply(callId, { ok: true, saved: true, already: true, said: G.savedByWordsLine }, `The app already saved it on the officer's yes (${G.savedLine}) and said so itself. Say nothing; wait for the officer.`);
       return; } /* the yes was taken from the officer's words (hfYesHeard) */
     if (recentSave) guardFired(Date.now() - G.savedAt < SAVE_ECHO_MS ? "save_form within 8 s of a save" : "save_form after a save, officer silent since");
     toolReply(callId, recentSave && Date.now() - G.savedAt < SAVE_ECHO_MS ? { ok: true, saved: true, already: true, status: `The officer repeated their yes; the form was already saved a moment ago (${G.savedLine}) and your confirmation of it is what they are waiting for. Confirm it once, in your words, with the undo offer and what's next; never say "checking on that save".` }
@@ -586,9 +586,9 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
     G.saveCheck = { key, step: "read", n: G.heardN || 0, lead: lead || "" }; formEvent("FORM_READBACK"); paintCall();
     toolReply(callId, { ok: true, saved: false, read_back: short ? `${lead} ${SAVE_Q}` : `${lead ? lead + " " : ""}${readbackLine()}`, next: "The app said read_back aloud. After the officer's yes, call save_form again with confirmed true; if they want a change, call the draft tool with just the changed field (the app re-reads that field and asks again)." }); return;
   }
-  if (c.cutAt && c.replayAt) { guardFired("save_form while the app says the talked-over part again"); toolReply(callId, { ok: true, saved: false, already: true, note: handedNote("The app is saying the part of the read-back the officer talked over, then the question again. Say nothing; wait for their answer.") }, false); return; }
+  if (c.cutAt && c.replayAt) { guardFired("save_form while the app says the talked-over part again"); handedReply(callId, { ok: true, saved: false, already: true }, "The app is saying the part of the read-back the officer talked over, then the question again. Say nothing; wait for their answer."); return; }
   else if (c.cutAt) { guardFired("save_form after the officer talked over the read-back"); toolReply(callId, { ok: false, saved: false, error: `Not saved: the officer talked over the read-back, so they haven't confirmed it. Answer what they said; if they still want it as it is, ask exactly: "${SAVE_Q}"` }); return; }
-  if (c.askedByApp && c.step === "amount" && !amountAnswered(c)) { guardFired("save_form while the app asks its own amount check"); toolReply(callId, { ok: true, saved: false, already: true, note: handedNote("The app took the officer's yes and asked its own amount check; after their next yes it saves. Say nothing; wait for the officer.") }, false); return; } /* hfYesHeard is ahead of this call */
+  if (c.askedByApp && c.step === "amount" && !amountAnswered(c)) { guardFired("save_form while the app asks its own amount check"); handedReply(callId, { ok: true, saved: false, already: true }, "The app took the officer's yes and asked its own amount check; after their next yes it saves. Say nothing; wait for the officer."); return; } /* hfYesHeard is ahead of this call */
   const heard = await hfHeardAfter(c.n);
   if (!V || G.saveCheck !== c) { toolReply(callId, { ok: false, saved: false, error: "The form changed while waiting. Nothing was saved. Read it back again and ask for a yes." }); return; }
   if (!heard) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet. Say nothing; after their yes, call save_form with confirmed true." }, false); return; } /* say nothing (the refusal table's rule for a save before the answer) */
@@ -636,7 +636,11 @@ function rbTalkOver() {
 // a guard's answer to Ara's own save_form while the app's line is with her to say (scripted lines none/fewer): "say nothing" there left her silent after
 // every save (Kip's None run, Dec 16 9:05 PM); she is told to say that line instead
 const REPLAY_WAIT_MS = 8000;
-const handedNote = (dflt) => { const h = G.handed; return h && Date.now() - h.at < 10000 ? `The app has asked you to say this, word for word, with nothing before or after it: "${h.text}". Say only that, now.` : dflt; };
+/* a line handed to Ara that she hasn't said yet (its say-check still open, under 10 s): a guard that refuses her tool call asks for a reply carrying the
+   same words, since a tool result alone never makes her speak (v1.4.1, Pat #43: 511 silent refusals after a save by words) */
+const handedNow = () => { const h = G.handed; if (!h || Date.now() - h.at > 10000) return null; const w = checkNow("sayWatch"); return w && w.q === h.text ? w : null; };
+function handedReply(callId, out, dflt) { const w = handedNow(); /* the same words forceSay handed her (the say-check keeps them) */
+  toolReply(callId, Object.assign(out, w ? { note: w.guide, instructions: w.guide } : { note: dflt }), !!w); }
 function missedPart(line, q, left, lead = "", total = 0) {
   let body = (line.endsWith(q) ? line.slice(0, -q.length) : line).replace(BACK_RE, "").replace(/^You missed:\s*/, "").trim();
   const leadW = lead && body.startsWith(lead) ? lead.split(/\s+/).length : 0; if (leadW) body = body.slice(lead.length).trim();

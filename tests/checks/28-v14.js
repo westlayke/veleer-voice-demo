@@ -11,7 +11,7 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.says(r.read_back); await p.waitForTimeout(200);
     await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(500);
     r = await ara(p, "save_form", { confirmed: true });
-    ok(/Say only that, now/.test(r.note || "") && /Contact saved for Pat/.test(r.note || ""), "Ara's save_form after the save by yes was told to say nothing: " + JSON.stringify(r).slice(0, 300));
+    ok(/Say this now, word for word/.test(r.note || "") && /Contact saved for Pat/.test(r.note || ""), "Ara's save_form after the save by yes was told to say nothing: " + JSON.stringify(r).slice(0, 300));
     // item 2: a replay handed to Ara and never said
     await p.evaluate(() => { const c = G.saveCheck || (G.saveCheck = {}); });
     await said(p, "Add a task for Ruth Abernathy: send the spring invitation, due December 30.");
@@ -19,6 +19,24 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.evaluate(() => { const c = G.saveCheck; c.cutAt = Date.now() - 9000; c.replayAt = Date.now() - 9000; c.replay = "You missed: due Dec 30. Yes to save, or no to change something?"; G.hfYesAt = 0; if (G.lastLine) G.lastLine.at = c.replayAt - 1000; });
     await said(p, "Yes, save it."); await p.waitForTimeout(500);
     ok(/a yes counts again/.test(await p.log()), "a replay never said kept blocking the yes: " + (await p.log()).slice(-400));
+  });
+
+  test("v1.4.1 (Pat #43, None): Ara's save_form refused after a save by yes asks her for a reply carrying the handed save line; once she has said it, a refusal stays silent", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; });
+    await signIn(p); await live(p);
+    await said(p, "Add a contact, Pat Moss, pat@example.org, mobile 555 010 0150. Rate them C.");
+    let r = await ara(p, "show_contact_draft", { first: "Pat", last: "Moss", email: "pat@example.org", mobile: "(555) 010-0150", capacity: "C" });
+    await said(p, "Save it."); r = await ara(p, "save_form", { confirmed: false });
+    await p.says(r.read_back); await p.waitForTimeout(200);
+    await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(500);
+    const before = await p.evaluate(() => __sent.length);
+    r = await ara(p, "save_form", { confirmed: true }); await p.waitForTimeout(300);
+    const asked = await p.evaluate((n) => __sent.slice(n).filter(s => /response\.create/.test(s) && /Say this now, word for word/.test(s) && /Contact saved for Pat/.test(s)).length, before);
+    ok(asked >= 1, "no reply was requested with the handed save line after the refused save_form: " + JSON.stringify(r).slice(0, 200));
+    await p.says(await p.evaluate(() => G.handed.text)); await p.waitForTimeout(300);
+    const n2 = await p.evaluate(() => __sent.length); r = await ara(p, "save_form", { confirmed: true }); await p.waitForTimeout(300);
+    const again = await p.evaluate((n) => __sent.slice(n).filter(s => /response\.create/.test(s)).length, n2);
+    ok(again === 0 && !/Say this now, word for word/.test(r.note || ""), "a refusal after the handed line was said still asked for a reply: " + JSON.stringify(r).slice(0, 200));
   });
 
   test("v1.4 item 3: after Ara asks her own question, the quiet re-ask repeats hers, not the form's answered one", async (p) => {
