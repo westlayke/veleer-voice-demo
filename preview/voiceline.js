@@ -146,7 +146,7 @@ const idleMs = () => typeof V !== "undefined" && V && ACTIONS[V.action] ? Math.m
 const turnAnswered = () => !!(G.answeredAt && G.lastHeard && G.answeredAt >= G.lastHeard.at);
 function thinkArm() { clearTimeout(G.thinkT); const at = G.turnOpen; if (!at) return;
   G.thinkT = setTimeout(() => { if (!G.live || G.turnOpen !== at || turnAnswered() || araBusy() || officerSpeaking() || G.forced || G.pendingForce || playingLeft() > 0 || G.idleEnding || !lineUp()) return;
-    cue("think"); G.thinkAt = Date.now(); act("step", `No reply ${THINK_MS / 1000} s after the officer stopped: soft thinking tone`); }, THINK_MS); }
+    cue("think"); act("step", `No reply ${THINK_MS / 1000} s after the officer stopped: soft thinking tone`); }, THINK_MS); }
 function turnWatch() {
   if (!G.live || !G.turnOpen || G.asked || G.forced || G.pendingForce || araBusy() || G.idleEnding || !lineUp()) return;
   const heard = G.lastHeard && G.lastHeard.at >= G.turnOpen - 1500 ? String(G.lastHeard.text || "") : "", dt = Date.now() - G.turnOpen;
@@ -347,7 +347,7 @@ function closeTries() { if (G.tries) G.tries.forEach(o => { if (o !== G.ws) { tr
 // where the phone is, for connection rows only, and only while the Settings switch "Record my location in connection logs" is on
 function locWanted() { return !!(S.settings.shareLocation && navigator.geolocation); }
 function locStart() { locStop(); if (!locWanted()) return;
-  try { G.locWatch = navigator.geolocation.watchPosition(pos => { G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; }, err => { G.posErr = err && err.message; }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); } catch (e) {} }
+  try { G.locWatch = navigator.geolocation.watchPosition(pos => { G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); } catch (e) {} }
 function locStop() { if (G.locWatch != null) { try { navigator.geolocation.clearWatch(G.locWatch); } catch (e) {} G.locWatch = null; } }
 function locInfo() { if (!locWanted()) return ""; const p = G.pos; if (!p || Date.now() - p.at > LOC_FRESH_MS) return ", location not available yet"; return `, at ${p.lat.toFixed(5)},${p.lon.toFixed(5)} (±${Math.round(p.acc || 0)} m)`; }
 function netInfo() {
@@ -560,7 +560,7 @@ function quietSay(on, gap) {
   G.quietAt = Date.now(); const secs = Math.round((gap || Date.now() - lastSoundAt()) / 1000);
   let said;
   if (lineIs("down")) said = downSay("still");
-  else if (!G.slowSaid) { said = sayLocal("Ara's taking a moment.", "slow"); if (said) { G.slowSaid = true; G.slowAt = Date.now(); } }
+  else if (!G.slowSaid) { said = sayLocal("Ara's taking a moment.", "slow"); if (said) G.slowSaid = true; }
   else { const i = G.quietN = (G.quietN || 0) + 1, t = QUIET_LINES[(i - 1) % QUIET_LINES.length]; said = sayLocal(t, "", t) || sayLocal("Ara's taking a moment.", "slow"); }
   if (said) act("step", `Quiet for ${secs} s while waiting on ${on}: the phone filled it`); else vlog(`quiet clock: nothing to play (sound not running) while waiting on ${on}`);
   return said;

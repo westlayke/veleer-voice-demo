@@ -896,7 +896,6 @@ function resetCall() {
   clearTimeout(G.qTimer);
   clearTimeout(G.askWatch);
   clearTimeout(G.tickWatch);
-  clearInterval(G.pingTick);
 }
 function tellPicked(kind) {
   if (!G.live) return;
