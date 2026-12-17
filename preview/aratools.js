@@ -349,7 +349,7 @@ function onTool(callId, name, args, held) {
     toolReply(callId, { ok: false, error: `This call was already handled before the line dropped; nothing changed. ${pos ? pos.where : G.savedLine ? `The last form was saved (${G.savedLine}); no form is open.` : "No form is open."} Don't repeat it: go on with what the officer says next.` }); return; }
   (G.toolKeys = (G.toolKeys || []).slice(-5)).push({ key, at: Date.now() });
   if (Object.hasOwn(TOOL_HANDLERS, name)) { TOOL_HANDLERS[name](callId, data, name); return; }
-  const tool = TOOLS.find(t => t.name === name), last = officerLines(1)[0] || "", tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
+  const tool = TOOLS.find(t => t.name === name), last = G.lastHeard && Date.now() - G.lastHeard.at < 10000 ? String(G.lastHeard.text || "") : "" /* fresh words only (Kip, Dec 17: an old tap-only request refused a later form) */, tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
   if (tapOnly) { guardFired(`${name} for an action done by tapping only (${tapName(tapOnly)})`, last); /* one answer for every tap-only action, from the table in core.js */
     toolReply(callId, { ok: false, opened: false, error: tapOnlyReply(tapOnly) + " Don't use another form for it." }); return; }
   draftTool(callId, name, data);

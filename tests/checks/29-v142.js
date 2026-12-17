@@ -53,6 +53,16 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     ok(r.open && r.out.length === 1 && /cut off/.test(r.out[0]) && /didn't parse/.test(await p.log()), "a cut-off close_form ran, or got no quiet answer: " + JSON.stringify(r).slice(0, 300));
   });
 
+  test("M4 (Kip, Dec 17): the tap-only guard reads only the officer's fresh words; an old tap-only request doesn't refuse a later form", async (p) => {
+    await signIn(p); await live(p);
+    await said(p, "Add participant Mei Ito to Ken Ito's opportunity."); await p.waitForTimeout(150);
+    let r = await ara(p, "show_ask_plan_edit_draft", { contact_name: "Ken Ito" });
+    ok(/tapping/.test(JSON.stringify(r)), "a fresh tap-only request wasn't refused: " + JSON.stringify(r).slice(0, 200));
+    await p.evaluate(() => { G.lastHeard.at = Date.now() - 15000; });
+    r = await ara(p, "show_task_draft", { contact_name: "Ken Ito", text: "Call Ken", due: "2027-03-17" });
+    ok(!/tapping/.test(JSON.stringify(r)), "an old tap-only request refused a later form: " + JSON.stringify(r).slice(0, 200));
+  });
+
   test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {
     await signIn(p); await live(p);
     await ara(p, "show_interaction_edit_draft", { contact_name: "Ruth Abernathy", summary: "We went over the spring program in detail and she wants the Idaho numbers before the board meets." });
