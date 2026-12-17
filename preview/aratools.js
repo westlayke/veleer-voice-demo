@@ -332,8 +332,13 @@ function onTool(callId, name, args, held) {
       if (!G.heardWait || (G.heardN || 0) > w.n || Date.now() - t0 >= HEARD_WAIT_MS) { const came = (G.heardN || 0) > w.n; vlog(`${name}: held ${Date.now() - t0} ms for the officer's transcript${came ? "" : " (it didn't come)"}`); if (came) act("step", `${name} waited ${Date.now() - t0} ms for the officer's words before the form was checked`); onTool(callId, name, args, true); }
       else setTimeout(poll, 50); })();
     return; }
+  let data = {}; try { data = typeof args === "string" ? JSON.parse(args || "{}") : (args || {}); }
+  catch (x) { /* a cut-off reply's arguments (Pipecat #7349): never run as {} (close_form would discard the draft, save_form lose its confirmation); its
+       output_item.done copy may still come whole, so the call isn't marked handled until that chance has passed */
+    if (G.badArgs && G.badArgs[callId]) return; (G.badArgs = G.badArgs || {})[callId] = true;
+    act("step", `${name} dropped: its arguments didn't parse (a cut-off reply): nothing done`);
+    setTimeout(() => { if (!G.live || G.handled.has(callId)) return; G.handled.add(callId); toolReply(callId, { ok: false, error: "The call's arguments were cut off, so nothing was done. Go on with what the officer says next." }, false); }, 400); return; }
   G.handled.add(callId);
-  let data = {}; try { data = typeof args === "string" ? JSON.parse(args || "{}") : (args || {}); } catch (x) {}
   act("step", name + " " + JSON.stringify(data));
   // a picked-up conversation replays the last tool call (Oct 28, twice: the interaction form reopened with the type from the saved report, then "I didn't catch the type"): once is enough
   const key = name + " " + JSON.stringify(data);

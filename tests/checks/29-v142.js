@@ -43,6 +43,16 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.evaluate(() => { window.__noAutoForce = false; });
   });
 
+  test("Cut-off tool arguments (Kip, Dec 17): a call whose arguments don't parse is not run as {} and gets a quiet error; a whole copy still runs", async (p) => {
+    await signIn(p); await live(p);
+    await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the agenda", due: "2027-03-17" });
+    const n0 = await p.evaluate(() => __sent.length);
+    await p.fire([{ type: "response.created" }, { type: "response.function_call_arguments.done", call_id: "c-cut", name: "close_form", arguments: '{"change":"cl' }, { type: "response.done", response: { status: "completed" } }]);
+    await p.waitForTimeout(700);
+    const r = await p.evaluate((n) => ({ open: !!V, out: __sent.slice(n).filter(m => /c-cut/.test(m)), create: __sent.slice(n).filter(m => /response\.create/.test(m)).length }), n0);
+    ok(r.open && r.out.length === 1 && /cut off/.test(r.out[0]) && /didn't parse/.test(await p.log()), "a cut-off close_form ran, or got no quiet answer: " + JSON.stringify(r).slice(0, 300));
+  });
+
   test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {
     await signIn(p); await live(p);
     await ara(p, "show_interaction_edit_draft", { contact_name: "Ruth Abernathy", summary: "We went over the spring program in detail and she wants the Idaho numbers before the board meets." });
