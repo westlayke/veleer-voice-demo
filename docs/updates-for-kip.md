@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 7:35 PM ET: two fixes from your 6:48 and 7:18 PM runs (no [kip-test])
+
+- Talked-over read-back: "You missed:" now starts at the clause being said, timed by the line's real length (Ara read 32 words in 14.7 s, slower than the 2.6 words a second assumed, so the whole read-back was replayed). Still Carverhill's "keep the replay" rule: the yes counts after the save question plays.
+- "Add how we met." / "Add how we met. We met at ..." / "Add a note. She wants ...": the optional questions start at that field, and the rest of the sentence is taken as its answer. Ara's field "how we met" is found by its words.
+- Both of your runs show the page frozen (92 s, then 1213 s); the page needs to stay in front. A page already open keeps its build until reloaded.
+- Suite 280/280.
+
 ## Dec 16, 6:43 PM ET: design 2 "Scripted lines: None" on preview [kip-test]
 
 - Setting: Settings > Scripted lines > None, or window.__scripted = "none" in your harness. Default stays All until Carverhill decides.

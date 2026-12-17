@@ -72,4 +72,30 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     const n = await p.evaluate(() => [__sent.filter(s => /function_call_output/.test(s)).length, __sent.filter(s => /"response\.create"/.test(s)).length]);
     ok(n[0] === 2 && n[1] === 1, "two calls in one reply didn't bring two outputs and one reply request: " + JSON.stringify(n));
   });
+  test("Talked-over read-back (Kip, Dec 16 6:52 PM): the missed part goes by the line's own pace and starts at the clause being said", async (p) => {
+    await signIn(p);
+    const m = await p.evaluate(() => { const line = "Interaction report for Maria Chen: December 16, today, In person, substantive, Interested, continue cultivation, next step, Send a proposal, due December 22, summary noted. Yes to save, or no to change something?", q = lastQuestionOf(line);
+      return [missedPart(line, q, 10.2, "", 14.7), missedPart(line, q, 10.2)]; });
+    ok(/^In person, substantive/.test(m[0]), "the missed part didn't start at the clause being said: " + m[0]);
+    ok(/^December 16, today/.test(m[1]), "a clause ending on the last word said wasn't a boundary: " + m[1]);
+  });
+  test("Optional fields (Kip, Dec 16 6:49 PM): \"Add how we met.\" starts at that question; an answer Ara files under \"how we met\" goes there", async (p) => {
+    await signIn(p); await live(p);
+    await said(p, "Add a new contact, Ana Ruiz, ana@example.org. Rate her B.");
+    await ara(p, "show_contact_draft", { first: "Ana", last: "Ruiz", email: "ana@example.org", capacity: "B" });
+    await said(p, "Add how we met."); let r = await ara(p, "optional_fields", { step: "start" });
+    ok(await p.evaluate(() => V.opt && V.opt.cur === "howMet") && /met/i.test(r.asked || ""), "start didn't begin at how we met: " + JSON.stringify(r).slice(0, 200));
+    await p.evaluate(() => { V.opt.cur = "mobile"; });
+    await said(p, "Met at the Idaho Donor Breakfast."); await ara(p, "optional_fields", { step: "answer", field: "how we met", value: "Met at the Idaho Donor Breakfast." });
+    const d = await p.evaluate(() => readDraft());
+    ok(/Idaho Donor Breakfast/.test(d.howMet || "") && !d.mobile, "the answer filed under \"how we met\" didn't go there: " + JSON.stringify({ howMet: d.howMet, mobile: d.mobile }));  });
+  test("Optional fields (Kip, Dec 16 7:22 PM): \"Add a note. She wants ...\" starts at the notes and takes the rest as the note", async (p) => {
+    await signIn(p); await live(p); let r;
+    await ara(p, "show_contact_draft", { first: "Lee", last: "Park", email: "lee@example.org", capacity: "B" });
+    for (let i = 0; i < 3 && !(await p.isVisible("[data-act=save]")); i++) await p.waitForTimeout(200);
+    await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+    await said(p, "Add a new opportunity for Lee Park."); await ara(p, "show_opportunity_draft", { contact_name: "Lee Park" });
+    await said(p, "Add a note. She wants to fund the Idaho field program."); r = await ara(p, "optional_fields", { step: "start" });
+    ok(/Idaho field program/.test((await p.evaluate(() => readDraft())).notes || ""), "the note said with \"Add a note.\" wasn't taken: " + JSON.stringify(r).slice(0, 200));
+  });
 };

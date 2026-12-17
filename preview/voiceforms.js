@@ -66,6 +66,9 @@ function optQuestion(st, who, next) { // the field's own question, else the gene
   return `Next field: ${label}. Fill it in, or move on?`;
 }
 // the optional steps of the open form: one per optional field, a declared group (ally and do-not-contact) as one step, in the form's order
+// the optional question a word or two names ("how we met", "entity", or the key itself)
+const optWords = (st) => OPT_WORDS[st.k] || new RegExp(optLabel(st.f || {}).split(/\W+/).filter(w => w.length > 3).join("|") || "$^");
+const optNamed = (f) => { const t = String(f || "").toLowerCase(); return t ? optSteps().find(st => st.k.toLowerCase() === t || optWords(st).test(t)) : null; };
 function optSteps(action = V && V.action) {
   const A = ACTIONS[action], R = voiceRule(action); if (!A) return [];
   const grouped = new Set(Object.values(R.groups || {}).flat()), pre = new Set(R.prefilled || []), out = [], seen = new Set();
@@ -176,21 +179,26 @@ function optStep(callId, data) {
   if (!V.opt && step === "answer" && data.value) { V.opt = { done: [] }; formEvent("FORM_OPTIONAL"); const st = optNext();
     if (st && optParse(st.k, data.value, st) !== null) { V.opt.cur = st.k; act("step", "optional fields: the officer's answer came before the questions; taken for " + st.k); } else { optAsk(callId); return; } }
   if (step === "start" && optListAsked()) { optList(callId); return; }
-  if (step === "start" || !V.opt) { V.opt = { done: V.opt ? V.opt.done : [] }; formEvent("FORM_OPTIONAL"); if (step === "start" || !V.opt.cur) { optAsk(callId); return; } } // start: all the questions, not just the one
+  /* "Add how we met. We met at the Idaho donor breakfast." (Kip, Dec 16 6:49 and 7:19 PM): start at the field their first sentence names, and take the rest as its answer */
+  const heard = step === "start" && G.lastHeard && Date.now() - G.lastHeard.at < 10000 ? String(G.lastHeard.text || "") : "", lead = heard.match(/^[^.!?]*[.!?]?/)[0], rest = heard.slice(lead.length).trim();
+  const first = lead && turnText(lead).split(" ").length <= 6 ? optNamed(turnText(lead)) : null;
+  if (step === "start" || !V.opt) { V.opt = { done: V.opt ? V.opt.done : [] }; formEvent("FORM_OPTIONAL");
+    if (first) { V.opt.cur = first.k; act("step", "optional fields: starting at the field the officer named, " + first.k);
+      if (rest && optParse(first.k, rest, first) !== null) data = { step: "answer", value: rest };
+      else { toolReply(callId, { ok: true, field: first.k, ask_exactly: optQuestion(first, optWho()), next: "After the officer answers, call optional_fields with step answer." }); return; } }
+    else if (step === "start" || !V.opt.cur) { optAsk(callId); return; } } // start: all the questions, not just the one
   if (step === "stop") { V.opt.done = optSteps().map(s => s.k); optAsk(callId, "No more questions, then."); return; }
   if (step === "back") { // "let's go back and set the entity": that question again, or its answer if they gave one
-    const steps = optSteps(), f = String(data.field || data.value || "").toLowerCase();
-    const words = (st) => OPT_WORDS[st.k] || new RegExp(optLabel(st.f || {}).split(/\W+/).filter(w => w.length > 3).join("|") || "$^");
-    const want = steps.find(st => words(st).test(f)) || (V.opt.cur && steps[Math.max(0, steps.findIndex(st => st.k === V.opt.cur) - 1)]);
+    const steps = optSteps(), want = optNamed(data.field || data.value) || (V.opt.cur && steps[Math.max(0, steps.findIndex(st => st.k === V.opt.cur) - 1)]);
     if (!want) { toolReply(callId, { ok: false, error: "Which question? Ask the officer, then call again with field.", fields: steps.map(st => st.k) }); return; }
     V.opt.done = V.opt.done.filter(k => k !== want.k && !(want.k === "fund" && k === "campaign")); V.opt.cur = want.k; act("step", "optional fields: back to " + want.k);
-    if (data.value && !words(want).test(String(data.value).toLowerCase().trim()) || (data.value && want.k === "fund" && matchEntity(data.value).hits.length)) { data = { step: "answer", value: data.value }; }
+    if (data.value && !optWords(want).test(String(data.value).toLowerCase().trim()) || (data.value && want.k === "fund" && matchEntity(data.value).hits.length)) { data = { step: "answer", value: data.value }; }
     else { toolReply(callId, { ok: true, field: want.k, ask_exactly: `Sure, back to that. ${optQuestion(want, optWho())}`, next: "After the officer answers, call optional_fields with step answer." }); return; }
   }
   let k = V.opt.cur; if (!k) { optAsk(callId); return; }
   let st = optSteps().find(s => s.k === k) || { k, f: {} };
   // the field Ara named, when it is still to be answered, the answer fits it and not the open question (plan v1.1 item 6; Kip, Dec 16: "how we met" went into the mobile)
-  if (step === "answer" && data.field && String(data.field) !== k) { const named = optSteps().find(s => s.k === data.field);
+  if (step === "answer" && data.field && String(data.field) !== k) { const named = optNamed(data.field);
     if (named && !V.opt.done.includes(named.k) && optParse(named.k, data.value, named) !== null && optParse(k, data.value, st) === null) { act("step", `optional fields: the answer is for ${named.k} (the field Ara named), not ${k}`); V.opt.cur = k = named.k; st = named; } }
   // an answer that fits an earlier question better ("it's one of the New Hampshire entities" while the amount was asked, Oct 24): take it for that one
   if (k !== "fund" && V.opt.done.includes("fund") && optSteps().some(s => s.k === "fund") && optEmpty(readDraft().fund) && optParse(k, data.value, st) === null && matchEntity(data.value || "").hits.length) {
@@ -620,17 +628,17 @@ function rbTalkOver() {
   if (left <= 0.25 || !RB_Q.test(line)) { if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
   const q = lastQuestionOf(line), qS = q.split(/\s+/).length / 2.6 + 0.3; /* how long the closing question takes to say */
   if (left <= qS) { c.overQ = Date.now(); act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
-  c.cutAt = Date.now(); c.replayAt = 0; const missed = missedPart(line, q, left, c.lead); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
+  c.cutAt = Date.now(); c.replayAt = 0; const r = G.lastLine, total = r && r.stat && RB_Q.test(r.line || r.text || "") ? r.stat.samples / 24000 : 0, missed = missedPart(line, q, left, c.lead, total); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
 }
 // the part of the read-back the officer talked over (plan v1.1 item 4, option A, Carverhill Dec 16 12:23 PM ET): the words still to play, back to the
 // start of their clause, without the closing save question. The time left is shared out by words, as the line plays at an even pace.
 // Ara's lead-in before the read-back ("That's on the form.", Kip round 2, O2) takes time to say but is never part of what is said again.
-function missedPart(line, q, left, lead = "") {
+function missedPart(line, q, left, lead = "", total = 0) {
   let body = (line.endsWith(q) ? line.slice(0, -q.length) : line).replace(BACK_RE, "").replace(/^You missed:\s*/, "").trim();
   const leadW = lead && body.startsWith(lead) ? lead.split(/\s+/).length : 0; if (leadW) body = body.slice(lead.length).trim();
-  const words = body.split(/\s+/), said = leadW + words.length + q.split(/\s+/).length - left * 2.6; /* words already said, at 2.6 a second; left counts the question too */
-  const from = Math.max(0, Math.min(words.length, Math.floor(said - leadW))), head = words.slice(0, from).join(" ");
-  const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf(". "), head.lastIndexOf(": ")); /* back to the clause it was in */
+  const words = body.split(/\s+/), all = leadW + words.length + q.split(/\s+/).length, said = all - left * (total > left ? all / total : 2.6); /* words already said, at the line's own pace when its length is known (Ara read 32 words in 14.7 s, Kip Dec 16 6:52 PM), else 2.6 a second; left counts the question too */
+  const from = Math.max(0, Math.min(words.length, Math.floor(said - leadW))), head = words.slice(0, from).join(" ") + (from < words.length ? " " : "");
+  const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf(". "), head.lastIndexOf(": ")); /* back to the clause it was in (a clause ending on the last word said counts) */
   return (cut < 0 ? body : body.slice(cut + 2)).trim().replace(/[,.:;]\s*$/, ""); }
 // option A: the app says the missed part again, then the save question; a yes after it counts
 // (the question that was talked over: the save question, or the amount check's). The read-back stays talked over until that line has played to its end
