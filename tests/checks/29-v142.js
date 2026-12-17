@@ -88,4 +88,9 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
       const d = readDraft(), out = []; for (const amt of [25000, 30000]) { d.amount = amt; V.data = prefill(V.action, d, V.target); renderOverlay(); V.fromVoice.add("amount"); out.push(secondYes() || "none"); } return out.join(); });
     ok(r === "none,amount", "the amount check on the accepted ask's amount, or on another amount, read wrong: " + r);
   });
+  test("429 (Kip, Dec 17): a slow_down error from the voice service gets its own Rate limited row", async (p) => {
+    await signIn(p); await live(p);
+    await p.fire([{ type: "error", error: { code: "slow_down", message: "Too many requests" } }]); await p.waitForTimeout(200);
+    ok(/Rate limited: Voice service error slow_down/.test(await p.log()), "no Rate limited row: " + (await p.log()).slice(-300));
+  });
 };
