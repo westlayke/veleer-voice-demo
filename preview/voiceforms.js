@@ -626,11 +626,13 @@ const HF_YES_AGAIN_MS = 2500; // the service sends a transcript several times as
 // the save question has played to its end again; over the closing question itself only a clear yes word counts.
 const RB_Q = new RegExp(`(${listEsc(SAVE_Q)}|Is that right\\?)\\s*$`);
 function rbTalkOver() {
-  const c = G.saveCheck; if (!c || !G.hands) return; c.overQ = 0;
-  const left = playingLeft(), line = String(G.forced && RB_Q.test(G.forced.text || "") ? G.forced.text : playingText(G.bot || G.lastBot || "")).trim(); /* the app's read-back can play before any of its words come back */
-  if (left <= 0.25 || !RB_Q.test(line)) { if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
+  const c = G.saveCheck; if (!c || !G.hands) return;
+  const left = playingLeft(), line = String(G.forced && RB_Q.test(G.forced.text || "") ? G.forced.text : playingText(G.bot || G.lastBot || "")).trim().replace(/^You missed:\s*/, ""); /* the app's read-back can play before any of its words come back */ /* a replay talked over: its own lead-in is not part of what was missed (Kip None B2: "You missed: You missed:") */
+  if (left <= 0.25 || !RB_Q.test(line)) { if (c.overQ && G.lastLine && G.lastLine.at > c.overQ && RB_Q.test(G.lastLine.text || "")) c.overQ = 0; /* the save question was heard again */
+    if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
   const q = lastQuestionOf(line), qS = q.split(/\s+/).length / 2.6 + 0.3; /* how long the closing question takes to say */
-  if (left <= qS) { c.overQ = Date.now(); act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
+  c.overQ = 0; /* a pause before their words (nothing playing) keeps the mark (Kip None B3) */
+  if (left <= qS) { c.overQ = Date.now(); c.overQText = q; act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
   c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; const r = G.lastLine, total = r && r.stat && RB_Q.test(r.line || r.text || "") ? r.stat.samples / 24000 : 0, missed = missedPart(line, q, left, c.lead, total); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
 }
 // the part of the read-back the officer talked over (plan v1.1 item 4, option A, Carverhill Dec 16 12:23 PM ET): the words still to play, back to the
@@ -667,7 +669,7 @@ function sideThenReplay(c, text) {
   /* M1 (Kip, Dec 17): one answer, not two. None: her own reply to the question is cut (or dropped when it starts) and one guided reply
      answers it and says the handed words. All: her own reply is the answer (no guide on top), then the app's replay */
   if (SCRIPTED() === "none") { const g = `${ans}. Then say this, word for word: "${c.replay}"`; c.replayAt = Date.now(); c.n = G.heardN || 0; G.handed = { text: c.replay, at: Date.now() };
-    if (!cancelReply("Ara's own reply to the side question: cut, one guided reply answers it", true)) G.dropAuto = Date.now(); sayWatch(c.replay, g); guide(g); return; }
+    if (!cancelReply("Ara's own reply to the side question: cut, one guided reply answers it", true)) G.dropAuto = Date.now(); sayWatch(c.replay, `Say this now, word for word: "${c.replay}"`); guide(g); return; } /* the retry asks for the handed words only: with the answer part again she answered twice (Kip None B2, Dec 17 15:35) */
   /* once her answer has started, the replay queues behind it (forceSay waits for her reply and its sound) */
   const seq = G.respSeq || 0, t0 = Date.now(), after = () => { if (G.saveCheck !== c || !c.cutAt || c.replayAt) return;
     if ((G.respSeq || 0) === seq && !araBusy() && Date.now() - t0 < SIDE_ANSWER_WAIT_MS) { setTimeout(after, 200); return; } replayMissed(c); };
@@ -682,6 +684,7 @@ function hfYesHeard(text) {
   if (c.cutAt && c.replayAt && Date.now() - c.replayAt > REPLAY_WAIT_MS && !(G.lastLine && G.lastLine.at > c.replayAt)) { c.cutAt = 0; act("step", "The talked-over part was never said (nothing from Ara in 8 s): a yes counts again"); } /* Kip's None run, 9:07 PM: the yes was refused for good */
   if (c.cutAt && c.replayAt) { if (k !== "yes" && k !== "end") return false; act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the app is still saying the part that was talked over`); return true; }
   if (c.cutAt && (k === "yes" || k === "other") && !cmdOf(text)) { replayMissed(c); return true; } /* their own question, a goodbye or a command is answered first */
+  if (c.overQ && !c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY() && c.overQText) { c.cutAt = Date.now(); c.replay = c.overQText; } /* a side question over the closing question: answered, then the question again (Kip None B1/B3) */
   if (c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY()) { sideThenReplay(c, text); return false; }
   if (c.cutAt || (c.overQ && !hfYes(text))) { if (c.cutTold !== (c.cutAt || c.overQ)) { c.cutTold = c.cutAt || c.overQ;
       act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the officer talked over the read-back`);

@@ -41,4 +41,12 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await p.fire([{ type: "response.created" }]); await p.waitForTimeout(150);
     ok(/own reply to the side question: dropped/.test(await p.log()) && await p.evaluate(() => G.dropNext), "None: her unrequested reply wasn't dropped: " + (await p.log()).slice(-300));
   });
+  test("Item 3 fixes (Kip, Dec 17 None B1/B3, B2): a side question over the closing question, after a pause, is answered and the question asked again; the retry asks only for the words", async (p) => {
+    await signIn(p); await live(p); await p.evaluate(() => { window.__sideReplay = "on"; window.__scripted = "none"; });
+    await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send Ruth the spring invitation", due: "2026-12-30" });
+    await p.evaluate(() => { G.saveCheck.overQ = Date.now(); G.saveCheck.overQText = "Yes to save, or no to change something?"; rbTalkOver(); }); /* the pause: a second speech start with nothing playing */
+    await said(p, "Quick question, does Ruth Abernathy have an email address on file?"); await p.waitForTimeout(300);
+    ok(/A question over the read-back/.test(await p.log()) && await p.evaluate(() => __sent.some(x => String(x).includes("word for word: \\\"Yes to save, or no to change something?"))), "the side question over the closing question didn't get the question again: " + (await p.log()).slice(-400));
+    ok(await p.evaluate(() => { const w = checkNow("sayWatch"); return !!w && /^Say this now, word for word/.test(w.guide) && !/Answer it/.test(w.guide); }), "the retry carries the answer part again: " + await p.evaluate(() => JSON.stringify(checkNow("sayWatch"))));
+  });
 };
