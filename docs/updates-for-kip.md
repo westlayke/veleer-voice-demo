@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 12:20 AM ET: All baseline #47 started; the 98 none-started asks
+
+- #47: All, 10x3, #45 seeds, 80a75f1 (app = e81fa40 + harness fixes). Run 49982046599.
+- #46's 98 "reply requested, none started": 59 at 2.6-3.1 s (Pat's shortest patience vs ~1.7 s reply start; None makes every app line a reply request), most of the rest the injected slow-reply fault, 30 right after "Yes." at the save. v1.4.2 does not target them.
+- Handed lines left unsaid (sayWatch time limit): 53 in #45 -> 1 in #46. v1.4.2 would measure ~nothing on Pat: proposed deferring it and moving to Kip's 18 flows All vs None Careful on e81fa40.
+- #46: steps 873 (forms 636, optional 30, saves 207); app scripted lines other than read-backs 0; handed 667.
+
 ## Dec 17, 12:00 AM ET: #45 endings explained; one open puzzle
 
 - "the app ended the call: ?" (2 of 30) = the injected "phone held the sound" fault (sound never came back) and a goodbye after an unanswered hang-up question. Both expected. Pat now names the reason (013b373: read window.__acts, ACT.q empties as rows go to the log).
