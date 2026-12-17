@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 1:00 PM ET: preview (A/B trace fixes) + final All vs None today
+
+- Published (Carverhill wants the final All vs None run today): side replay fixes (retry words only; side question over the closing question answered then re-asked, mark survives a pause; no double "You missed:") under __sideReplay, and the undo-then-accept fix (named undo + rest passed on; Accept on a just-declined opp refused with "Say undo"). "undo the undo" still = put back (review fix).
+- Lines 7574 -> 7585, flags 231. Affected checks pass.
+- Decision card to Carverhill: raise today's cap to $110 for the full comparison (your 18 flows both modes + paired Real Ara, toggles off), or keep $75 (Real Ara pair today, your 18 flows tomorrow).
+
 ## Dec 17, 9:35 AM ET: preview (item 6, low hardening): build order 1-6 done
 
 - Theme/speed session.updates queue behind the running reply: whenIdle("sess") -> flushQueued sends sessionCfg() before any queued reply.
