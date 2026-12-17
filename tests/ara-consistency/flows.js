@@ -63,6 +63,6 @@ module.exports = [
     lines: ["Let's go into hands-free mode.", "Ken Ito sent a check for twenty, no, twenty-five thousand dollars today, let's record the gift.", "By check."],
     tool: "show_gift_draft", saved: /Gift recorded/, heard: { contact_name: /Ken Ito/i, amount: 25000, method: /check/i } },
   { id: "mobile-digits", title: "Add a new contact with a mobile number read out digit by digit",
-    lines: ["Can we go into hands-free mode and create a new contact?", "Morgan Reyes, R E Y E S.", "No email, but the mobile is six one seven, five five five, zero one four two.", "Let's go with capacity D."],
+    lines: ["Can we go into hands-free mode and create a new contact?", "Morgan Reyes, R E Y E S.", "Email morgan.reyes@example.org, and the mobile is six one seven, five five five, zero one four two.", "Let's go with capacity D."],
     tool: "show_contact_draft", saved: /Contact added/, rated: true, heard: { first: "Morgan", last: "Reyes", mobile: /^\D*6\D*1\D*7\D*5\D*5\D*5\D*0\D*1\D*4\D*2\D*$/, capacity: "D" } },
 ];
