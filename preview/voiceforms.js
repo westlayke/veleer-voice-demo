@@ -384,10 +384,12 @@ document.addEventListener("click", (e) => { const a = e.target.closest("[data-ac
     hfAnnounce(); } });
 // Hands-free (driving) mode: Ara saves a finished form after reading it back and hearing the officer's own yes. It lasts until the call ends.
 const CAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg>';
+/* the pledge or gift amount equals the opportunity's accepted or agreed ask: it came from the record, not from a guess (Carverhill, Dec 17 8:48 AM ET, item 6 option A) */
+const onFile = (k, d) => ["pledge", "gift"].includes(V.action) && k === "amount" && !!V.target && agreed(latestAsk(V.target.opp)) && toNum(d[k]) === toNum(latestAsk(V.target.opp).amount);
 // a declared field the form confirms once more before the save (money forms); on an edit only when that field itself changed (10:10 AM call, Nov 1: a date change got the amount check)
 const secondYes = () => { const k = voiceRule(V.action).secondYes || ""; if (!k || (EDITS.includes(V.action) && !editChanged().some(x => x.f.k === k))) return "";
   const f = (ACTIONS[V.action].fields || []).find(x => x.k === k), d = readDraft();
-  return !window.__amountCheckAlways && (!(V.fromVoice && V.fromVoice.has(k)) /* the app's own prefill (the agreed ask's amount, Kip N1, Dec 16 7:54 PM): Ara didn't fill it */ || fieldEvidence(V.action, f, d[k], d, evidenceLines()) === true) ? "" : k; }; /* __amountCheckAlways: checks of the amount check itself */ /* the officer said the amount in this form and the read-back had it: one yes saves; a second yes only for an amount Ara filled (Carverhill, Dec 16 5:58 PM ET, Kip round 3 N1) */
+  return !window.__amountCheckAlways && (!(V.fromVoice && V.fromVoice.has(k)) || onFile(k, d) /* the app's own prefill (the agreed ask's amount, Kip N1, Dec 16 7:54 PM): Ara didn't fill it */ || fieldEvidence(V.action, f, d[k], d, evidenceLines()) === true) ? "" : k; }; /* __amountCheckAlways: checks of the amount check itself */ /* the officer said the amount in this form and the read-back had it: one yes saves; a second yes only for an amount Ara filled (Carverhill, Dec 16 5:58 PM ET, Kip round 3 N1) */
 // what Ara says when hands-free goes on or off, then she carries on: "Say only" left her silent mid-form (Oct 24: the officer waited 30 s for the first-name question)
 function hfSwitchLine(on) {
   const q = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ") && !l.startsWith("App: ") && /\?$/.test(l.trim()));

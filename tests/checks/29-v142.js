@@ -80,4 +80,12 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     r = await ara(p, "show_ask_response_draft", { contact_name: "Ken Ito", response: "Countered", agreedAmount: 20000, date: "2026-12-16" });
     ok(Number(await p.evaluate(() => readDraft().agreedAmount)) === 20000, "a different counter amount was dropped: " + JSON.stringify(r).slice(0, 300));
   });
+  test("Item 6a (Carverhill, Dec 17 8:48 AM): a pledge amount equal to the accepted ask on file saves on one yes; another amount Ara filled still gets the check", async (p) => {
+    await signIn(p); await live(p);
+    const pg = await p.evaluate(() => { const o = S.opps.find(x => x.stage === "Ask Made") || S.opps.find(x => x.stage === "Cultivation" || x.stage === "Ask Planning"); if (o.stage !== "Ask Made") { o.stage = "Ask Made"; save(); } return nameOf(S.contacts.find(c => c.id === o.contactId)); });
+    await said(p, `Record a pledge for ${pg}.`); await ara(p, "show_pledge_draft", { contact_name: pg });
+    const r = await p.evaluate(() => { const o = V.target.opp; o.asks.unshift({ fund: "National C3", campaign: "National", amount: 25000, status: "Accepted", askedOn: todayISO() });
+      const d = readDraft(), out = []; for (const amt of [25000, 30000]) { d.amount = amt; V.data = prefill(V.action, d, V.target); renderOverlay(); V.fromVoice.add("amount"); out.push(secondYes() || "none"); } return out.join(); });
+    ok(r === "none,amount", "the amount check on the accepted ask's amount, or on another amount, read wrong: " + r);
+  });
 };
