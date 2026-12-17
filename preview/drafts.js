@@ -213,6 +213,8 @@ function prefill(action, d, t) {
     if (out.amount == null && a) out.amount = a.amount;
     if (!out.confirmedDate) out.confirmedDate = todayISO(); if (!out.installments) out.installments = 1;
     if (!out.frequency) out.frequency = out.installments > 1 ? "Annual" : "One payment";
+    const saidInst = V && V.action === "pledge" && V.fromVoice && V.fromVoice.has("installments") && !V.fromVoice.has("frequency") && !V.freqTapped; /* installments said by voice, the frequency only the default (Kip None T4, Dec 17: 5 installments dropped as "One payment") */
+    if (out.frequency === "One payment" && saidInst && toNum(out.installments) > 1) out.frequency = "Annual";
     if (out.frequency === "One payment") out.installments = 1;
     out.investor = nameOf(c); if (!out.softCredits) out.softCredits = []; /* the hard credit is the contact; soft credits are typed (no households in the proof of concept) */
   }
@@ -547,7 +549,7 @@ function fieldRule(d, A) {
     if (f.k === "mobile" && (!/^[\d\s()+.-]+$/.test(raw) || !(digits.length === 10 || (digits.length === 11 && digits[0] === "1")))) return [f.k, "Check the mobile number: 10 digits, such as (555) 010-0141.", "the mobile number isn't 10 digits; ask for it again"];
     if (f.type !== "money") continue;
     const n = toNum(raw);
-    if (f.num) { if (!Number.isInteger(n) || n < 1 || n > INSTALL_MAX) return [f.k, `${f.label} must be a whole number from 1 to ${INSTALL_MAX}.`, `the ${l} must be a whole number from 1 to ${INSTALL_MAX}; ask again`]; continue; }
+    if (f.num) { if (raw.includes("-") || !Number.isInteger(n) || n < 1 || n > INSTALL_MAX) return [f.k, `${f.label} must be a whole number from 1 to ${INSTALL_MAX}.`, `the ${l} must be a whole number from 1 to ${INSTALL_MAX}; ask again`]; continue; } /* toNum drops the minus sign: "-2" read as 2 (Kip's keyboard run, Dec 17) */
     if (raw.includes("-")) return [f.k, `${f.label} can't be a negative amount.`, `the ${l} came through as a negative amount; ask for it again`];
     if (/\.\d{3}/.test(raw)) return [f.k, `${f.label}: use dollars and cents, with at most 2 numbers after the point.`, `the ${l} has more than 2 numbers after the point; ask for it again`];
     if (n > AMOUNT_MAX) return [f.k, `${f.label} is over ${money(AMOUNT_MAX)}. Check the amount.`, `the ${l} is over ${money(AMOUNT_MAX)}; check it with them`];

@@ -223,7 +223,7 @@ document.addEventListener("change", (e) => { const id = e.target.id;
   if (id === "f_status" && V && V.action === "interaction") { statusChanged(); return; }
   if ((id === "f_substantive" || id === "f_outcome") && V && ACTIONS[V.action].fields.some(f => f.reqWhen && f.report)) { restar(readDraft()); return; } /* the next step's star follows the substantive rule */
   if (V && V.action === "pledge" && /^f_(amount|installments|firstDue|firstAmount)$/.test(id)) { paintSchedule(readDraft()); return; } /* only the preview and summary redraw: a date fires change while its year is typed, and rebuilding the field kept the year 2 (Kip, Dec 16) */
-  if (V && V.action === "pledge" && /^f_(frequency|firstPaid)$/.test(id)) { const d = readDraft(); if (d.frequency === "One payment") d.installments = 1; repaintForm(d); return; } /* the schedule preview and the summary follow (guide item 6.7) */
+  if (V && V.action === "pledge" && /^f_(frequency|firstPaid)$/.test(id)) { if (id === "f_frequency") V.freqTapped = true; const d = readDraft(); if (d.frequency === "One payment") d.installments = 1; repaintForm(d); return; } /* the schedule preview and the summary follow (guide item 6.7) */
   if (id === "f_includesAsk" && V && V.typed && (V.action === "interaction" || V.action === "ask")) { askSwitch(e.target.checked); return; } /* the ask ticked in or out (guide item 6.5) */
   if ((id === "f_response" || id === "f_counterFund" || id === "f_fund") && V && (V.action === "ask" || V.action === "response")) { repaintForm(readDraft()); return; } /* the counter or the reason shows, next step opens */
   if (id === "cView") { S.cFilter = e.target.value; save(); render(); }

@@ -15,8 +15,9 @@ const LEAVE_RE = /\b(leave it|leave that|not now|not right now|not today|maybe l
 const END_STRONG = /\b(good ?bye|bye|hang up|end the (call|conversation)|talk (to you )?later|see you|signing off|call it a day)\b/;
 // a yes that carries a change ("Yes, and add three installments, quarterly": the change was dropped and one payment saved, Kip round 2, Dec 16)
 // is a correction: the change is made and read back, never saved on that yes
-const YES_LEAD = /^(yes|yeah|yep|yup|sure|ok|okay|correct|right|that's right|sounds good)\b ?/, YES_TAIL_OK = /^(and )?((just|so|then|please) )*(please|save( it| that)?|go ahead|do it|thanks|thank you|that's (it|all|right|correct)|perfect|great|bye)\b/;
-const CHANGE_LEAD = /^(and|but|with|plus|also|except|make|change|add|set|put|move|switch)\b|\b(change|make it|add|instead|actually|switch)\b/;
+const YES_LEAD = /^(yes|yeah|yep|yup|sure|ok|okay|correct|right|that's right|sounds good)\b ?/, YES_TAIL = "(please|save( it| that| this| the| her| his| their)?( (form|gift|pledge|contact|task|report|note|ask|one|change|changes))?|go ahead|do it|thanks|thank you|that's (it|all|right|correct)|that is (it|all|right|correct)|perfect|great|bye|now|for me)",
+  YES_FILL = "((just|so|then) )*", YES_TAIL_OK = new RegExp(`^(and )?${YES_FILL}${YES_TAIL}( (and )?${YES_FILL}${YES_TAIL})*$`); /* the whole rest: "Yes, please try updating it to five installments..." is no plain yes (Kip None T4, Dec 17) */
+const CHANGE_LEAD = /^(and|but|with|plus|also|except|make|change|add|set|put|move|switch)\b|\b(change|make it|add|instead|actually|switch)\b|^(please )?(try|update|updating)\b|\bupdat(e|ing) (it|that|the|her|his|their)\b/;
 const yesWithChange = (text) => readTurn(text) === "correction" && YES_LEAD.test(turnText(text)); /* "Yes, and add …": not "No, change the date" */
 // "Yes. Now record that the ask was made today..." over the edit-report read-back (Kip, Dec 17, T2->T3): the yes saves the open form as it is,
 // and the rest asks for another form, for Ara to do next; never a change to the open form ("Yes, now add three installments" still is)

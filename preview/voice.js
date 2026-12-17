@@ -100,7 +100,11 @@ const FORM_WORDS = {
 function formAskedFor(action) {
   const re = FORM_WORDS[action]; if (!re || !G.live) return true;
   if (!(G.lastSaved && Date.now() - G.lastSaved.at < 120000)) return true; // the rule bites where the problem was: moving on to another form right after a save
-  const ls = officerLines(3).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())); if (!ls.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
+  const since = G.lastSaved.action === action ? Math.max(0, (G.heardN || 0) - (G.lastSaved.n || 0)) : 3; /* the same form again: only words said after its save count (Pat #48/#49: an Interaction report saved twice from the words before the save) */
+  if (!since && (G.heardN || 0) > 0) return re.test(officerLines(1)[0] || ""); /* only the turn that saved it, and only if it asked for this form ("Yes. Now log another interaction for Bob"); no officer words at all (a tap, a check) keeps the old rule */
+  const ls0 = officerLines(Math.min(3, since || 3)).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())), AYT = (t) => HEARD_WORDS.test(t) && t.split(/\s+/).length <= 6; /* heard.js's check-in words, a short line only */
+  if (!ls0.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
+  const ls = ls0.filter(t => !AYT(t.trim())); if (!ls.length) return false; /* nor "Are you there?" (Pat #49: a 23-minute loop): only that since, no request */
   if (ls.some(t => re.test(t))) return true;
   if (ls[ls.length - 1].split(/\s+/).length > 4 && !hfYes(ls[ls.length - 1]) && !/^(no|nope|nah|yes|yeah|yep|sure|ok|okay|please|go ahead|do it|let's do (it|that)|that's (right|fine|it))\b/.test(ls[ls.length - 1])) return true; /* a sentence of their own is a request, whatever words it uses (Oct 29 phrase-list review: "Let's do the same for Bob") */
   if (G.copyHeardN === (G.heardN || 0)) return false; /* only a copy of their earlier words came since Ara's line: no yes to it yet (copyAfterAra) */
@@ -1023,7 +1027,7 @@ function knownSpelling(text) {
   out = out.replace(/\b([A-Z][a-z]+)(?= ([A-Z][a-z]+)\b)/g, (f, _, last) => { const k = knownSpelling.names.find(([first, l]) => l === last && f !== first && f.length <= first.length + 1 && nameSkeleton(f) === nameSkeleton(first)); return k ? k[0] : f; }); /* the first name only, so "Add Mae Ito" is read pair by pair */
   if (out !== text) act("step", `Name heard as spelled differently: "${text.slice(0, 80)}" read as "${out.slice(0, 80)}"`);
   return out; }
-function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now();
+function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now(); busy(); /* their words reset the quiet clock (Pat #49: the hang-up question came 0.1-0.9 s after "Yes.") */
   if (G.ending) { act("user", text); recent("Officer", text); act("step", `"${String(text).slice(0, 40)}" after the goodbye: the call is ending, nothing more is said`); return true; } /* v1.2 item 4: "hold on" after the goodbye got "I'm here", "Go on?" and a third goodbye */
   G.heardWait = null;
   if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
@@ -1283,7 +1287,7 @@ function syncSummary() { const s = G.sync; if (!s || !s.sent) return ""; const m
 // her again for the tool call, at once, up to TOOL_ASKS times; a slow retry gets "Ara's taking a moment" from the usual reply ladder, a fast one nothing.
 const TOOL_ASKS = CHECK_RULES.nudge.asks;
 const PROMISE_RE = /fill in the form|let'?s (add|create|record|log|start|open|make|set up|get)|i'?ll (open|start|pull up|add|create|record|log|set up|get)|(opening|starting|pulling up|adding|creating|setting up) (the|a|an|your)/i;
-const STEP_TALK = /\bwith (adding|creating|setting up) (the|a|an|your) [^.?!]{0,40}\bas (the|a|your) next step\b/i, TAPPING = /\bdone by tapping\b|\bby tapping, not by voice\b/i, promised = (t) => String(t).split(/(?<=[.!?])\s+/).some(x => PROMISE_RE.test(x) && !STEP_TALK.test(x) && !TAPPING.test(x)); /* "you're set with adding a planned ask as the next step" is no promise (Kip, Dec 16); nor is "Adding a participant is done by tapping" (Kip None T9, Dec 17: nudged 3 times, the line said 4 times) */
+const STEP_TALK = /\bwith (adding|creating|setting up) (the|a|an|your) [^.?!]{0,40}\bas (the|a|your) next step\b/i, TAPPING = /\bdone by tapping\b|\bby tapping, not by voice\b/i, OFFER = /\b(if you('d| would)? (want|like)|want me to|would you like|do you want|shall i)\b/i, promised = (t) => String(t).split(/(?<=[.!?])\s+/).some(x => PROMISE_RE.test(x) && !STEP_TALK.test(x) && !TAPPING.test(x) && !OFFER.test(x)); /* "you're set with adding a planned ask as the next step" is no promise (Kip, Dec 16); nor is "Adding a participant is done by tapping" (Kip None T9, Dec 17: nudged 3 times, the line said 4 times); nor an offer ("...if you want to tackle it", Kip None V1, Dec 17) */
 const FORM_REQ_RE = /\bform\b|\b(new|create|add|make|open|start|record|log|schedule|enter)\b.{0,40}\b(contact|task|opportunit|meeting|interaction|pledge|gift|ask|plan|report|payment)/i;
 const NOT_ANSWER_RE = /\?\s*$|^(what|who|when|where|how|why|is|are|do|does|did|can|could|would|should|which|tell me|show|read|repeat|say (that|it) again|cancel|undo|never mind|stop|wait|hold on|go back|i'?ve parked|i'?m parked|hey ara|are you|hello|yes|yeah|yep|no|nope|skip|none|nothing|save|ok|okay|sure|thanks|thank you)\b/i;
 function toolCheck(r) {

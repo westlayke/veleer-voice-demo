@@ -87,6 +87,7 @@ function namedLoad() { const st = lsJSON(NAMED_KEY, null); if (!st || st.name !=
 function decodeNamed() { const c = G.ctx; if (!c) return; Object.entries(namedRaw).forEach(([t, b]) => { if (!namedBuf[t] && b) c.decodeAudioData(b.slice(0)).then(buf => { namedBuf[t] = buf; }).catch(() => {}); }); }
 // fetched once per name (the key holder keeps each line 30 days, so the second phone with the same name waits on nobody), never while a line is down
 async function prepNamedLines(why) {
+  if (voiceOff()) return; /* keyboard only: no phone lines to fetch (Kip's keyboard run, Dec 17: about 30 /tts calls) */
   const n = officerFirst(); if (G.namedBusy) { G.namedAgain = why; return; } if (lineIs("down") || !navigator.onLine) return; namedLoad(); /* a call while busy runs straight after (a name typed while the app-open fetch runs) */
   const want = namedTexts(n).filter(t => !namedRaw[t]); if (!want.length) { decodeNamed(); return; }
   G.namedBusy = true; let got = 0, fail = "";
@@ -184,7 +185,7 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); pageWat
     const fresh = Date.now() - (G.lastMsg || 0) < LINE_TEST_MS; // the voice service is still sending: the line is alive, however slow the test (seen Oct 24: a 2.7 s test while Grok was answering)
     if (!fresh && (typeof ms !== "number" || (talking && ms > STALL_SLOW_MS))) { G.speechSince = 0; netLog(`Line stalled (${talking ? "officer talking, nothing heard back" : "12 s of quiet"})`, ms); reconnect("the line stalled"); if (talking) G.spokeInGap = true; /* what they said never reached the voice service: the new line asks them to say it again */ return; }
     if (talking) { G.speechSince = 0; return; } // the line is fine: it was background noise
-    if (Date.now() - (G.lastAct || Date.now()) >= idleAskMs()) idleStart(); });
+    if (Date.now() - (G.lastAct || Date.now()) >= idleAskMs() && !G.turnOpen && !araBusy() && !officerSpeaking()) idleStart(); }); /* checked again after the line test: the officer may have spoken meanwhile (Pat #49) */
 }
 // The page itself stopped (a hidden or throttled tab, a phone that slept): the 1 s tick came late (Kip round 3, Dec 16:
 // rows from 21:42 reached the log after 21:48, and Ara seemed silent for minutes): logged, so a review can tell it from a dead line
@@ -216,16 +217,18 @@ function formReask(since) {
 // the hang-up off), and no answer within IDLE_ASK_BEFORE_MS brings the goodbye too. The goodbye is Ara's line; the hang-up follows once it has played, and the phone's recording stands in when her line doesn't start.
 const idleAskMs = () => idleMs() - IDLE_ASK_BEFORE_MS, END_ASK_MS = 60000; /* how long the officer's answer to END_Q counts */
 function idleStart() {
-  G.idleEnding = true; G.idleAt = Date.now(); G.idleAsked = Date.now(); G.goodbye = false; vlog(`${idleAskMs() / 1000} seconds quiet: asking whether to hang up`);
+  G.idleEnding = true; G.idleAt = Date.now(); G.idleAsked = { at: Date.now(), n: G.heardN || 0 }; G.goodbye = false; vlog(`${idleAskMs() / 1000} seconds quiet: asking whether to hang up`);
   act("step", `Quiet for ${idleAskMs() / 1000} s: Ara asks whether to hang up, yes or no`);
   forceSay(HANGUP_Q, undefined, undefined, 0, true); /* app mechanics, kept whichever way the scripted-lines setting goes */
   G.idleTimer = setTimeout(() => idleGoodbye("no answer in " + IDLE_ASK_BEFORE_MS / 1000 + " s"), IDLE_ASK_BEFORE_MS);
 }
 // the officer's answer to HANGUP_Q (from the transcript): a yes ends the call with the goodbye; anything else was already a call-off (speech_started)
 function idleAnswer(text) {
-  if (!G.idleAsked || Date.now() - G.idleAsked > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
+  if (!G.idleAsked || Date.now() - G.idleAsked.at > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
+  if (!((G.heardN || 0) > G.idleAsked.n)) return false; /* words from before the question are no answer to it (as endAnswer) */
   const yes = readTurn(text, "hangup") === "yes"; G.idleAsked = 0;
   if (yes) { idleGoodbye(`the officer said yes ("${String(text).slice(0, 40)}")`); return true; }
+  clearTimeout(G.idleTimer); G.idleEnding = false; G.idleAt = 0; busy(); /* "No." keeps the call: the 10 s timer must not hang up anyway (Pat #48/#49: 3 All and 5 None calls ended after "No.") */
   act("step", `The officer answered the hang-up question with other words: the call carries on`); return false;
 }
 // Ara asked END_Q (stop_conversation on words that didn't clearly ask to end, Carverhill's 4:29 PM call, Nov 13): a yes, or an ending phrase, brings the goodbye; other words carry on

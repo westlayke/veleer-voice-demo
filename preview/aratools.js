@@ -390,6 +390,16 @@ const verbSaid = (step) => { const v = (String(step).toLowerCase().match(/[a-z]+
 // a draft tool: open or update the form on screen with what Ara heard
 const JUST_SAID_MS = 4000; // the officer's transcript can land in the same second as the tool call it should have been part of
 const ASK_AMOUNT_RE = /(amount|figure|size) of the ask|the ask (was|is|were) for|ask amount|change the ask|asked (her|him|them) for/i;
+// a name already on the form changes only when the officer's words name a name ("her last name is Chen", "it's Chen") or the open question asked
+// for one: the transcript "B. Fitz, Maria." (for "B fits Maria") renamed Maria Chen to Maria Fitz (Kip All T1, Dec 17)
+const NAME_CUE = /\b(first name|last name|surname|family name|maiden name|(her|his|their|the) name|name is|name's|spell|spelled|spelling|called|change|not|instead|actually|wrong)\b/;
+function keepNames(data, said, name) {
+  const cur = V.data || {}, heard = officerLines(2).join(" "), asked = /\bname\b/i.test(lastQuestionOf(String(G.lastBot || "")));
+  for (const k of ["first", "last"]) {
+    const was = String(cur[k] || "").trim(), now = String(data[k] || "").trim(), nl = now.toLowerCase(); if (!said.includes(k) || !was || nl === was.toLowerCase()) continue;
+    if (NAME_CUE.test(heard) || heard.includes(`it's ${nl}`) || heard.includes(`it is ${nl}`) || asked || spelledWords().some(w => w.toLowerCase() === nl)) continue; /* spelled out letter by letter counts */
+    data[k] = was; said.splice(said.indexOf(k), 1); act("step", `${name}: the ${k} name stays ${was} (Ara sent ${now}; the officer's words didn't name a name)`); }
+}
 function draftTool(callId, name, data) {
   G.tour = false; // the officer moved on to other work; keep it out of the walkthrough that gets dropped
   let tool = TOOLS.find(t => t.name === name && !t.hidden);
@@ -480,6 +490,7 @@ function draftTool(callId, name, data) {
   const missedSpelling = (tool.action === "contact" || tool.action === "editContact") ? spelledWords().filter(w => !flat.includes(w.toLowerCase())) : [];
   if (missedSpelling.length) vlog(`${name}: spelling not used: ${missedSpelling.join(", ")}`);
   const same = V && V.action === tool.action && (V.target.contact || null) === (target.contact || null) && (V.target.item || null) === (target.item || null);
+  if (same && (tool.action === "contact" || tool.action === "editContact")) keepNames(data, said, name);
   let reread = "";
   if (same) { const cur = readDraft(), waiting = G.hands && G.saveCheck && G.saveCheck.key === V.action + JSON.stringify(cur); (V.history = V.history || []).push(Object.assign({}, cur)); if (V.history.length > 20) V.history.shift();
     const changed = said.filter(k => String(cur[k] ?? "") !== String(data[k] ?? "")); said.forEach(k => { cur[k] = data[k]; }); said.forEach(k => V.fromVoice.add(k)); V = Object.assign({}, V, { action: tool.action, target, data: prefill(tool.action, cur, target), fromVoice: V.fromVoice });

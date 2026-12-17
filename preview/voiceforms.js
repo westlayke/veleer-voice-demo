@@ -157,6 +157,8 @@ function saveOrOptAnswer(callId) {
   if (/^(no|nope|nah)$/.test(t) && !V.saveNowAsked) { V.saveNowAsked = true; act("step", "A bare no to the save-or-details question: Ara asks once whether to save now"); sayWatch(SAVE_NOW_Q, `Ask exactly: "${SAVE_NOW_Q}"`);
     toolReply(callId, { ok: false, error: `The officer's "no" doesn't say which. Ask exactly: "${SAVE_NOW_Q}" On yes call save_form; on no call optional_fields with step start.` }); return true; }
   return false; }
+const OPT_MOVE_ON = "no|nope|nah|next|skip|pass|move on|moving on|nothing|none|no notes|leave it|not now|don't know|do not know|dunno|not sure|no idea|nothing to add|leave that|that's it|that is it|i'm not sure|not that i know",
+  MOVE_ON_LEAD = new RegExp(`^(${OPT_MOVE_ON})\\b`, "i"), MOVE_ON_ALL = new RegExp(`^(${OPT_MOVE_ON})\\b([\\s,.!]+(${OPT_MOVE_ON}|thanks|thank you|that one|question|for now|please)\\b)*[\\s,.!]*$`, "i"); /* a text answer: move-on words only */
 function optStep(callId, data) {
   if (!V || !optSteps().length) { toolReply(callId, { ok: false, error: "No form with optional details is open. Open the form the officer asked for first, or ask what they'd like to do." }); return; }
   const step = data.step || "answer";
@@ -203,8 +205,9 @@ function optStep(callId, data) {
   // an answer that fits an earlier question better ("it's one of the New Hampshire entities" while the amount was asked, Oct 24): take it for that one
   if (k !== "fund" && V.opt.done.includes("fund") && optSteps().some(s => s.k === "fund") && optEmpty(readDraft().fund) && optParse(k, data.value, st) === null && matchEntity(data.value || "").hits.length) {
     act("step", "optional fields: answer taken for the entity"); V.opt.done = V.opt.done.filter(x => x !== "fund" && x !== "campaign"); V.opt.cur = k = "fund"; st = optSteps().find(s => s.k === "fund"); }
-  const boolQ = st.group || (st.f && st.f.type === "bool");
-  if (step !== "skip" && !boolQ && /^(no|nope|nah|next|skip|pass|move on|moving on|nothing|none|no notes|leave it|not now|don't know|do not know|dunno|not sure|no idea|nothing to add|leave that|that's it|that is it|i'm not sure|not that i know)\b/i.test(String(data.value || "").trim())) { act("step", `optional field ${k}: "${data.value}" taken as move on`); data = { step: "skip" }; }
+  const boolQ = st.group || (st.f && st.f.type === "bool"), textQ = st.f && (!st.f.type || ["area", "text"].includes(st.f.type));
+  /* a text answer is moved on only when move-on words are the whole answer ("No, that's it" still is): "No reply since the summer" is a note (Kip None T5, Dec 17) */
+  if (step !== "skip" && !boolQ && (textQ ? MOVE_ON_ALL : MOVE_ON_LEAD).test(String(data.value || "").trim())) { act("step", `optional field ${k}: "${data.value}" taken as move on`); data = { step: "skip" }; }
   if (data.step === "skip") { V.opt.done.push(k); act("step", "optional field skipped: " + k); optAsk(callId, "No problem."); return; }
   const v = optParse(k, data.value, st);
   if (v === null) {
@@ -236,7 +239,7 @@ function grokSaved(action, r, d = {}) {
   const line = `${ACTIONS[action].saved}${who ? " for " + who : ""}${closed ? " (Closed " + o.closed + ")" : ""}`;
   (G.saves = G.saves || []).push(line); G.savedAt = Date.now(); G.savedLine = line; recent("App", "Saved: " + line); // a reconnect after this must not save it again
   const next = nextStepLine(c, !!closed), undo = G.hfTry && !G.undoSaid;
-  G.lastSaved = { who: who || "the same record", contactId: c ? c.id : null, next: `say exactly: "${next}"`, nextLine: next, at: Date.now() }; // a drop with no form open comes back to this person (Carverhill, Oct 25)
+  G.lastSaved = { who: who || "the same record", contactId: c ? c.id : null, next: `say exactly: "${next}"`, nextLine: next, at: Date.now(), action, n: G.heardN || 0 }; // a drop with no form open comes back to this person (Carverhill, Oct 25)
   const spoken = [moodLine(action, d), savedShort(action, who, d) + closed, undo ? "Say undo if that's wrong." : "", r && r.note ? r.note : "", next].filter(Boolean).join(" ");
   G.justNow = { at: Date.now(), text: `the app saved and closed the ${ACTIONS[action].title} form (${line}) and is saying so itself, ending with: "${next}" A yes from the officer means that next step: open it with its tool. Never call save_form for it; the form is gone.` };
   syncState("form saved"); /* at the instant of the save, not after the line plays (Carverhill, Oct 29: Ara called save_form 16 s after a save by words, and the app said the save line twice) */
@@ -420,8 +423,8 @@ function hfReadback() {
   const head = `${(A.spoken ? A.spoken(d) : A.title).replace(/ · /, ", ")}${who ? " for " + who : ""}: `; /* A.spoken: a title that follows the form ("Decline this opportunity", Kip round 3 N4) */
   // an edit reads back only what changed, each field as the full read-back would say it, with the saved value after it (10:10 AM call, Nov 1: a date change was read back as the whole form)
   const ch = editChanged(d), part = (x, v) => (readbackParts(A, R, { [x.f.k]: v }, [x.f.k])[0] || "blank").replace(new RegExp(`^${optLabel(x.f)}, `), "");
-  /* long text reads as "noted" both ways: "Summary: summary noted, was summary noted" (Kip, Dec 17 T2) says "Summary: changed" */
-  if (ch.length) return `${head}${ch.map(x => { const now = part(x, x.now), was = part(x, x.was); return `${x.f.label.replace(/ \(.*\)$/, "")}: ${now === was ? "changed" : `${now}, was ${was}`}`; }).join("; ")}.`;
+  /* long text reads as "noted" both ways: "Summary: summary noted, was summary noted" (Kip, Dec 17 T2) says "Summary: changed"; a long old text is "changed" too, never "was summary noted" (Kip All T2, Dec 17 final run) */
+  if (ch.length) return `${head}${ch.map(x => { const now = part(x, x.now), was = part(x, x.was); const cut = (t) => / noted$|^note written down$/.test(t); return `${x.f.label.replace(/ \(.*\)$/, "")}: ${cut(now) ? "changed" : now === was || cut(was) ? `${now}, changed` : `${now}, was ${was}`}`; }).join("; ")}.`;
   return `${head}${readbackParts(A, R, d).join(", ") || "nothing filled in yet"}.`;
 }
 // an edit form: the fields that differ from the saved record, each with its new and old value
@@ -592,6 +595,7 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   if (c.cutAt && c.replayAt) { guardFired("save_form while the app says the talked-over part again"); handedReply(callId, { ok: true, saved: false, already: true }, "The app is saying the part of the read-back the officer talked over, then the question again. Say nothing; wait for their answer."); return; }
   else if (c.cutAt) { guardFired("save_form after the officer talked over the read-back"); toolReply(callId, { ok: false, saved: false, error: `Not saved: the officer talked over the read-back, so they haven't confirmed it. Answer what they said; if they still want it as it is, ask exactly: "${SAVE_Q}"` }); return; }
   if (c.askedByApp && c.step === "amount" && !amountAnswered(c)) { guardFired("save_form while the app asks its own amount check"); handedReply(callId, { ok: true, saved: false, already: true }, "The app took the officer's yes and asked its own amount check; after their next yes it saves. Say nothing; wait for the officer."); return; } /* hfYesHeard is ahead of this call */
+  const unsaid = unsaidReadBack(); if (unsaid) { guardFired("save_form before Ara said the read-back"); toolReply(callId, { ok: false, saved: false, error: `Not saved: you haven't said the read-back yet, so no yes counts. Say it now, word for word: "${unsaid.q}"` }); return; } /* Kip None O5, Dec 17 */
   const heard = await hfHeardAfter(c.n);
   if (!V || G.saveCheck !== c) { toolReply(callId, { ok: false, saved: false, error: "The form changed while waiting. Nothing was saved. Read it back again and ask for a yes." }); return; }
   if (!heard) { toolReply(callId, { ok: false, saved: false, error: "Not saved: the officer hasn't answered yet. Say nothing; after their yes, call save_form with confirmed true." }, false); return; } /* say nothing (the refusal table's rule for a save before the answer) */
@@ -643,6 +647,7 @@ function rbTalkOver() {
 const REPLAY_WAIT_MS = 8000;
 /* a line handed to Ara that she hasn't said yet (its say-check still open, under 10 s): a guard that refuses her tool call asks for a reply carrying the
    same words, since a tool result alone never makes her speak (v1.4.1, Pat #43: 511 silent refusals after a save by words) */
+const unsaidReadBack = () => { const w = checkNow("sayWatch"); return w && Date.now() - (w.at || 0) < 10000 && RB_Q.test(String(w.q || "")) ? w : null; }; /* a read-back Ara was given (handed or in a tool reply) and hasn't said yet */
 const handedNow = () => { const h = G.handed; if (!h || Date.now() - h.at > 10000) return null; const w = checkNow("sayWatch"); return w && w.q === h.text ? w : null; };
 function handedReply(callId, out, dflt) { const w = handedNow(); /* the same words forceSay handed her (the say-check keeps them) */
   toolReply(callId, Object.assign(out, w ? { note: w.guide, instructions: w.guide } : { note: dflt }), !!w); }
@@ -681,7 +686,7 @@ function hfYesHeard(text) {
   const k = readTurn(text), t = turnText(text);
   if (k === "no" || k === "correction" || /^(no|nope|nah)\b/.test(t) || (k !== "hold" && HF_NO.test(t))) { G.saveCheck = null; formBack(); paintCall(); act("step", `the officer's no ("${String(text).slice(0, 60)}") closed the read-back: the form is read back again before any yes saves it`); return false; }
   if (c.cutAt && (k === "hold" || k === "partial")) return false; /* "Hold on" waits for their next words */
-  if (c.cutAt && c.replayAt && Date.now() - c.replayAt > REPLAY_WAIT_MS && !(G.lastLine && G.lastLine.at > c.replayAt)) { c.cutAt = 0; act("step", "The talked-over part was never said (nothing from Ara in 8 s): a yes counts again"); } /* Kip's None run, 9:07 PM: the yes was refused for good */
+  if (c.cutAt && c.replayAt && Date.now() - c.replayAt > REPLAY_WAIT_MS && !(G.lastLine && G.lastLine.at > c.replayAt && (!SIDE_REPLAY() || RB_Q.test(String(G.lastLine.text || ""))))) { /* with __sideReplay, Ara's side answer is no replay: only the save question is (Kip None T4 B2, mxrvkgmw) */ c.cutAt = 0; act("step", "The talked-over part was never said (nothing from Ara in 8 s): a yes counts again"); } /* Kip's None run, 9:07 PM: the yes was refused for good */
   if (c.cutAt && c.replayAt) { if (k !== "yes" && k !== "end") return false; act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the app is still saying the part that was talked over`); return true; }
   if (c.cutAt && (k === "yes" || k === "other") && !cmdOf(text)) { replayMissed(c); return true; } /* their own question, a goodbye or a command is answered first */
   if (c.overQ && !c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY() && c.overQText) { c.cutAt = Date.now(); c.replay = c.overQText; } /* a side question over the closing question: answered, then the question again (Kip None B1/B3) */
@@ -691,6 +696,8 @@ function hfYesHeard(text) {
       guide(`The officer talked over your read-back, so it isn't confirmed and nothing is saved. Answer what they said ("${String(text).trim()}"). If they still want the form as it is, ask exactly: "${SAVE_Q}"`); }
     return false; }
   if (k === "hold" || k === "partial") { act("step", `"${String(text).slice(0, 40)}" isn't an answer (${k}): the read-back stays open`); return false; }
+  /* a read-back handed to Ara that she hasn't said yet: no yes counts before it is heard (Kip None O5, Dec 17: "Save" 2 s after the hand-off, she had said only "Finishing up.") */
+  if (unsaidReadBack() && (k === "yes" || k === "end")) { act("step", `"${String(text).slice(0, 40)}" not taken as a yes: Ara hasn't said the read-back yet`); return false; }
   if (k !== "yes" && !(k === "end" && hfYes(text))) return false; /* "Yes, save it. Bye." saves */
   // a short reply that isn't a yes word counts only straight after the app's own question, with nothing from Ara in between
   if (!hfYes(text)) { const last = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ")) || "";
