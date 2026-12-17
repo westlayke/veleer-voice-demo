@@ -126,7 +126,7 @@ async function mintToken(limit = TOKEN_WAIT_MS) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), limit); let r;
   try { r = await workerPost("", { provider: provider() }, { signal: ac.signal }); } /* the key holder mints a pass for the chosen voice engine */
   catch (e) { throw new Error(ac.signal.aborted ? `no answer in ${limit / 1000} s` : "no connection"); } finally { clearTimeout(to); }
-  if (r.status === 429) act("step", "Rate limited: the voice pass service said 429 (slow down)");
+  if (r.status === 429) act("step", RATE_TAG + "the voice pass service said 429 (slow down)");
   if (!r.ok) throw new Error(r.status === 401 ? "bad_code" : "service_" + r.status);
   const j = await r.json();
   const t = j.value || (j.client_secret && (j.client_secret.value || j.client_secret)) || j.token || j.secret;

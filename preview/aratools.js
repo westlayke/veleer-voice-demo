@@ -115,7 +115,7 @@ const TOOL_HANDLERS = {
     toolReply(callId, { ok: true, speed: next, status: next === now ? `You're already at the ${data.change === "faster" ? "fastest" : data.change === "slower" ? "slowest" : "normal"} speed. Say so in one short sentence.` : `Saved: you now talk at ${speedName(next)} speed, and it's remembered on this phone (also in Settings). Confirm in one short sentence, then carry on.` }); return;
   },
   get_process_faq(callId, data, name) {
-    const tap = tapOnlyAsked(data.question, G.lastHeard && Date.now() - G.lastHeard.at < 10000 ? G.lastHeard.text : ""); /* the officer's own words too: Ara's summary of the question can lose them (Kip round 2: "not covered") */ /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
+    const tap = tapOnlyAsked(data.question, heardWithin(10000)); /* the officer's own words too: Ara's summary of the question can lose them (Kip round 2: "not covered") */ /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
     if (tap) { toolReply(callId, { ok: true, answers: [{ topic: "Done by tapping", a: tapOnlyLine(tap) }], say: TAP_SAY }); return; }
     const hits = faqLookup(data.question || "");
     /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
@@ -349,7 +349,7 @@ function onTool(callId, name, args, held) {
     toolReply(callId, { ok: false, error: `This call was already handled before the line dropped; nothing changed. ${pos ? pos.where : G.savedLine ? `The last form was saved (${G.savedLine}); no form is open.` : "No form is open."} Don't repeat it: go on with what the officer says next.` }); return; }
   (G.toolKeys = (G.toolKeys || []).slice(-5)).push({ key, at: Date.now() });
   if (Object.hasOwn(TOOL_HANDLERS, name)) { TOOL_HANDLERS[name](callId, data, name); return; }
-  const tool = TOOLS.find(t => t.name === name), last = G.lastHeard && Date.now() - G.lastHeard.at < 10000 ? String(G.lastHeard.text || "") : "" /* fresh words only (Kip, Dec 17: an old tap-only request refused a later form) */, tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
+  const tool = TOOLS.find(t => t.name === name), last = heardWithin(10000), tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
   if (tapOnly) { guardFired(`${name} for an action done by tapping only (${tapName(tapOnly)})`, last); /* one answer for every tap-only action, from the table in core.js */
     toolReply(callId, { ok: false, opened: false, error: tapOnlyReply(tapOnly) + " Don't use another form for it." }); return; }
   draftTool(callId, name, data);
