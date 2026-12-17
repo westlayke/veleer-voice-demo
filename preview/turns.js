@@ -20,10 +20,11 @@ const CHANGE_LEAD = /^(and|but|with|plus|also|except|make|change|add|set|put|mov
 const yesWithChange = (text) => readTurn(text) === "correction" && YES_LEAD.test(turnText(text)); /* "Yes, and add …": not "No, change the date" */
 // "Yes. Now record that the ask was made today..." over the edit-report read-back (Kip, Dec 17, T2->T3): the yes saves the open form as it is,
 // and the rest asks for another form, for Ara to do next; never a change to the open form ("Yes, now add three installments" still is)
-const NEXT_ASK = /^(and )?((now|then|next)\b,? )?(let's |please |can you |i want to |i'd like to )?(record|log|schedule|plan|create|set up|open|start|(add|make) (a|an|another))\b/;
+const NEXT_ASK = /^(and )?((now|then|next|after that|once that's (done|saved))\b,? )?(let's |please |can you |i want to |i'd like to )?(record|log|schedule|plan|create|set up|open|start|save|(add|make) (a|an|another|the))\b/; /* "Yes. After that, add the planned ask..." over the Cultivation read-back was taken as a no (Kip O3, Dec 17 09:56 UTC) */
 const yesRest = (t) => t.replace(YES_LEAD, "").replace(YES_LEAD, ""); /* what follows "yes" (or "okay, yes") */
 function nextFormAsk(text, rest = yesRest(turnText(text))) {
-  if (!V || !NEXT_ASK.test(rest)) return ""; const asked = rest.replace(NEXT_ASK, ""); /* the form named after the verb ("log it" names none: log and schedule are form words too) */
+  if (!V || !NEXT_ASK.test(rest)) return ""; const asked = rest.replace(NEXT_ASK, "").trim().split(" ").slice(0, 4).join(" "); /* the form named right after the verb ("log it" names none: log and schedule are form words too); a field of the open form ("add the installments") is a change */
+  if (namesField(asked)) return "";
   const base = V.action.replace(/^edit(\w)/, (m, c) => c.toLowerCase());
   return Object.keys(FORM_WORDS).some(k => !/^edit/.test(k) && k !== base && FORM_WORDS[k].test(asked)) ? String(text).replace(/^[^.,!]*[.,!]\s*/, "").trim() : ""; }
 function yesChange(raw, t) {

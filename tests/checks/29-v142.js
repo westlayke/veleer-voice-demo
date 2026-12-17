@@ -5,8 +5,9 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
   test("v1.4.2 item 1 (Kip T2->T3, Dec 17): a yes followed by a request for another form saves the open form as it is and passes the rest to Ara", async (p) => {
     await signIn(p); await live(p);
     const kinds = await p.evaluate(() => { V = { action: "editInteraction" };
-      const k = [readTurn("Yes. Now record that the ask was made today, December 16th. Subject Ask Meeting."), readTurn("Yes, now add three installments, quarterly."), readTurn("Yes, and add three installments, quarterly."), readTurn("Yes. Record that the ask was made today."), nextFormAsk("Yes, log it.")]; V = null; return k; });
-    ok(kinds.join() === "yes,correction,correction,yes,", "the yes with a request for another form, or a change, read wrong: " + kinds.join());
+      const k = [readTurn("Yes. Now record that the ask was made today, December 16th. Subject Ask Meeting."), readTurn("Yes, now add three installments, quarterly."), readTurn("Yes, and add three installments, quarterly."), readTurn("Yes. Record that the ask was made today."), nextFormAsk("Yes, log it.")]; V = { action: "cultivate" }; k.push(readTurn("Yes. After that, add the planned ask. Idaho C4, January 20th. Fifteen thousand dollars."));
+      V = { action: "pledge" }; k.push(nextFormAsk("Yes, and add the installments, five annual payments.")); V = null; return k; });
+    ok(kinds.join() === "yes,correction,correction,yes,,yes,", "the yes with a request for another form, or a change, read wrong: " + kinds.join());
     await said(p, "Add a task for Ruth Abernathy: send the annual report, due December 30.");
     let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send the annual report", due: "2026-12-30" });
     await p.says(r.read_back); await p.waitForTimeout(200);
