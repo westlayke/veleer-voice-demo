@@ -128,7 +128,7 @@ async function converse(browser, base, flow, n) {
   try {
     await p.goto(base + (process.env.PAGE || "preview-flow.html")); await p.waitForTimeout(800);
     await p.tap("text=I'd rather type my name"); await p.fill("#wlName", "Dana"); await p.tap("text=Start"); await p.waitForTimeout(600);
-    await p.evaluate(({ prov, spoken, noise, turn, micHp, plan, scripted, thinking }) => { window.__provider = prov; if (thinking === "quick") window.__reasoning = "none"; if (turn) window.__turn = turn; if (micHp) window.__micHp = micHp;
+    await p.evaluate(({ prov, spoken, noise, turn, micHp, plan, scripted, thinking, toggles }) => { window.__provider = prov; toggles.forEach(k => { window["__" + k] = "on"; }); /* TOGGLES=cancelV2,sideReplay: preview toggles for an A vs B run */ if (thinking === "quick") window.__reasoning = "none"; if (turn) window.__turn = turn; if (micHp) window.__micHp = micHp;
       if (spoken) { // the microphone is a stream this script plays the officer's lines into (plus a steady noise), through the app's own capture path
         const mctx = new AudioContext({ sampleRate: 24000 }), dst = mctx.createMediaStreamDestination();
         if (noise > 0) { const n = mctx.createBuffer(1, 24000 * 4, 24000), d = n.getChannelData(0); let last = 0, sq = 0; for (let i = 0; i < d.length; i++) { last = 0.97 * last + 0.03 * (Math.random() * 2 - 1); d[i] = last; sq += last * last; }
@@ -165,7 +165,7 @@ async function converse(browser, base, flow, n) {
       };
       document.querySelectorAll(".scrim").forEach(s => s.remove());
       startCall(null);
-    }, { prov: PROVIDER, spoken: SPOKEN, noise: NOISE, turn: TURN, micHp: MIC_HP, scripted: process.env.SCRIPTED || "all", thinking: process.env.THINKING || "careful", plan: SOUNDLESS ? { rate: SOUNDLESS, draw: Array.from({ length: 60 }, () => rnd()), late: Array.from({ length: 7 }, () => rnd() < 0.5), delay: Array.from({ length: 7 }, () => 4000 + Math.round(rnd() * 16000)) } : null });
+    }, { prov: PROVIDER, spoken: SPOKEN, noise: NOISE, turn: TURN, micHp: MIC_HP, scripted: process.env.SCRIPTED || "all", toggles: (process.env.TOGGLES || "").split(",").map(x => x.trim()).filter(x => /^[a-zA-Z]+$/.test(x)), thinking: process.env.THINKING || "careful", plan: SOUNDLESS ? { rate: SOUNDLESS, draw: Array.from({ length: 60 }, () => rnd()), late: Array.from({ length: 7 }, () => rnd() < 0.5), delay: Array.from({ length: 7 }, () => 4000 + Math.round(rnd() * 16000)) } : null });
     conv.record = SPOKEN && n <= RECORD; if (!conv.record) await p.evaluate(() => { window.__ara = null; });
     const t0 = Date.now();
     const drop = async (when) => { // a cellular drop: offline, line closed, back after downMs; recovery = the first reply sound after the network is back
