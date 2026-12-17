@@ -4,6 +4,17 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 9:20 AM ET: preview (item 4, cancel V2 behind a toggle)
+
+- Toggle: `window.__cancelV2 = "on"` (off by default; off = old behaviour). Target: your All T7, A vs B.
+- cancelReply(): cuts only a running reply (generating/playing), sets cancelAt (the next scripted line waits CANCEL_SETTLE_MS), mutes that reply by seq, logs its words as "Cancelled, not heard" (H3, M3). A tool call in it is ignored for the follow-on / idle / goodbye cuts (as dropNext did) and still runs for the yes / voice-command / next-step-no cuts (as before).
+- Follow-on dropReply keeps the reply after 1-2 words ("Yes."), within 8 s of a save, or while the app's own line is forced/pending/handed.
+- M2: idle timer with the app's line due: no check-in drop, no hang-up; the dropIdle cut also skips the app's line. H1: doubled-reply cut skips the app's line. Other cut sites set cancelAt.
+- Real Ara harness: new input `toggles` (e.g. cancelV2) for the B side (commit 10d6432).
+- Reviews: /code-review found 2 (dropIdle could cut the goodbye; tool calls in a V2-cut reply ran): both fixed. /simplify: cutForAppLine helper, one cancelToolsSeq; skipped folding cancelSeq into muteResp (late/resend cuts also mute, but shouldn't log "Cancelled").
+- Lines 7554 -> 7569, flags 227 -> 229 (G.cancelSeq, G.cancelToolsSeq). Affected checks 54/54 (new 31-cancel-v2.js).
+- Next: item 5 (M1 under __sideReplay), then 6 low items.
+
 ## Dec 17, 9:10 AM ET: preview f124d08 (build order items 1-3 + item 6a)
 
 - Item 6a (Carverhill option A, closed on the card): a pledge or gift amount equal to the accepted or agreed ask on file saves on one yes; other Ara-filled amounts still get "Just to be sure...".
