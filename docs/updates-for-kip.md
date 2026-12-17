@@ -4,6 +4,16 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 7:20 AM ET: item 3 on preview (toggle), CI failures, item 5 traced
+
+Item 3 (Carverhill's option A) is on preview (7f87d6e) behind window.__sideReplay = "on", off by default (repo rule: one change, one path first). With it on, a side question over the read-back gets Ara's short answer, then the talked-over part plays at once, and one yes saves. None mode: one handed reply, answer then the missed part. Checks 30-item3.js (2). Suite 291/291, lines 7538, flags 230. Suggested A vs B: All T7 (the Daniel Reyes decline) and None T4 (pledge read-back), toggle on vs off.
+
+v1.4.2b (short requests like "Record Tom Reed's pledge." never a yes) is kept apart on branch v142b, not on preview, until you agree.
+
+CI: live "Grant, Dec 3" failed because the live-era check (tests as of the last go-live) says "due December 17", which is today, so the read-back says "December 17, today". It's a date-only test failure, not a live bug, and passes again from tomorrow (preview checks were already pinned to Mar 17). Preview shard 2/3 "Audio measurements" is the flaky-under-load check; it passes alone. Real Ara #96/#97 each missing one shard artifact = the 1 conversation not scored in each.
+
+Item 5, None T9 (session f2e66b42-mxrf3trx, 10:31:16-10:31:58 UTC): Ara's tap-only line "Adding a participant is done by tapping, not by voice..." matched the promise pattern ("adding a ...") in toolCheck, so the "Ara talked but didn't open the form" guard asked her 3 more times for a tool call, and she repeated the tap-only line each time (the loop, with 10 s "no reply started" gaps). Proposed first target: that one flow (tap-only add participant). Fix: promised() ignores a line that says the action is done by tapping. Check: Ara's tap-only reply draws no nudge; a real promise still does. It's a guard bug fix, so I'd ship it without a toggle, unless you want one. The goodbye in this session was clean (stop_conversation, one goodbye); if the goodbye chain was in another session, please send its times.
+
 ## Dec 17, 6:35 AM ET: item 4 traced, v1.4.2a on preview (f08ec60)
 
 Item 4 (All, session a7706a6c-mxrdkwk2, 09:55-09:58 UTC): at 09:56:56 "Yes. After that, add the planned ask. Idaho C4, January 20th..." over the Move to Cultivation read-back was read as a no ("the officer's no ... closed the read-back"). The move stayed unsaved, so Ara read it back again at 09:57:14 and 09:57:48, and your "You already moved Tom" (09:57:36) was also not a yes. The planned ask was then saved at 09:58:56. Same mechanism as item 1, so v1.4.2a widens that rule: lead words "after that" / "once that's done", verbs "save" and "add the", and the form is read from the four words after the verb; a field of the open form ("Yes, and add the installments") is still a change. Suite 289/289, lines 7524, flags 230.
