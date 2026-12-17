@@ -911,7 +911,7 @@ function tellPicked(kind) {
 }
 // Commands the app carries out itself, so they work the same way every time instead of depending on the model
 const VOICE_CMDS = [
-  [/^(undo( that| it)?|undo (the )?last (change|one)|undo (that|the|this|my) [a-z]+)$/, "undo"], /* "Undo that decline" (Kip All T7 B2, Dec 17) */
+  [/^(undo( that| it)?|undo (the )?last (change|one)|undo (that|the|this|my) (?!undo$)[a-z]+)$/, "undo"], /* "Undo that decline" (Kip All T7 B2, Dec 17) */
   [/^(put (it|that) back|bring (it|that) back|undo (the|that) undo|restore (it|that)|i want (it|that) back)$/, "putback"], /* not "redo": that starts a form over (CMD_RESTART) */
   [/^(go back|back|take me back)$/, "back"],
   [/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)$/, "hfon"],

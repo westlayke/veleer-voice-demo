@@ -105,6 +105,7 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.evaluate(() => { G.forced = null; G.pendingForce = null; });
     await said(p, "Undo that decline. I want to accept the assignment for Daniel Reyes."); await p.waitForTimeout(600);
     o = (await state(p)).opps.find(x => /^Reyes/.test(x.name));
+    ok(await p.evaluate(() => cmdOf("undo the undo") === "putback" && cmdOf("undo that decline") === "undo"), "\"undo the undo\" isn't put back any more");
     ok(o && !o.acceptedOn && /Undone: the assignment decision/.test(await p.log()) && await p.evaluate(() => __sent.some(x => String(x).includes("I want to accept the assignment for Daniel Reyes"))), "the undo with a next ask wasn't done, or the rest wasn't passed on: " + (await p.log()).slice(-500));
   });
 };
