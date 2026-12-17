@@ -629,7 +629,7 @@ function rbTalkOver() {
   if (left <= 0.25 || !RB_Q.test(line)) { if (c.cutAt && !(left > 0.25) && G.lastLine && G.lastLine.at > c.cutAt && RB_Q.test(G.lastLine.text)) { c.cutAt = 0; act("step", "The save question played to its end after the talk-over: a yes counts again"); } return; }
   const q = lastQuestionOf(line), qS = q.split(/\s+/).length / 2.6 + 0.3; /* how long the closing question takes to say */
   if (left <= qS) { c.overQ = Date.now(); act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
-  c.cutAt = Date.now(); c.replayAt = 0; const r = G.lastLine, total = r && r.stat && RB_Q.test(r.line || r.text || "") ? r.stat.samples / 24000 : 0, missed = missedPart(line, q, left, c.lead, total); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
+  c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; const r = G.lastLine, total = r && r.stat && RB_Q.test(r.line || r.text || "") ? r.stat.samples / 24000 : 0, missed = missedPart(line, q, left, c.lead, total); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
 }
 // the part of the read-back the officer talked over (plan v1.1 item 4, option A, Carverhill Dec 16 12:23 PM ET): the words still to play, back to the
 // start of their clause, without the closing save question. The time left is shared out by words, as the line plays at an even pace.
@@ -655,6 +655,19 @@ function missedPart(line, q, left, lead = "", total = 0) {
 function replayMissed(c) {
   const line = c.replay || SAVE_Q; c.replayAt = Date.now(); c.n = G.heardN || 0;
   act("step", "The app says the part of the read-back that was talked over, then the save question"); forceSay(line, undefined, undefined, 0, true); }
+// item 3 (Carverhill, Dec 17 6:53 AM ET, option A): a question over the read-back is answered, then the talked-over part is said again at once,
+// so the next yes saves. Before, Ara re-asked in her own words, the yes brought the replay, and a second yes was needed.
+// Behind a toggle (one change, one path first): set window.__sideReplay to "on" for A vs B runs on one flow before it goes wider.
+const SIDE_REPLAY = () => window.__sideReplay === "on", SIDE_ANSWER_WAIT_MS = 6000;
+function sideThenReplay(c, text) {
+  c.sideAt = Date.now(); const ans = `The officer talked over your read-back with a question ("${String(text).trim()}"). Answer it in one or two short sentences, and say nothing about the form`;
+  act("step", `A question over the read-back ("${String(text).slice(0, 40)}"): Ara answers it, then the talked-over part is said again`);
+  if (SCRIPTED() === "none") { const g = `${ans}. Then say this, word for word: "${c.replay}"`; c.replayAt = Date.now(); c.n = G.heardN || 0; G.handed = { text: c.replay, at: Date.now() }; sayWatch(c.replay, g); guide(g); return; } /* one reply: her answer, then the handed words */
+  guide(`${ans}; the app then says the rest of the read-back itself.`);
+  /* once her answer has started, the replay queues behind it (forceSay waits for her reply and its sound) */
+  const seq = G.respSeq || 0, t0 = Date.now(), after = () => { if (G.saveCheck !== c || !c.cutAt || c.replayAt) return;
+    if ((G.respSeq || 0) === seq && Date.now() - t0 < SIDE_ANSWER_WAIT_MS) { setTimeout(after, 200); return; } replayMissed(c); };
+  setTimeout(after, 200); }
 function hfYesHeard(text) {
   const c = G.saveCheck; if (!V || !c || !G.hands) return false;
   // a no closes the read-back: nothing counts as a yes to it until the form is read back again (5:08 PM call, Oct 31: "No, to change something",
@@ -665,6 +678,7 @@ function hfYesHeard(text) {
   if (c.cutAt && c.replayAt && Date.now() - c.replayAt > REPLAY_WAIT_MS && !(G.lastLine && G.lastLine.at > c.replayAt)) { c.cutAt = 0; act("step", "The talked-over part was never said (nothing from Ara in 8 s): a yes counts again"); } /* Kip's None run, 9:07 PM: the yes was refused for good */
   if (c.cutAt && c.replayAt) { if (k !== "yes" && k !== "end") return false; act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the app is still saying the part that was talked over`); return true; }
   if (c.cutAt && (k === "yes" || k === "other") && !cmdOf(text)) { replayMissed(c); return true; } /* their own question, a goodbye or a command is answered first */
+  if (c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY()) { sideThenReplay(c, text); return false; }
   if (c.cutAt || (c.overQ && !hfYes(text))) { if (c.cutTold !== (c.cutAt || c.overQ)) { c.cutTold = c.cutAt || c.overQ;
       act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the officer talked over the read-back`);
       guide(`The officer talked over your read-back, so it isn't confirmed and nothing is saved. Answer what they said ("${String(text).trim()}"). If they still want the form as it is, ask exactly: "${SAVE_Q}"`); }
