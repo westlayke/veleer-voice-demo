@@ -338,6 +338,7 @@ function score(conv, flow) {
   hit("hands_free_on", conv.hands, "hands-free was off at the end");
   hit("right_tool", conv.tools.some(t => t.name === flow.tool), "tools called: " + [...new Set(conv.tools.map(t => t.name))].join(", "));
   hit("task_saved", conv.saved.some(s => flow.saved.test(s.text)), "saved: " + conv.saved.map(s => s.text).join(" | "));
+  if ((process.env.SCRIPTED || "all") !== "none") /* scripted lines none (design 2): the app hands Ara the read-back to say, so her reading it is the design */
   own.forEach(r => { const labels = new Set((r.text.match(LABELS) || []).map(x => x.toLowerCase())); const rb = labels.size >= 4 && /save|right\?|correct\?|all set\?/i.test(r.text) || /here's what i have|let me read|reading (it|that) back|i have:|so far i have/i.test(r.text); hit("no_self_readback", !rb, r.text); });
   conv.tools.forEach(t => {
     const said = officerUpTo(t.turn);
