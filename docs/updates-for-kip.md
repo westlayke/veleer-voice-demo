@@ -4,6 +4,15 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 9:35 AM ET: preview (item 6, low hardening): build order 1-6 done
+
+- Theme/speed session.updates queue behind the running reply: whenIdle("sess") -> flushQueued sends sessionCfg() before any queued reply.
+- stop_conversation tick returns once G.ending is gone (a new call started): no stale hang-up.
+- heldTimer added to CALL_TIMERS; holdEarly/releaseEarly safe after a quick restart.
+- /code-review: no findings. /simplify (inline): folded the session.update queue into whenIdle.
+- Lines 7572 -> 7574, flags 230 -> 231 (G.qSess). Full suite 306/306.
+- All six agreed items are on preview. Waiting on: your All T7 A/B of __cancelV2 and the item 3 A/B (__sideReplay, now with M1). Optional-details wording held.
+
 ## Dec 17, 9:25 AM ET: preview (item 5, M1 under __sideReplay)
 
 - All: no guide on top of her own reply; her reply is the answer, then the app's replay (the wait now also covers a reply already running).
