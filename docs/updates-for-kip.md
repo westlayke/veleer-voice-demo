@@ -4,6 +4,15 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 8:10 AM ET: goodbye fixes on preview (bbccfaa); cancel audit and docs points
+
+Goodbye: (a) "That's all I needed (for now)" ends the call at once only with no form open (inside a form "No, that's all I need" can mean no more details; the Round 2 check caught it). (b) once the end is confirmed, Ara's words with her stop_conversation are dropped beside the app's goodbye (kept in None, where hers is the only one). Ending checks 39/39. Lines 7542, flags 226.
+
+Cancel audit (Pipecat #6393 pattern), one real hit: All T7 09:39:48 UTC, "Yes." saved the Accept form, the service sent a second copy "Save" 30 ms later, dropReply ("the officer went on speaking", turns.js:170) cancelled the app's own save line, 9.1 s silence until the 8 s fallback. dropReply fired 10 times in two days, 3 followed by 7-10 s gaps. Proposed (one flow first): no follow-on drop for a 1-2 word follow-on or right after the app acted on the yes; same rule for the idle-goodbye cancel on speech_started (voice.js:1046). Other cancel sites are always followed by the app's own line.
+Docs: parallel outputs -> one response.create: handled (queued guidance, one create when idle). No create while audio plays: handled (queue waits on generating/playing). Unparsable tool arguments: NOT handled (parsed as {} and run). Proposed: log, don't run, answer without speech.
+429 slow_down: token request 429 shows only as service_429. Proposed: its own log row + harnesses mark those conversations rate-limited, not scored.
+Awaiting which of these to build.
+
 ## Dec 17, 7:40 AM ET: FAQ says email required (bc904cf)
 
 Carverhill chose to update Ara's FAQ: two FAQ answers, the optional-details answer and Ara's New contact instruction now say a contact needs an email and the mobile is optional (Dec 12 rule). No other behaviour change.
