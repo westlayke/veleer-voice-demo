@@ -255,7 +255,7 @@ async function converse(browser, base, flow, n) {
     conv.sync = await p.evaluate(() => { const s = G.sync || { sent: 0, confirmed: 0, ms: [], missed: 0, resent: 0, guards: {}, guardsAfterReceipt: 0 }; const ms = s.ms.slice().sort((a, b) => a - b); return { sent: s.sent, confirmed: s.confirmed, medianMs: ms.length ? ms[Math.floor(ms.length / 2)] : 0, maxMs: ms.length ? ms[ms.length - 1] : 0, missed: s.missed, resent: s.resent, guards: s.guards, guardsAfterReceipt: s.guardsAfterReceipt }; }).catch(() => null); /* Ara's state sync and the guards (Carverhill, Oct 29) */
     await p.evaluate(() => { try { endCall("test done"); } catch (e) {} });
     await p.waitForTimeout(300);
-    conv.acts = await p.evaluate(() => window.__acts.filter(a => a.role !== "tap"));
+    conv.acts = await p.evaluate(() => window.__acts.filter(a => a.role !== "tap")); conv.rateLimited = conv.acts.some(a => /^Rate limited:/.test(a.text)); /* a 429 / slow_down: the service's limit, not the app's fault, so left out of the scores (Kip, Dec 17) */
     conv.steps = await p.evaluate(stepsInPage).catch(() => null); conv.paths = await p.evaluate(pathsInPage).catch(() => null); /* which of the app's paths this conversation touched */
     conv.sm = await p.evaluate(() => window.__sm ? { ended: __sm.ended, transitions: __sm.transitions } : null).catch(() => null); /* the state machine: its state changes and the checks it ended itself */
     conv.forms = await p.evaluate(() => window.__forms || []);
@@ -408,8 +408,8 @@ function combine(dir) { // one report for every machine's conversations
   walk(dir); const convs = [], spentBy = [];
   files.forEach(f => { try { convs.push(...JSON.parse(fs.readFileSync(f, "utf8"))); } catch (e) { console.log("unreadable: " + f); }
     try { const s = JSON.parse(fs.readFileSync(path.join(path.dirname(f), "summary.json"), "utf8")); spentBy.push([s.spent, s.budget]); } catch (e) {} });
-  const total = spentBy.reduce((a, x) => a + (x[0] || 0), 0), budget = spentBy.reduce((a, x) => a + (x[1] || 0), 0), good = convs.filter(c => !c.failed && !c.cut), per = good.length ? total / good.length : 0;
-  const { md, rows, byFlow } = report(good, `${files.length} machines, ${convs.length} conversations (${convs.length - good.length} left out: no answer or cut by the budget). Budget for this run: $${budget.toFixed(2)}. Spent (estimate): $${total.toFixed(3)}. Per conversation: $${per.toFixed(3)}.`);
+  const total = spentBy.reduce((a, x) => a + (x[0] || 0), 0), budget = spentBy.reduce((a, x) => a + (x[1] || 0), 0), good = convs.filter(c => !c.failed && !c.cut && !c.rateLimited), limited = convs.filter(c => c.rateLimited).length, per = good.length ? total / good.length : 0;
+  const { md, rows, byFlow } = report(good, `${files.length} machines, ${convs.length} conversations (${convs.length - good.length} left out: no answer, cut by the budget${limited ? `, or rate-limited (${limited})` : ""}). Budget for this run: $${budget.toFixed(2)}. Spent (estimate): $${total.toFixed(3)}. Per conversation: $${per.toFixed(3)}.`);
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, "combined.md"), md);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
   console.log("\n===== SUMMARY =====\n" + md + "===== END SUMMARY =====");
@@ -454,8 +454,8 @@ if (COMBINE) { combine(COMBINE); process.exit(0); }
   clearInterval(guard); await browser.close(); server.close();
   const total = spent(), okN = convs.filter(c => !c.failed).length, per = okN ? total / okN : 0;
   const extra = `Budget for this run: $${BUDGET}. Spent (estimate): $${total.toFixed(3)}. Per conversation: $${per.toFixed(3)}, so $2 buys about ${per ? Math.floor(2 / per) : "?"} and $10 about ${per ? Math.floor(10 / per) : "?"} conversations.`;
-  const failed = convs.filter(c => c.failed).length;
-  const { md, rows, byFlow } = report(convs.filter(c => !c.failed && !c.cut), extra + (failed ? ` ${failed} conversation(s) got no answer from ${ENGINE.name} and are left out of the scores${(() => { const e = convs.filter(c => c.failed).flatMap(c => c.errors).find(x => /^line: /.test(x)); return e ? " (" + e + ")" : ""; })()}.` : ""));
+  const failed = convs.filter(c => c.failed).length, limited = convs.filter(c => c.rateLimited && !c.failed).length;
+  const { md, rows, byFlow } = report(convs.filter(c => !c.failed && !c.cut && !c.rateLimited), extra + (limited ? ` ${limited} conversation(s) were rate-limited by the voice service (429 / slow_down) and are left out of the scores.` : "") + (failed ? ` ${failed} conversation(s) got no answer from ${ENGINE.name} and are left out of the scores${(() => { const e = convs.filter(c => c.failed).flatMap(c => c.errors).find(x => /^line: /.test(x)); return e ? " (" + e + ")" : ""; })()}.` : ""));
   fs.writeFileSync(path.join(OUT, "summary.md"), md);
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify({ budget: BUDGET, spent: total, perConversation: per, conversations: convs.length, rows, byFlow }, null, 1));
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
