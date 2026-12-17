@@ -18,8 +18,14 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
 
   test("v1.4.2b (Kip None T9, Dec 17 10:46 UTC): a short request (\"Record Tom Reed's pledge.\") is never a yes; short yeses still are", async (p) => {
     await signIn(p); await live(p);
-    const k = await p.evaluate(() => ["Record Tom Reed's pledge.", "Add a planned ask.", "Yes, please.", "Sounds good.", "Go ahead."].map(t => readTurn(t)));
+    const k = await p.evaluate(() => ["Record Tom Reed's pledge.", "Add a planned ask.", "Yes, please.", "Sounds good.", "Go ahead.", "Send it."].map(t => readTurn(t)));
     ok(k[0] !== "yes" && k[1] !== "yes" && k.slice(2).every(x => x === "yes"), "short requests or yeses read wrong: " + k.join());
+  });
+
+  test("Item 5 (Kip None T9, Dec 17 10:31 UTC): Ara's tap-only line is no promise of a form (no nudge loop); a real promise still is", async (p) => {
+    await signIn(p); await live(p);
+    const r = await p.evaluate(() => [promised("Adding a participant is done by tapping, not by voice, in this proof of concept: in the opportunity's Actions menu."), promised("Opening the new contact form now."), promised("I'll open the task form."), promised("Adding a participant is done by tapping, not by voice. I'll open the task form.")]);
+    ok(r.join() === "false,true,true,true", "promise reading: " + r.join());
   });
 
   test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {

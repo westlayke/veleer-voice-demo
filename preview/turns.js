@@ -36,7 +36,7 @@ const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
 // already saved it." (8:20 AM call, Dec 16) is about the past, not a yes
-const CMD_LEAD = /^(record|add|log|create|schedule|plan|make|open|show|move|edit|change|mark|set|tell|give|send|call|find|look|read|start|close|book|remind)\b/; /* a request, never a yes */
+const CMD_LEAD = /^(record|add|log|create|schedule|plan|make|open|show|move|edit|change|mark|set|tell|give|send|call|find|look|read|start|close|book|remind)\b(?! (it|that|them)( please| now)?$)/; /* a request, never a yes ("Send it." still is) */
 const FILLER_LEAD = /^(so|well|and|also|question|quick question|okay so|ok so|um|uh|er|hmm)\b/, ONE_WORD_YES = /^(great|fine|exactly|agreed|alright|indeed|affirmative|uh-huh|mhm|mm-hmm|please|good|cool|excellent|lovely|done)$/; /* a one-word reply is a yes only if it is a yes word */
 function shortYes(raw, t) {
   if (/^(do it|go for it|go ahead)( please| now)?$/.test(t)) return true; /* not the question words "do"/"go" */
