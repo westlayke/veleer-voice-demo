@@ -241,7 +241,7 @@ function idleGoodbye(why) {
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
   const form = typeof V !== "undefined" && V && ACTIONS[V.action], text = form ? GOODBYE_FORM_TEXT : GOODBYE_TEXT, standIn = form ? HANGUP_FORM_TEXT : HANGUP_TEXT;
   act("step", `Hanging up (${why}): Ara says goodbye first`); vlog("goodbye: " + why);
-  if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
+  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
   forceSay(text, undefined, undefined, 0, true);
   // her line not started in time: the phone's recording stands in (Oct 28 4:16 PM the forced line never came), then the hang-up
   G.idleTimer = setTimeout(() => { if (!G.live) return;

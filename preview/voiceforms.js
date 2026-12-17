@@ -275,7 +275,7 @@ function nextStepNo(text) {
   const last = ((G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-1)[0] || "").trim(); if (!last.endsWith(NEXT_Q.trim())) return false;
   if (G.noAt && Date.now() - G.noAt < 3000) return true; G.noAt = Date.now(); /* the transcript lands two or three times */
   if (G.lastSaved) G.lastSaved.declined = true; /* Carverhill's 11:00 AM call (Nov 1): after his no, two drops re-offered the step; where we were now ends with the open question */
-  act("step", "a no to the next step: the app asks what they'd like to do"); stopPlayback(); if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); }
+  act("step", "a no to the next step: the app asks what they'd like to do"); stopPlayback(); if (CANCEL_V2()) cancelReply(); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); }
   forceSay(NEXT_NO_Q); return true;
 }
 // Ara's own yes-or-no question that the officer's words answer, with what each answer means (Carverhill, Oct 31: Ara, not the app, follows the
@@ -693,7 +693,7 @@ function hfYesHeard(text) {
   if (c.key !== V.action + JSON.stringify(readDraft()) || Date.now() - (G.hfYesAt || 0) < HF_YES_AGAIN_MS) return false;
   if (c.step === "amount" && c.askedByApp && !amountAnswered(c)) { act("step", `"${String(text).slice(0, 40)}" not taken as the amount yes: it came before the amount check was said`); return false; }
   G.hfYesAt = Date.now(); const title = ACTIONS[V.action].title, next = nextFormAsk(text); /* before the save closes the form */
-  stopPlayback(); if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } /* whatever Ara started to say about the yes; her save_form still gets its answer (hfSave: already saved) */
+  stopPlayback(); if (CANCEL_V2()) cancelReply(); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } /* whatever Ara started to say about the yes; her save_form still gets its answer (hfSave: already saved) */
   const k2 = c.step === "read" && secondYes(); if (k2) { c.step = "amount"; c.n = G.heardN; c.askedByApp = true; c.askedAt = Date.now(); paintCall(); act("step", `the officer's yes to the ${title} read-back: the app checks the amount itself`);
     forceSay(`Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, undefined, undefined, 0, true); return true; }
   const r = hfCommit();
