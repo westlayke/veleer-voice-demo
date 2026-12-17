@@ -950,7 +950,7 @@ function voiceCommand(text) {
   else if (cmd === "restart") { if (!V) return false; say = `The officer said "start over". The app cleared the ${restartForm()} form. Ask for the first detail again.`; }
   else if (cmd === "back") { if (V) return false; const b = document.querySelector("header.top .back"); if (!b) return false; const where = BACK_NAMES[b.dataset.go] || "the previous screen"; go(b.dataset.go); say = { force: `Back on ${where}.` }; }
   vlog("voice command: " + cmd); act("step", "voice command " + cmd);
-  stopPlayback(); if (CANCEL_V2()) cancelReply(); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } // drop whatever the model started to do with those words
+  stopPlayback(); if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } // drop whatever the model started to do with those words
   if (say === null) hfAnnounce(); else if (say.force) forceSay(say.force, say.then); else guide(say); return true;
 }
 // Guidance for Ara's next reply only: it travels with the reply request (xAI's per-response instructions), so it never sits in the
@@ -1047,7 +1047,7 @@ function onEvent(e) {
     // the officer answered just as the quiet hang-up started (seen Oct 24: Ara said goodbye over "October 24th"): call it off quietly
     if (G.idleAt && Date.now() - G.idleAt < 30000) { G.idleAt = 0;
       clearTimeout(G.idleTimer);
-      if (CANCEL_V2()) cancelReply(); else if (araBusy()) send({ type: "response.cancel" });
+      if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) send({ type: "response.cancel" });
       stopPlayback();
       if (G.forced) { G.forced = null;
         clearTimeout(G.forceTimer); } /* a goodbye still waiting to be said is dropped */
@@ -1063,7 +1063,7 @@ function onEvent(e) {
     const muted = G.live && !!(G.micMutedAt || G.soundPausedAt || G.hiddenAt); /* the phone has the mic (or the sound) at the moment: the officer can't be heard, so quiet isn't theirs (6:22 PM call, Oct 29: the mic was muted at the start and the idle timer hung up) */
     act("step", "The voice service heard no speech for a while (its idle timer)" + (early ? ": ignored, a form is open and the phone allows " + idleMs() / 1000 + " s" : muted ? ": ignored, the phone has the microphone muted; waiting for it to come back" : "")); if (muted) toast("Your phone has the microphone muted. Waiting for it to come back.");
     if (G.live && CANCEL_V2() && appLinePending()) act("step", "The idle timer came while the app's own line was due: no check-in drop, no hang-up"); /* M2 */
-    else if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { if (CANCEL_V2()) { cancelReply(); G.dropIdle = Date.now(); } else { send({ type: "response.cancel" }); G.dropNext = true; } idleStart(); } else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
+    else if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { if (CANCEL_V2()) { if (!cancelReply()) G.dropNext = true; } else { send({ type: "response.cancel" }); G.dropNext = true; } idleStart(); } /* V2: a running reply is cut as one; none running, the check-in to come is dropped as before */ else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
   if (t === "error" && e.error && e.error.code !== "conversation_already_has_active_response" && !noActiveReply(e)) act("step", `${RATE_LIMITED.test(e.error.code || "") ? RATE_TAG : ""}Voice service error ${e.error.code || ""}: ${String(e.error.message || "").slice(0, 160)} (a refused session.update keeps the previous settings)`);
   else if (!/transcript\.delta$|^response\.(content_part|output_item\.added|function_call_arguments\.delta)/.test(t)) {
     if (t === "response.done" && G.idleEnding && G.goodbye) { clearTimeout(G.idleTimer); const left = G.ctx ? Math.max(0, G.playHead - G.ctx.currentTime) : 0; G.idleTimer = setTimeout(idleHangUp, left * 1000 + 500); }
@@ -1114,7 +1114,7 @@ function onEvent(e) {
     G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now(); return; }
   else if (t === "response.created") { const req = G.asked || G.createAt; G.createAt = 0;
     G.slowSaid = false;
-    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending() && !G.goodbye)) { G.dropNext = true; /* M2: never the app's own line (its goodbye after the timer is as before) */
+    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending())) { G.dropNext = true; /* M2: never the app's own line */
         send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
@@ -1143,7 +1143,7 @@ function onEvent(e) {
     if (!paused) G.noSoundSaid = false; } }
   else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
-  else if (t === "response.function_call_arguments.done" && G.dropNext && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
+  else if (t === "response.function_call_arguments.done" && (G.dropNext || (G.cancelTools && G.cancelSeq === G.respSeq)) && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
   else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
   else if (t === "conversation.created" && e.conversation && e.conversation.id) { if (G.convId !== e.conversation.id) vlog("conversation " + e.conversation.id); G.convId = e.conversation.id; }

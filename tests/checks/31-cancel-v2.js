@@ -1,4 +1,4 @@
-// Cancel hygiene (Kip's cancel audit, Dec 17 8:46 AM ET): behind window.__cancelV2 = "on", A/B on All T7 first.
+// Cancel hygiene (Kip's cancel audit, Dec 17 8:46 AM ET): behind the cancelV2 preview toggle, A/B on All T7 first.
 module.exports = ({ test, ok, signIn }) => {
   const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
   const setup = async (p, on) => { await signIn(p); await live(p); await p.evaluate((v) => { window.__cancelV2 = v; }, on ? "on" : "off"); };
@@ -27,5 +27,15 @@ module.exports = ({ test, ok, signIn }) => {
     await p.evaluate(() => { G.retriedAt = Date.now() - 1000; G.asked = 0; G.spokeSince = Date.now(); G.heardSinceRetry = false; });
     await p.fire([{ type: "response.created" }]); await p.waitForTimeout(150);
     ok(await cancels(p) === n0 && await p.evaluate(() => !G.dropNext), "H1: the doubled-reply cut landed on the app's line");
+  });
+  test("Cancel V2: a tool call in a reply the follow-on cut is ignored; one in a reply cut by the officer's yes still runs", async (p) => {
+    await setup(p, true); await running(p, "Let me save that."); await p.waitForTimeout(150);
+    await followOn(p, "Tell me about Ruth's last gift and her pledge");
+    await p.fire([{ type: "response.function_call_arguments.done", name: "get_tasks", call_id: "cx1", arguments: "{}" }]); await p.waitForTimeout(200);
+    ok(/get_tasks ignored: it came in a reply the app dropped/.test(await p.log()), "a tool call in the cut reply ran: " + (await p.log()).slice(-300));
+    await p.fire([{ type: "response.done", response: { status: "cancelled" } }]); await running(p, "Okay."); await p.waitForTimeout(150);
+    await p.evaluate(() => cancelReply("", true));
+    await p.fire([{ type: "response.function_call_arguments.done", name: "get_tasks", call_id: "cx2", arguments: "{}" }]); await p.waitForTimeout(200);
+    ok(((await p.log()).match(/get_tasks ignored/g) || []).length === 1, "the kept tool call was ignored too: " + (await p.log()).slice(-300));
   });
 };
