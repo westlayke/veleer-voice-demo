@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 12:50 AM ET: #47 All baseline vs #46 None (v1.4.1)
+
+- All 3.8 vs None 4.9 asks/10 min; Closed Won 29/30 both; doubles 116 vs 74; silent give-ups 12 vs 6; longest silence 46.9 vs 12.6 s.
+- Steps 875 vs 873; app scripted lines other than read-backs 663 (75.8%) vs 0.
+- All's extra asks: scripted line not started (48 of 115); None's: reply starting (most of 147).
+- "Yes, it was." substantive drop: 0 in #46 and #47.
+- Kip's 18-flow All vs None Careful run on v1.4.1 under way; Claude off code meanwhile; real-Ara Step 4 (~$5 each arm, spoken) to follow, within $75/day.
+
 ## Dec 17, 12:20 AM ET: All baseline #47 started; the 98 none-started asks
 
 - #47: All, 10x3, #45 seeds, 80a75f1 (app = e81fa40 + harness fixes). Run 49982046599.
