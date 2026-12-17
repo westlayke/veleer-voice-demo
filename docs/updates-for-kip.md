@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 12:00 AM ET: v1.4.1 on preview (e81fa40), None rerun #46 started
+
+- handedReply(): the 3 guards (save by yes, replay, amount check) request a reply with the say-check's own guidance while the handed line is unsaid (<10 s). Check 28-v14 "v1.4.1". Suite 285/286 (Audio measurements flaky under load). Lines 7504->7508, flags 230.
+- #46: None, 10x3, #45 seeds, commit e81fa40 (also 718a0bb retry fix). Run 49979580642.
+- #45 None (old harness): 7.9 asks/10 min, 25/30 Closed Won, doubles 333, silent give-ups 33; steps 824; handed 672.
+- Proposed v1.4.2 (needs Kip's yes): same check inside toolReply for the 9 other silent tool results, A/B on one flow first.
+- Now: why 2 #45 conversations ended "the app ended the call: ?".
+
 ## Dec 16, 11:35 PM ET: Pat retry fix, take 2 (harness only)
 
 - 718a0bb: the app's retry guidance arrives prefixed "App guidance for this reply only (never read it aloud): ", so 94e1c57's ^ anchor never matched. Anchor dropped; local check (3 conversations, RATE 2, drops after saves) scores reconnect try 2 (2 of 21). Late-yes retries use the same request. #45 ran on the old harness.
