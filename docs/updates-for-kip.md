@@ -4,6 +4,16 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 9:10 AM ET: preview f124d08 (build order items 1-3 + item 6a)
+
+- Item 6a (Carverhill option A, closed on the card): a pledge or gift amount equal to the accepted or agreed ask on file saves on one yes; other Ara-filled amounts still get "Just to be sure...".
+- 1. Cut-off tool arguments: logged "dropped", not run, not marked handled until parse fails, short silent error back to Ara.
+- 2. M4: the tap-only guard reads only the officer's words from the last 10 s (heardWithin helper, also used by the get_process_faq tap-only check).
+- 3. 429/slow_down: app logs a "Rate limited:" row; Real Ara harness (3017456) leaves rate-limited conversations out of the scores and counts them in the summary. Pat uses a stand-in, so it can't be rate-limited.
+- Reviews: /code-review flagged bundling; these are isolated, approved fixes in separate commits (CLAUDE.md allows that). /simplify: heardWithin, RATE_TAG, onFile reads the ask once; skipped widening onFile to "equals any prefill" (wider than the decision).
+- Lines 7542 -> 7554, flags 226 -> 227 (G.badArgs). Affected checks 16/16.
+- Optional-details wording held per your note. Next: 4 cancel hygiene behind window.__cancelV2 (A/B on All T7), then 5 M1, then 6 low items.
+
 ## Dec 17, 8:10 AM ET: goodbye fixes on preview (bbccfaa); cancel audit and docs points
 
 Goodbye: (a) "That's all I needed (for now)" ends the call at once only with no form open (inside a form "No, that's all I need" can mean no more details; the Round 2 check caught it). (b) once the end is confirmed, Ara's words with her stop_conversation are dropped beside the app's goodbye (kept in None, where hers is the only one). Ending checks 39/39. Lines 7542, flags 226.
