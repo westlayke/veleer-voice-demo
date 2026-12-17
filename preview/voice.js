@@ -741,7 +741,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "resume", "keepRecent", "keepHands", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
-const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick"]; /* a new G timer goes here too */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
@@ -1232,9 +1232,10 @@ const playingLeft = () => typeof clockDead === "function" && clockDead() ? 0 : p
 function araRunning() { smSend("ARA_REFUSED"); clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); }
 function flushQueued() {
   clearTimeout(G.qTimer); G.qTimer = null;
-  if (!G.qInstr && !G.qCreate) return;
+  if (!G.qInstr && !G.qCreate && !G.qSess) return;
   const left = playingLeft();
   if (left > 0 && G.live) { G.qTimer = setTimeout(flushQueued, Math.min(left * 1000 + 60, 1000)); return; }
+  if (G.qSess) { G.qSess = false; if (G.live) sessUpdate(sessionCfg()); }
   if (G.qInstr) { G.qInstr = false;
     // the rules changed (hands-free, name, a theme) or the Right now section did (a save, a screen): the instructions go again, updated
     if (G.sentRules !== rulesKey() || ctxNow() !== G.sentCtx) { syncState(G.sentRules !== rulesKey() ? "the rules changed" : "Right now changed"); } }
@@ -1299,6 +1300,8 @@ function toolCheck(r) {
   const started = checkStart("nudge", { what: kind, guide }); guardFired("Ara talked but didn't " + kind, `"${G.bot.slice(0, 80)}" after "${heard.slice(0, 60)}"`);
   act("step", `Ara talked but didn't ${kind} ("${G.bot.slice(0, 80)}"): asked again for the tool call (1 of ${TOOL_ASKS})`); setTimeout(() => { if (G.live && checkNow("nudge") === started) askReply(guide); }, 0);
 }
+/* a session.update (theme, speed) waits for the running reply to finish: sent mid-reply it changed her voice partway (Kip, Dec 17 low items) */
+function sessWhenIdle() { if (!araBusy()) { sessUpdate(sessionCfg()); return; } G.qSess = true; clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); }
 function whenIdle(kind) {
   if (kind === "instr") G.qInstr = true; else G.qCreate = true;
   if (!araBusy()) { flushQueued(); return; }

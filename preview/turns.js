@@ -146,8 +146,8 @@ function transcriptKind(e) {
   if (e.status === "in_progress") return "piece";
   return G.sawCommit && e.item_id && !(G.committed || []).includes(e.item_id) ? "early" : "final"; }
 function holdEarly(e) { /* one per item: two short replies can both come before their commits */
-  const id = e.item_id; (G.earlyFinals = G.earlyFinals || {})[id] = { e, timer: setTimeout(() => { if (G.live && G.earlyFinals[id]) { (G.committed = G.committed || []).push(id); releaseEarly(id); } }, EARLY_FINAL_MS) }; }
-function releaseEarly(id) { const h = G.earlyFinals[id]; delete G.earlyFinals[id]; clearTimeout(h.timer); onEvent(h.e); }
+  const id = e.item_id; (G.earlyFinals = G.earlyFinals || {})[id] = { e, timer: setTimeout(() => { if (G.live && (G.earlyFinals || {})[id]) { /* a quick restart clears G.earlyFinals */ (G.committed = G.committed || []).push(id); releaseEarly(id); } }, EARLY_FINAL_MS) }; }
+function releaseEarly(id) { const h = (G.earlyFinals || {})[id]; if (!h) return; delete G.earlyFinals[id]; clearTimeout(h.timer); onEvent(h.e); }
 // final words that stop mid-sentence ("Please save the note. About", Kip's capture, with "And mention the scholarship program." 2 s later)
 const unfinished = (text) => !/[.?!]["')]?\s*$/.test(String(text).trim()) && UNFINISHED_RE.test(turnText(text));
 function holdUnfinished(text, itemId) {
