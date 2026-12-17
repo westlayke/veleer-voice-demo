@@ -117,9 +117,11 @@ function roleCheck() {
 // ("No next steps for now. Thanks.", "No, that's all I needed."), read with the question it answers
 const WHAT_NEXT_Q = /^(is there )?(anything else|what else|what (would you like|do you want) to do( next| now)?|what next|what's next)\b[^?]*\?\s*$/i; /* read on the question sentence alone: a no to "Do you want to do that now?" isn't a goodbye (Nov 1 12:25 PM call) */
 const CLOSING = "nothing( else)?|that'?s (it|all)|no next|all set|i'?m (good|done|all set)", CLOSE_THANKS = new RegExp(`^(${CLOSING})( (right|for) now| today)?[,.!]? (thanks|thank you)\\b`);
+const THATS_ALL = /\bthat'?s all (i|we) (needed|need|wanted)( for (now|today))?$/;
 function endMeant() {
   const r = G.recent || [], said = r.filter(l => l.startsWith("Officer: ")).slice(-2).map(l => l.slice(9)), last = said[said.length - 1] || "";
   if (said.some(l => END_WORDS.test(l.toLowerCase().replace(/[’‘]/g, "'")))) return true;
+  if (!V && THATS_ALL.test(turnText(last))) return true; /* "Thanks, that's helpful. That's all I needed for now." with no form open (Kip V1/V2, Dec 17); inside a form it may mean no more details */
   if (CLOSE_THANKS.test(turnText(last)) && !/yes or no\?\s*$/i.test(String(G.lastBot || ""))) return true; /* "Nothing right now. Thanks." to "What do you need on her?" (Kip round 3, 22:04 UTC): a closing thanks ends after any question but a yes-or-no one */
   const at = r.lastIndexOf("Officer: " + last), q = [...r.slice(0, at < 0 ? r.length : at)].reverse().find(l => !l.startsWith("Officer: ")) || ""; /* the question their last words answered */
   return WHAT_NEXT_Q.test(lastQuestionOf(q.replace(/^[^:]+: /, ""))) && new RegExp(`\\b(${CLOSING})\\b`).test(turnText(last)) && (turnYesNo(last) === "no" || /^(nothing|that's)/.test(turnText(last))); }

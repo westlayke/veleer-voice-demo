@@ -28,6 +28,21 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     ok(r.join() === "false,true,true,true", "promise reading: " + r.join());
   });
 
+  test("Goodbye chain (Kip V1/V2, Dec 17): \"That's all I needed for now.\" ends the call at once; after a yes to the end question, Ara's words with her stop_conversation are dropped beside the app's goodbye", async (p) => {
+    await signIn(p); await live(p);
+    await said(p, "Thanks, that's helpful. That's all I needed for now."); await p.waitForTimeout(150);
+    const r = await ara(p, "stop_conversation", {}); await p.waitForTimeout(1600);
+    ok(!(await p.evaluate(() => G.live)) && r.ok, "\"That's all I needed for now.\" didn't end the call at once: " + JSON.stringify(r).slice(0, 200));
+    await p.tap("[data-act2=mic]").catch(() => p.tap("#rsmGo")); await live(p);
+    await said(p, "Hmm."); await p.waitForTimeout(150); await ara(p, "stop_conversation", {}); await p.waitForTimeout(300);
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Do you want to end the call now, yes or no?" }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(200);
+    await p.evaluate(() => { window.__noAutoForce = true; }); await said(p, "Yes."); await p.waitForTimeout(300);
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Take care, Kip." }, { type: "response.output_audio.delta", delta: btoa("\0".repeat(4000)) }, { type: "response.function_call_arguments.done", call_id: "c-bye", name: "stop_conversation", arguments: "{}" }]);
+    await p.waitForTimeout(300);
+    ok(/Ara's words with the refused call are dropped, not heard \("Take care, Kip/.test(await p.log()) && await p.evaluate(() => G.goodbye && G.forced && /^Goodbye for now/.test(G.forced.text)), "Ara's extra goodbye wasn't dropped, or the app's goodbye was lost: " + (await p.log()).slice(-400));
+    await p.evaluate(() => { window.__noAutoForce = false; });
+  });
+
   test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {
     await signIn(p); await live(p);
     await ara(p, "show_interaction_edit_draft", { contact_name: "Ruth Abernathy", summary: "We went over the spring program in detail and she wants the Idaho numbers before the board meets." });
