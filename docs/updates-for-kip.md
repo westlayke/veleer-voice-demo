@@ -4,6 +4,21 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 5:3x PM ET: Pat #48 All vs #49 None, fix plan v1.5
+
+Pat on 33bc93e (100 conversations each, fault rate 1, stand-in Grok, $0 xAI):
+| | All #48 | None #49 | v1.4.1 All #47 | v1.4.1 None #46 |
+|---|---|---|---|---|
+| Conversations | 100 | 100 | 30 | 30 |
+| Asks per 10 min | 4.0 | 4.6 | 3.8 | 4.9 |
+| Closed Won | 95% | 91% | 97% | 97% |
+| Lines said twice per conversation | 2.2 | 5.3 | 3.9 | 2.5 |
+| Silent give-ups per conversation | 0.22 | 0.24 | 0.40 | 0.20 |
+| Steps | 2870 | 2859 | | |
+| App scripted lines other than read-backs | 2209 (77%) | 0 (0%) | | |
+
+Fix plan v1.5: docs/plans/voice-fix-plan-v1.5-2026-12-17.md (not built; awaiting agreement).
+
 ## Dec 17, 2:50 PM ET: final Real Ara All vs None (#101 / #102, preview 33bc93e, harness c2902e2, toggles off)
 
 | | All #101 | None #102 |
