@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 5:55 AM ET: interaction flows rerun (real Ara, spoken)
+
+- All #94 and None #95: log-interaction and log-interaction-ask now end saved 4/4 in both arms (outcome answer fix f0df869). Doubles 0, silent give-ups 0 both. Cost $1.73 + $1.47.
+- All: "Ara didn't ask the question she was given" fired once in each flow after a confirmed receipt (scripted-line arm), plus one "save_form within 8 s of a save by words".
+- None: "reads the form back herself" flagged 4 times = the read-back the app hands her in None; harness no longer scores it in None.
+- Spend today ~$14 of $75.
+
 ## Dec 17, 5:35 AM ET: Real Ara All #92 vs None #93 (v1.4.1, spoken, $5 cap each)
 
 - Scored 6 vs 8; ended saved 4 vs 6; doubles 0/0; silent give-ups 0/0; reply start median 0.64 vs 0.72 s, 90th 0.85 vs 1.02 s, none over 3 s; steps 26 vs 41; app scripted lines other than read-backs 22 (84.6%) vs 0; cost $3.75 vs $3.48. None: 36 handed lines, 44 say-checks said first time, 0 nudges.
