@@ -98,4 +98,13 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await said(p, "Add a note. She wants to fund the Idaho field program."); r = await ara(p, "optional_fields", { step: "start" });
     ok(/Idaho field program/.test((await p.evaluate(() => readDraft())).notes || ""), "the note said with \"Add a note.\" wasn't taken: " + JSON.stringify(r).slice(0, 200));
   });
+  test("Undo in the same breath (Kip, Dec 16 8:42 PM): \"Yes, now undo that decline.\" saves the decline, then undoes it, named", async (p) => {
+    await signIn(p); await live(p);
+    await said(p, "Decline Daniel Reyes's assignment. I don't know him and my portfolio is full."); await p.waitForTimeout(150);
+    const r = await ara(p, "show_assignment_decision", { contact_name: "Daniel Reyes", decision: "Decline", reason: "I don't know him and my portfolio is full." });
+    await p.says(r.read_back); await p.waitForTimeout(150);
+    await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes, now undo that decline."); await p.waitForTimeout(600);
+    const o = (await state(p)).opps.find(x => /^Reyes/.test(x.name));
+    ok(/Undone: the assignment decision/.test(await p.log()) && o && !o.declinedOn && !o.acceptedOn, "the undo said with the yes wasn't done: " + JSON.stringify(o && { declinedOn: o.declinedOn, owner: o.owner }) + " " + (await p.log()).slice(-500));
+  });
 };

@@ -206,7 +206,9 @@ function formReask(since) {
   if (since < FORM_REASK_MS || !(Date.now() - (G.loudAt || 0) >= FORM_REASK_MS || since >= NOISE_CAP_MS) || G.formReaskAt > (G.lastAct || 0)) return;
   const fp = formPosition(); if (!fp || !fp.ask) return; G.formReaskAt = Date.now();
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
-  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
+  const heardQ = lastQuestionOf(String(G.lastBot || "")), herOwn = /\?\s*$/.test(heardQ) && heardQ.split(/\s+/).length >= 4 && (G.lastBotAt || 0) > ((G.lastHeard && G.lastHeard.at) || 0) && wordOverlap(sameWords(heardQ), sameWords(reaskQ(fp.ask))) < 0.6;
+  if (herOwn) act("step", `The last question said was Ara's own ("${heardQ.slice(0, 80)}"), not the form's: that one is asked again`); /* Kip's None run, 9:06 PM: the answered substantive question came back */
+  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${herOwn ? heardQ : reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
 }
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls
@@ -755,7 +757,7 @@ function forceSay(text, then, fallback, waited = 0, keep = false) {
   if (!G.live) { G.pendingForce = null; return; }
   if (!waited && (SCRIPTED() === "none" || (!keep && SCRIPTED() === "fewer"))) { /* the middle path, or design 2 ("none": every line, the read-back and save line too): Ara says it, the app checks she did */
     const g = `Say this now, word for word, with nothing before or after it: "${text}"${then ? " " + then : ""}`;
-    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); sayWatch(text, g); guide(g); return; }
+    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); G.handed = { text, at: Date.now() }; sayWatch(text, g); guide(g); return; }
   if (!waited) { G.pendingForce = text; G.answeredAt = Date.now(); /* answeredAt: the officer's words up to now are answered by this line (turnAnswered) */
     /* a new scripted line stands the late-copy watch down: the watch goes by words, and the app can ask the same question again on purpose ($18 real-Ara
        run, Nov 1: "When is the planned ask date, and for how much?" asked after the entity answer was cut as a late copy of the resent line; 50 s of silence) */

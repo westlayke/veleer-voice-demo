@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 10:20 PM ET: plan v1.4 on preview
+
+- Built: 1 Ara's save_form during a handed line is told to say it; 2 replay hold ends after 8 s unsaid; 3 re-ask repeats Ara's own last question; 5 note named before any question kept; 6 no amount check on the app's prefill; 7 "note written down"; 8 participant phrasings tap-only; 9 Ask type on the ask-result form (unplanned asks; Carverhill chose it); 10 "Yes, now undo that".
+- 4 (O2 doubles): no change; you answer within 10 s. 11 (T5): the service closed the line (code 1006); the app reconnected in about a second; no change.
+- Harnesses: thinking input (careful/quick) on Patient Pat and Real Ara; Real Ara now applies scripted "none" (it only applied "fewer" before); Pat's stand-in follows "Read this back word for word".
+- Suite 285/285. Patient Pat All vs None started next (20 machines, same seed).
+
 ## Dec 16, 9:00 PM ET: note on your runs
 
 - Run 1 (default, 7:45-8:21 PM) is in the logs; no page freezes this time.

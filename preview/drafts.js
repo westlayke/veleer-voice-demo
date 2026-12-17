@@ -203,7 +203,7 @@ function prefill(action, d, t) {
   if (action === "plan") { out.officer = o.officer || OFFICER; if (!out.fund && o.fund) out.fund = o.fund; if (!out.campaign && o.campaign && out.fund === o.fund) out.campaign = o.campaign; }
   if (action === "ask") { if (out.amount == null && a) out.amount = a.amount; if (!out.fund) out.fund = (a && a.fund) || o.fund || "";
     const plan = a && ["Planned", "Made"].includes(a.status) ? a : null; /* the Meeting or call form with the ask ticked (guide item 6.5) */
-    Object.assign(out, { status: "Held", substantive: true, outcome: "Ask made", includesAsk: true, askLine: plan ? `${money(plan.amount)} · ${plan.fund} · ${OFFICER}` : "None: this is an unplanned ask" }); }
+    Object.assign(out, { status: "Held", substantive: true, outcome: "Ask made", includesAsk: true, askLine: plan ? `${money(plan.amount)} · ${plan.fund} · ${OFFICER}` : "None: this is an unplanned ask" }, plan ? {} : { askType: out.askType || "Outright" }); }
   if (action === "response" && !out.fund && a) out.fund = a.fund; /* the counter's entity starts as the ask's */
   if (action === "pledge") {
     if (!out.fund) out.fund = (a && a.fund) || o.fund || "";
@@ -735,7 +735,7 @@ const APPLY = {
     S.interactions.unshift({ id: uid(), contactId: c.id, oppId: o.id, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), summary: d.summary, substantive: true, kind: "ask", via: viaVoice() });
     S.tasks.forEach(k => { if (k.contactId === c.id && /^Make the ask/.test(k.text)) k.done = true; });
     let a = latestAsk(o);
-    if (!a || !["Planned", "Made"].includes(a.status)) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Outright", plannedDate: d.date }; o.asks.unshift(a);
+    if (!a || !["Planned", "Made"].includes(a.status)) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: d.askType || "Outright", plannedDate: d.date }; o.asks.unshift(a);
       if (o.stage === "Cultivation") log(`Unplanned ask: ${money(d.amount)} for ${d.fund}. Moved through Ask Planning`, { contactId: c.id, oppId: o.id }); }
     Object.assign(a, { amount: d.amount, fund: d.fund, status: "Made", askedOn: a.askedOn || d.date });
     const note = askOutcome(o, c, a, d, "Ask recorded");
@@ -801,7 +801,7 @@ const APPLY = {
       payments: [{ amount: d.amount, date: d.date, method: d.method }], status: "Paid in full" };
     (c.gifts = c.gifts || []).push({ date: d.date, amount: d.amount, fund: d.fund, method: d.method, pledge: true });
     let a = latestAsk(o);
-    if (!a) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: "Outright", plannedDate: d.date }; o.asks.unshift(a); }
+    if (!a) { a = { fund: d.fund, campaign: "National", amount: d.amount, askType: d.askType || "Outright", plannedDate: d.date }; o.asks.unshift(a); }
     a.status = "Accepted";
     closeOpp(o, "Won", d.date); c.status = "Investor"; /* Closed Won ends the open tasks too */
     log(`Implied commitment of ${money(d.amount)} from gift received. Moved to Commitment`, { contactId: c.id, oppId: o.id });
