@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 6:25 AM ET: Real Ara #96 vs #97 readout, v1.4.2 on preview (e58663d)
+
+Real Ara head-to-head (commit 94991ea, 15 machines each, $10 cap): All #96 and None #97 both ended saved 13/14. Lines said twice 0/0, silent give-ups 0/0, median reply start 0.68 s vs 0.72 s, slowest 2.41 vs 2.39 s. Guard fires 10 vs 18 (14 of None's are "save_form within 8 s of a save by words", silent). Steps 79 vs 84; app scripted lines other than read-backs 63 (79.7%) vs 0; None handed lines said first time 82/82. Cost $5.65 vs $5.46; Dec 17 spend about $35.
+
+The one failure in both arms is mobile-digits: the officer said "No email", and a contact needs an email since Carverhill's Dec 12 rule. Harness fix a12037a gives the flow an email. Side note: the process FAQ still says a contact "needs at least one" of email or mobile, which contradicts the Dec 12 rule; it's a guide-text item for Carverhill.
+
+v1.4.2 on preview (e58663d), items 1, 1b, 2 as agreed:
+- 1: a yes followed by a request for another form ("Yes. Now record that the ask was made today...", also without "now") saves the open form as it is and hands the rest to Ara after the save line. "Yes, now add three installments" is still a change; "Yes, log it" is not read as a new form.
+- 1b: an edit read-back whose new and old text read the same says "Summary: changed".
+- 2: on Countered, an agreedAmount equal to the amount asked is dropped and the app asks for the counter amount; a different amount is kept.
+Checks tests/checks/29-v142.js (3). Suite 289/289 (audio check flaky under load, passes alone). Lines 7508 -> 7523, flags 230. /simplify: shared yesRest(), askedOf() for the asked amount, lazy draft read. /code-review: one finding fixed ("Yes, log it" / "Yes, schedule it").
+Item 3 waits on Carverhill's choice. Next: items 4-6 behind toggles, one flow first, once we agree on the first target.
+
 ## Dec 17, 5:55 AM ET: interaction flows rerun (real Ara, spoken)
 
 - All #94 and None #95: log-interaction and log-interaction-ask now end saved 4/4 in both arms (outcome answer fix f0df869). Doubles 0, silent give-ups 0 both. Cost $1.73 + $1.47.
