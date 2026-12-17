@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 7:40 AM ET: FAQ says email required (bc904cf)
+
+Carverhill chose to update Ara's FAQ: two FAQ answers, the optional-details answer and Ara's New contact instruction now say a contact needs an email and the mobile is optional (Dec 12 rule). No other behaviour change.
+
 ## Dec 17, 7:40 AM ET: v1.4.2b, item 5 fix, dead flags on preview (47fa5ad); goodbye chain traced
 
 On preview: v1.4.2b (a short request is never a yes; review tweak: "Send it." still is), item 5 tap-only fix (a "done by tapping" sentence is no promise of a form; judged per sentence, so a real promise in the same reply still nudges), four dead flags removed (230 -> 226). Suite 293/293, lines 7539. Ready for the item 3 A vs B (window.__sideReplay = "on" vs off) on All T7 / None T4.
