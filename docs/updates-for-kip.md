@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 5:35 AM ET: Real Ara All #92 vs None #93 (v1.4.1, spoken, $5 cap each)
+
+- Scored 6 vs 8; ended saved 4 vs 6; doubles 0/0; silent give-ups 0/0; reply start median 0.64 vs 0.72 s, 90th 0.85 vs 1.02 s, none over 3 s; steps 26 vs 41; app scripted lines other than read-backs 22 (84.6%) vs 0; cost $3.75 vs $3.48. None: 36 handed lines, 44 say-checks said first time, 0 nudges.
+- Both arms lost log-interaction + log-interaction-ask: the pretend officer had no answer to "What was the outcome?" (asked since Dec 12). Harness fix f0df869 (answers "Interested, continue cultivation."). Rerun of those 2 flows: All #94 50032051662, None #95 50032065666 ($2 cap each).
+- xAI line checked 4:24 AM: no 402. Spend today ~$11 of $75.
+
 ## Dec 17, 12:50 AM ET: #47 All baseline vs #46 None (v1.4.1)
 
 - All 3.8 vs None 4.9 asks/10 min; Closed Won 29/30 both; doubles 116 vs 74; silent give-ups 12 vs 6; longest silence 46.9 vs 12.6 s.
