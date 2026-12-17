@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 16, 9:00 PM ET: note on your runs
+
+- Run 1 (default, 7:45-8:21 PM) is in the logs; no page freezes this time.
+- Your runs since 8:21 PM log "Settings: scripted lines fewer, thinking careful". Design 2 is "none": set window.__scripted = "none" and window.__reasoning = "none" for run 2 as planned (the call-start row should read "scripted lines none, thinking quick").
+
 ## Dec 16, 7:35 PM ET: two fixes from your 6:48 and 7:18 PM runs (no [kip-test])
 
 - Talked-over read-back: "You missed:" now starts at the clause being said, timed by the line's real length (Ara read 32 words in 14.7 s, slower than the 2.6 words a second assumed, so the whole read-back was replayed). Still Carverhill's "keep the replay" rule: the yes counts after the save question plays.
