@@ -36,13 +36,15 @@ const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
 // already saved it." (8:20 AM call, Dec 16) is about the past, not a yes
+const CMD_LEAD = /^(record|add|log|create|schedule|plan|make|open|show|move|edit|change|mark|set|tell|give|send|call|find|look|read|start|close|book|remind)\b/; /* a request, never a yes */
 const FILLER_LEAD = /^(so|well|and|also|question|quick question|okay so|ok so|um|uh|er|hmm)\b/, ONE_WORD_YES = /^(great|fine|exactly|agreed|alright|indeed|affirmative|uh-huh|mhm|mm-hmm|please|good|cool|excellent|lovely|done)$/; /* a one-word reply is a yes only if it is a yes word */
 function shortYes(raw, t) {
   if (/^(do it|go for it|go ahead)( please| now)?$/.test(t)) return true; /* not the question words "do"/"go" */
   if (/\?\s*$/.test(String(raw)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || HEARD_WORDS.test(String(raw))) return false;
   if (hfYes(t)) return true;
   if (namesField(t)) return false; /* "The amount": what to change, not a yes */
-  if (FILLER_LEAD.test(t) || (!t.includes(" ") && !ONE_WORD_YES.test(t))) return false; /* "So", "Question", "Well, um" (Kip round 3, Dec 16: each taken as a yes over a read-back) */
+  if (FILLER_LEAD.test(t) || (!t.includes(" ") && !ONE_WORD_YES.test(t))) return false;
+  if (CMD_LEAD.test(t)) return false; /* "Record Tom Reed's pledge." (4 words) saved the ask read-back as a yes (Kip None T9, Dec 17 10:46 UTC) */ /* "So", "Question", "Well, um" (Kip round 3, Dec 16: each taken as a yes over a read-back) */
   if (!t || t.split(" ").length > 4 || HF_NO.test(t) || /^(no|nope|nah|not|never|don't|dont|nothing|what|which|how|why|when|where|who|say|repeat|undo|cancel|wait|hold|hang|stop|skip|back|change|hmm|um|uh|huh|pardon|sorry)\b/.test(t) || /\b(no|not|don't|dont|wrong|change|undo|cancel|wait|again|driving|parked|drive|hands|free|bug|help|goodbye|bye|already)\b/.test(t)) return false; /* "I'm driving" is a switch, not a yes */
   return true;
 }

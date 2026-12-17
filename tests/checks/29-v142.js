@@ -16,6 +16,12 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     ok(tk && tk.due === "2026-12-30" && /asks for another form: passed to Ara/.test(log), "the open form wasn't saved as it was, or the rest wasn't passed on: " + JSON.stringify(tk) + " " + log.split(" | ").filter(l => /yes|Yes|saved|step/.test(l)).slice(-8).join(" || "));
   });
 
+  test("v1.4.2b (Kip None T9, Dec 17 10:46 UTC): a short request (\"Record Tom Reed's pledge.\") is never a yes; short yeses still are", async (p) => {
+    await signIn(p); await live(p);
+    const k = await p.evaluate(() => ["Record Tom Reed's pledge.", "Add a planned ask.", "Yes, please.", "Sounds good.", "Go ahead."].map(t => readTurn(t)));
+    ok(k[0] !== "yes" && k[1] !== "yes" && k.slice(2).every(x => x === "yes"), "short requests or yeses read wrong: " + k.join());
+  });
+
   test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {
     await signIn(p); await live(p);
     await ara(p, "show_interaction_edit_draft", { contact_name: "Ruth Abernathy", summary: "We went over the spring program in detail and she wants the Idaho numbers before the board meets." });
