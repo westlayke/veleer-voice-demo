@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17 ~7:05 PM ET: v1.5.1 plan (awaiting Kip's OK)
+- Edge 1: goodbye timer survives a save. Fix: cancelIdle() helper (voiceline.js) called from grokSaved and the app's scripted form lines plus the 4 existing hand-clears. Check: hang-up question then save finishes, call stays up >10 s.
+- Edge 2: only case found = All job 154747130592 conv 1: line dropped 0.4 s into the Interaction read-back, stand-in reconnect said a stale line, Pat's "Yes." saved the unheard read-back. Fix: a drop during a read-back marks the save check cut like rbTalkOver (existing "You missed" replay, no new line). Check: drop 0.4 s into read-back, yes -> replay first, no save.
+- Ask: Kip, please send the seed#conversation list behind the 13 dup Interaction saves; if any have no dropped line, a second cause gets added before building.
+
 ## Dec 17, 6:05 PM ET: PREVIEW b701af0, fix plan v1.5 (both builds) + Pat (a), (b-lite), (c)
 
 All 9 items with your tweaks, plus your three Pat causes. Code review found 8 issues; all are fixed:
