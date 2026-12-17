@@ -4,6 +4,24 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 6:05 PM ET: PREVIEW b701af0, fix plan v1.5 (both builds) + Pat (a), (b-lite), (c)
+
+All 9 items with your tweaks, plus your three Pat causes. Code review found 8 issues; all are fixed:
+- move-on words with extras ("No, that's it") still skip;
+- the unsaid read-back gate expires after 10 s;
+- names are judged on the last 2 lines, and correction words unlock a change;
+- try/update count as a change only at the start of what follows the yes, or as "update it/the...";
+- "Yes. Now log another interaction" in the saving turn still opens the form;
+- "Are you there?" alone gives no form;
+- prefill checks V.action plus a tapped frequency;
+- the gate sits below the replay handling.
+
+One deviation: both builds went out in one publish. The yes-handling items (1 and 3) are separate commits in intent, but they share files with Build 1.
+
+Checks 33-v15.js and 34-v15b.js; affected checks 94/94. Lines 7613, flags 231.
+
+Patient Pat re-run on b701af0: All 50179124209, None 50179127233 (the order of these two run ids is not yet confirmed).
+
 ## Dec 17, 5:3x PM ET: Pat #48 All vs #49 None, fix plan v1.5
 
 Pat on 33bc93e (100 conversations each, fault rate 1, stand-in Grok, $0 xAI):
