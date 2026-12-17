@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 12:00 AM ET: #45 endings explained; one open puzzle
+
+- "the app ended the call: ?" (2 of 30) = the injected "phone held the sound" fault (sound never came back) and a goodbye after an unanswered hang-up question. Both expected. Pat now names the reason (013b373: read window.__acts, ACT.q empties as rows go to the log).
+- Open: in #45 seed job 154037294630 conv 1, Pat's "Yes, it was." to Ara's substantive question (Pat spoke over the question's last second, after a cut doubled "Okay.") was dropped as "nothing the officer said supports it", twice, so the form looped. Two local reproductions (doubled reply cut; answer over the tail) both took the yes, so not reproduced yet. Watching #46 for it.
+
 ## Dec 17, 12:00 AM ET: v1.4.1 on preview (e81fa40), None rerun #46 started
 
 - handedReply(): the 3 guards (save by yes, replay, amount check) request a reply with the say-check's own guidance while the handed line is unsaid (<10 s). Check 28-v14 "v1.4.1". Suite 285/286 (Audio measurements flaky under load). Lines 7504->7508, flags 230.
