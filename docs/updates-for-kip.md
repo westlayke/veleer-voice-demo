@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 6:35 AM ET: item 4 traced, v1.4.2a on preview (f08ec60)
+
+Item 4 (All, session a7706a6c-mxrdkwk2, 09:55-09:58 UTC): at 09:56:56 "Yes. After that, add the planned ask. Idaho C4, January 20th..." over the Move to Cultivation read-back was read as a no ("the officer's no ... closed the read-back"). The move stayed unsaved, so Ara read it back again at 09:57:14 and 09:57:48, and your "You already moved Tom" (09:57:36) was also not a yes. The planned ask was then saved at 09:58:56. Same mechanism as item 1, so v1.4.2a widens that rule: lead words "after that" / "once that's done", verbs "save" and "add the", and the form is read from the four words after the verb; a field of the open form ("Yes, and add the installments") is still a change. Suite 289/289, lines 7524, flags 230.
+Side note: at 09:58:19 "Record Tom Reed's pledge." was taken as a yes to "go back to the $15,000 ask and plan it ... yes or no?". Ara then correctly asked first, and her early show_ask_plan_draft was refused. Worth a look as part of item 6 (a request for a different form isn't a yes to the offered step); I haven't changed it.
+Next: item 5 (doubles, None T9 loop, goodbye chain) behind a toggle, one flow first. Please send the T9 session times if you have them.
+
 ## Dec 17, 6:25 AM ET: Real Ara #96 vs #97 readout, v1.4.2 on preview (e58663d)
 
 Real Ara head-to-head (commit 94991ea, 15 machines each, $10 cap): All #96 and None #97 both ended saved 13/14. Lines said twice 0/0, silent give-ups 0/0, median reply start 0.68 s vs 0.72 s, slowest 2.41 vs 2.39 s. Guard fires 10 vs 18 (14 of None's are "save_form within 8 s of a save by words", silent). Steps 79 vs 84; app scripted lines other than read-backs 63 (79.7%) vs 0; None handed lines said first time 82/82. Cost $5.65 vs $5.46; Dec 17 spend about $35.
