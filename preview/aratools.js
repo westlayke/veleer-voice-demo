@@ -151,7 +151,8 @@ const TOOL_HANDLERS = {
   },
   stop_conversation(callId, data, name) {
     /* a hang-up can't be undone: only on the officer's own word about ending (Carverhill's 12:25 PM call, Nov 1: Ara ended the call on a bare "No.") */
-    if ((G.idleEnding && G.goodbye) || G.ending) { guardFired("stop_conversation after the end was confirmed"); if (G.ending && G.ending.seq !== G.respSeq) dropRefusedWords(callId); /* a later reply's extra goodbye; never the goodbye itself */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
+    if ((G.idleEnding && G.goodbye) || G.ending) { guardFired("stop_conversation after the end was confirmed"); const appBye = G.idleEnding && G.goodbye && !(G.handed && [GOODBYE_TEXT, GOODBYE_FORM_TEXT].includes(G.handed.text)); /* the app's own goodbye plays (not handed to her) */
+      if ((G.ending && G.ending.seq !== G.respSeq) || appBye) dropRefusedWords(callId); /* a later reply's extra goodbye, or hers beside the app's ("Take care, Kip." then "Goodbye for now", Kip V1, Dec 17); never the only goodbye */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
     if (!endMeant()) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
       /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
       G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
