@@ -1,0 +1,35 @@
+// Voice fix plan v1.4.2 (Kip's 18-flow scorecard, Dec 17 2026): items 1, 1b and 2.
+module.exports = ({ test, ok, signIn, ara, said, state }) => {
+  const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
+
+  test("v1.4.2 item 1 (Kip T2->T3, Dec 17): a yes followed by a request for another form saves the open form as it is and passes the rest to Ara", async (p) => {
+    await signIn(p); await live(p);
+    const kinds = await p.evaluate(() => { V = { action: "editInteraction" };
+      const k = [readTurn("Yes. Now record that the ask was made today, December 16th. Subject Ask Meeting."), readTurn("Yes, now add three installments, quarterly."), readTurn("Yes, and add three installments, quarterly."), readTurn("Yes. Record that the ask was made today."), nextFormAsk("Yes, log it.")]; V = null; return k; });
+    ok(kinds.join() === "yes,correction,correction,yes,", "the yes with a request for another form, or a change, read wrong: " + kinds.join());
+    await said(p, "Add a task for Ruth Abernathy: send the annual report, due December 30.");
+    let r = await ara(p, "show_task_draft", { contact_name: "Ruth Abernathy", text: "Send the annual report", due: "2026-12-30" });
+    await p.says(r.read_back); await p.waitForTimeout(200);
+    await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes. Now record that the ask was made today, December 16th, next step send pledge paperwork due December 28th."); await p.waitForTimeout(600);
+    const tk = (await state(p)).tasks.find(k => k.text === "Send the annual report"), log = await p.log();
+    ok(tk && tk.due === "2026-12-30" && /asks for another form: passed to Ara/.test(log), "the open form wasn't saved as it was, or the rest wasn't passed on: " + JSON.stringify(tk) + " " + log.split(" | ").filter(l => /yes|Yes|saved|step/.test(l)).slice(-8).join(" || "));
+  });
+
+  test("v1.4.2 item 1b: an edit read-back of a long text field says \"changed\", not \"summary noted, was summary noted\"", async (p) => {
+    await signIn(p); await live(p);
+    await ara(p, "show_interaction_edit_draft", { contact_name: "Ruth Abernathy", summary: "We went over the spring program in detail and she wants the Idaho numbers before the board meets." });
+    const rb = await p.evaluate(() => hfReadback());
+    ok(/Summary: changed/.test(rb) && !/noted, was/.test(rb), "the edit read-back: " + rb);
+  });
+
+  test("v1.4.2 item 2 (Kip T6b, Dec 17): a counter amount equal to the ask's own amount is dropped and asked for; a different one is kept", async (p) => {
+    await signIn(p); await live(p);
+    const asked = await p.evaluate(() => { const c = S.contacts.find(x => x.first === "Ken"), o = S.opps.find(x => x.contactId === c.id && !/^Closed/.test(x.stage)); return latestAsk(o).amount; });
+    await said(p, `Ken Ito got back to me on the ask. He countered.`);
+    let r = await ara(p, "show_ask_response_draft", { contact_name: "Ken Ito", response: "Countered", agreedAmount: asked, date: "2026-12-16" });
+    ok(!(await p.evaluate(() => readDraft().agreedAmount)), "a counter equal to the ask amount (" + asked + ") was kept: " + JSON.stringify(await p.evaluate(() => readDraft())).slice(0, 300) + (await p.log()).slice(-300));
+    await said(p, "He countered at $20,000.");
+    r = await ara(p, "show_ask_response_draft", { contact_name: "Ken Ito", response: "Countered", agreedAmount: 20000, date: "2026-12-16" });
+    ok(Number(await p.evaluate(() => readDraft().agreedAmount)) === 20000, "a different counter amount was dropped: " + JSON.stringify(r).slice(0, 300));
+  });
+};

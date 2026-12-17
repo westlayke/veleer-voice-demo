@@ -418,7 +418,8 @@ function hfReadback() {
   const head = `${(A.spoken ? A.spoken(d) : A.title).replace(/ · /, ", ")}${who ? " for " + who : ""}: `; /* A.spoken: a title that follows the form ("Decline this opportunity", Kip round 3 N4) */
   // an edit reads back only what changed, each field as the full read-back would say it, with the saved value after it (10:10 AM call, Nov 1: a date change was read back as the whole form)
   const ch = editChanged(d), part = (x, v) => (readbackParts(A, R, { [x.f.k]: v }, [x.f.k])[0] || "blank").replace(new RegExp(`^${optLabel(x.f)}, `), "");
-  if (ch.length) return `${head}${ch.map(x => `${x.f.label.replace(/ \(.*\)$/, "")}: ${part(x, x.now)}, was ${part(x, x.was)}`).join("; ")}.`;
+  /* long text reads as "noted" both ways: "Summary: summary noted, was summary noted" (Kip, Dec 17 T2) says "Summary: changed" */
+  if (ch.length) return `${head}${ch.map(x => { const now = part(x, x.now), was = part(x, x.was); return `${x.f.label.replace(/ \(.*\)$/, "")}: ${now === was ? "changed" : `${now}, was ${was}`}`; }).join("; ")}.`;
   return `${head}${readbackParts(A, R, d).join(", ") || "nothing filled in yet"}.`;
 }
 // an edit form: the fields that differ from the saved record, each with its new and old value
@@ -675,7 +676,7 @@ function hfYesHeard(text) {
     if (!RB_Q.test(last)) { act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the read-back is no longer the last question`); return false; } }
   if (c.key !== V.action + JSON.stringify(readDraft()) || Date.now() - (G.hfYesAt || 0) < HF_YES_AGAIN_MS) return false;
   if (c.step === "amount" && c.askedByApp && !amountAnswered(c)) { act("step", `"${String(text).slice(0, 40)}" not taken as the amount yes: it came before the amount check was said`); return false; }
-  G.hfYesAt = Date.now(); const title = ACTIONS[V.action].title;
+  G.hfYesAt = Date.now(); const title = ACTIONS[V.action].title, next = nextFormAsk(text); /* before the save closes the form */
   stopPlayback(); if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } /* whatever Ara started to say about the yes; her save_form still gets its answer (hfSave: already saved) */
   const k2 = c.step === "read" && secondYes(); if (k2) { c.step = "amount"; c.n = G.heardN; c.askedByApp = true; c.askedAt = Date.now(); paintCall(); act("step", `the officer's yes to the ${title} read-back: the app checks the amount itself`);
     forceSay(`Just to be sure, the amount is ${money(readDraft()[k2])}. Is that right?`, undefined, undefined, 0, true); return true; }
@@ -685,7 +686,8 @@ function hfYesHeard(text) {
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   /* "Yes, now undo that decline." (Kip, Dec 16 8:42 PM): the yes saves, then the undo in the same breath takes it back, named */
   if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(text)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, undefined, undefined, 0, true); return true; }
-  if (r.force) forceSay(r.force, undefined, undefined, 0, true); else guide(r.say || `Say in a few words that it's saved, then ask "What's next?"`);
+  let then; if (next) { then = `Then do what the officer asked next, in their words: "${next}"`; act("step", `The rest of the officer's yes asks for another form: passed to Ara ("${next.slice(0, 60)}")`); }
+  if (r.force) forceSay(r.force, then, undefined, 0, true); else guide(then ? `Say in a few words that it's saved. ${then}` : r.say || `Say in a few words that it's saved, then ask "What's next?"`);
   return true;
 }
 // a change of mind just after a hands-free save ("Actually, Ara, I want to go back", Tiffany, Nov 29, 1 s after the save): Ara offers the undo,

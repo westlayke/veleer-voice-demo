@@ -421,6 +421,11 @@ function draftTool(callId, name, data) {
   if (tool.action === "ask" && data.agreedAmount != null && data.amount == null && data.response !== "Countered" && ASK_AMOUNT_RE.test(officerLines(2).join(" "))) {
     data.amount = data.agreedAmount; delete data.agreedAmount; vlog(`${name}: agreedAmount ${data.amount} moved to amount: the officer changed the amount asked`);
     (data._moved = data._moved || []).push(`The officer changed the amount asked, so ${money(data.amount)} is now the Amount asked (not an agreed amount).`); }
+  // a counter is a figure different from the ask: "got back to me on the $30,000 ask. He countered." sent agreedAmount 30000 (Kip, Dec 17 T6b);
+  // dropped, so the counter-amount rule asks for it
+  if (["ask", "response"].includes(tool.action) && data.agreedAmount != null) { const d0 = V && V.action === tool.action ? readDraft() : {};
+    const asked = toNum(data.amount != null ? data.amount : d0.amount) || (tool.action === "response" ? askedOf(target.opp) : null);
+    if ((data.response || d0.response) === "Countered" && toNum(data.agreedAmount) === asked) { vlog(`${name}: agreedAmount ${data.agreedAmount} dropped: a counter equal to the amount asked`); delete data.agreedAmount; } }
   // the app suggested the follow-up wording and the officer said yes: that wording counts as said (the evidence rule would otherwise drop words Ara spoke)
   let followKeep = null;
   if (tool.action === "ask" && V && V.action === "ask" && V.askedFollow) { const s = followUpSuggestion(target), last = (officerLines(1)[0] || "");
