@@ -4,6 +4,22 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17, 2:50 PM ET: final Real Ara All vs None (#101 / #102, preview 33bc93e, harness c2902e2, toggles off)
+
+| | All #101 | None #102 |
+|---|---|---|
+| Tasks saved | 8/8 | 8/8 |
+| Lines said twice / silent give-ups | 0 / 0 | 0 / 0 |
+| Reply median (90th) | 0.69 s (0.99) | 0.77 s (1.11) |
+| Guards fired | 10 in 7 convs | 9 in 7 convs |
+| Rule breaks | acted on old state 2/8 | entity not named 1/10 |
+| Discrete steps | 44 | 44 |
+| App scripted lines other than read-backs | 35 (79.5%) | 0 (0%), 35 handed to Ara, all said first time |
+| Cost | $3.68 | $3.62 |
+
+- Harness check: 0 bad officer clips used; the new check re-recorded 9 / 11 clips that came out wrong.
+- Both runs: 8 conversations scored, 2 left out (no answer / budget).
+
 ## Dec 17, 1:00 PM ET: preview (A/B trace fixes) + final All vs None today
 
 - Published (Carverhill wants the final All vs None run today): side replay fixes (retry words only; side question over the closing question answered then re-asked, mark survives a pause; no double "You missed:") under __sideReplay, and the undo-then-accept fix (named undo + rest passed on; Accept on a just-declined opp refused with "Say undo"). "undo the undo" still = put back (review fix).
