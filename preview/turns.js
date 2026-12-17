@@ -170,7 +170,9 @@ function dropReply(why, started) { if (!(started || araIs("generating", "playing
    running reply: only when one runs, cancelAt set so the next scripted line waits, its sound muted and its words logged as not heard */
 const CANCEL_V2 = () => window.__cancelV2 === "on";
 function cancelReply(why, keepTools) { if (!araIs("generating", "playing")) return false; /* keepTools: a tool call in it still runs (the sites that let it before) */
-  send({ type: "response.cancel" }); G.cancelAt = Date.now(); G.cancelSeq = G.respSeq; G.cancelTools = !keepTools; stopResp(G.respSeq); if (why) act("step", why); return true; }
+  send({ type: "response.cancel" }); G.cancelAt = Date.now(); G.cancelSeq = G.respSeq; G.cancelToolsSeq = keepTools ? 0 : G.respSeq; stopResp(G.respSeq); if (why) act("step", why); return true; }
+/* the officer's words decided, so the app speaks next: whatever Ara started is cut (a tool call in it still runs) */
+function cutForAppLine() { if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } }
 /* the app's own line is coming or playing (forced, waiting, or handed to Ara in None): no cut may land on it (H1, M2) */
 const appLinePending = () => !!(G.forced || G.pendingForce || (G.handed && Date.now() - G.handed.at < 10000));
 /* a follow-on keeps the running reply when it is the app's line, the answer to a save just made, or the answer to a short word or two ("Yes.") */
