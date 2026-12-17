@@ -660,7 +660,7 @@ function replayMissed(c) {
 // item 3 (Carverhill, Dec 17 6:53 AM ET, option A): a question over the read-back is answered, then the talked-over part is said again at once,
 // so the next yes saves. Before, Ara re-asked in her own words, the yes brought the replay, and a second yes was needed.
 // Behind a toggle (one change, one path first): set window.__sideReplay to "on" for A vs B runs on one flow before it goes wider.
-const SIDE_REPLAY = () => window.__sideReplay === "on", SIDE_ANSWER_WAIT_MS = 6000;
+const SIDE_REPLAY = () => window.__sideReplay === "on", SIDE_ANSWER_WAIT_MS = 6000, SIDE_AUTO_DROP_MS = 3000; /* M1: an unrequested reply starting this soon after the side question is hers, not the guided one */
 function sideThenReplay(c, text) {
   c.sideAt = Date.now(); const ans = `The officer talked over your read-back with a question ("${String(text).trim()}"). Answer it in one or two short sentences, and say nothing about the form`;
   act("step", `A question over the read-back ("${String(text).slice(0, 40)}"): Ara answers it, then the talked-over part is said again`);
