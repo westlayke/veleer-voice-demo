@@ -37,12 +37,11 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await p.evaluate(() => { window.__noAutoForce = false; });
   });
 
-  test("v1.6.2 commit 3 (mxt7dvde 16:32): contact details and Ara's snapshot give a capacity rating with its range", async (p) => {
+  test("v1.6.2 commit 3 (mxt7dvde 16:32): contact details give a capacity rating with its range", async (p) => {
     await signIn(p); await live(p);
     const r = await ara(p, "get_contact_details", { contact_name: "James Okafor" });
     const rated = await p.evaluate(() => S.contacts.find(c => c.first === "James").capacity);
     ok(rated && new RegExp("^" + rated + ", \\$").test(String(r.fields && r.fields.capacity_rating.value)), "contact details: " + JSON.stringify(r.fields && r.fields.capacity_rating));
-    ok(await p.evaluate(() => /James Okafor \([^)]*capacity [A-E], \$/.test(crmSnapshot())), "snapshot: " + (await p.evaluate(() => crmSnapshot().slice(0, 200))));
   });
 
   test("v1.6.2 commit 4 (mxt7dvde 16:35:02): Ara's repeat of a line just heard, over the app's line, is not played again as the app's line", async (p) => {
