@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
 
 // stand-ins for the voice line and the Cloudflare key holder
 const FAKES = () => {
-  window.__sent = [];
+  window.__sent = []; window.__scripted = "all"; /* the checks run All unless one sets another mode: the app's default is Alternate (Dec 18) */
   window.WebSocket = class { constructor(u, protos) { window.__wsUrls = (window.__wsUrls || []).concat(String(u)); window.__wsProtos = protos || []; window.__wsProtoList = (window.__wsProtoList || []).concat([protos || []]); window.__ws = this; this.readyState = 1; setTimeout(() => this.onopen && this.onopen(), 30); } send(d) { window.__sent.push(d); try { const e = JSON.parse(d); if (e.type === "session.update" && !window.__noReceipt) setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify({ type: "session.updated" }) }), 40); /* the service confirms every update, in order (the state receipt) */ if (e.item && e.item.type === "force_message" && !window.__noAutoForce) { // xAI plays a scripted line as a response of its own
           setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify({ type: "response.created" }) }), 20); setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify({ type: "response.done", response: { status: "completed" } }) }), 60); } } catch (x) {} } close() { this.readyState = 3; } };
   window.__logs = [];
