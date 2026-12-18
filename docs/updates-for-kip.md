@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 2026, ~11:10 AM ET: v1.6.1 commit 4 on preview [kip-test], CI green (all shards first time)
+
+- 13b022e: polite undo leads ("can you / could you / please undo") and named undo within 5 min (full name, last name or "Daniel's"; undo clause only; no/keep/wait or another record kind -> not undone at once); bare "Undo." after 60 s still asks first (Carverhill, 10:56 AM via Kip). Shared formBase/formKinds in turns.js.
+- CI flake fix: audiostats.js counts a speech stop in the same millisecond as the reply start (the "Audio measurements, Dec 16" failures). Live still has the old line until the next go-live, so the live job can still flake.
+- sideReplay: decision card closed, dropped and kept off (Carverhill).
+- Lines 7737 -> 7753, flags 238. Affected checks 40/40.
+- Ready for the v1.6.1 verification and the __echoYes A/B on All T7.
+
 ## Dec 18 2026, ~10:15 AM ET: v1.6.1 commits 1-3 on preview (no [kip-test] yet; commit 4 = 2b waits on Carverhill)
 
 - 537ee57 commit 1: namesOtherValue (read-back only; after the plain-yes exit; separate-request segments such as ", and please email the team" / "Now log a phone call" left out) + SEP_JOIN (", and yes, please"). "Yes. Accept the assignment." / "Yes, then accept the assignment." over Decline = change; your interaction example stays a yes.
