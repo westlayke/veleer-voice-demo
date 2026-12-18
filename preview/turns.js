@@ -23,11 +23,38 @@ const yesWithChange = (text) => readTurn(text) === "correction" && YES_LEAD.test
 // and the rest asks for another form, for Ara to do next; never a change to the open form ("Yes, now add three installments" still is)
 const NEXT_ASK = /^(and )?((now|then|next|after that|once that's (done|saved))\b,? )?(let's |please |can you |i want to |i'd like to )?(record|log|schedule|plan|create|set up|open|start|save|(add|make) (a|an|another|the))\b/; /* "Yes. After that, add the planned ask..." over the Cultivation read-back was taken as a no (Kip O3, Dec 17 09:56 UTC) */
 const yesRest = (t) => t.replace(YES_LEAD, "").replace(YES_LEAD, ""); /* what follows "yes" (or "okay, yes") */
+// "Yes, save the note for Ken Ito. For Mei Ito, just add her as Ken's household member on his opportunity." and "Yes. Save the note, and please pass to
+// the project team. I tried to ... (Kip None T9, Dec 18 03:06-03:08 UTC): a plain yes, then a separate request that changes nothing in the open form.
+// The yes saves the form as it is and the rest goes to Ara. Only the yes part is judged for no words: "wrong" or "fix" in the complaint after it
+// closed the read-back as a no. Returns { head, tail } or null.
+const SEP_SPLIT = /(?<=[.!?])\s+|,\s*(?=(?:and\s+)?(?:please|then|also)\b)/, SEP_NOT = /^(and )?(actually|wait|no|nope|nah|but|sorry|change|make it|it should|instead|not|except)\b/;
+const TEAM_PASS = /\b(pass (it |this |that )?(on |along )?to the (project )?team|project team|(found|report) a bug)\b/, SEP_ASK = /\b(add|log|record|create|make|set|schedule|send|call|move|put|pass|open|start|email|text)\b/;
+const SEP_CHANGE = /\b(instead|rather|not|should|change|wrong)\b/;
+const NAME_PAIR = /(?=\b([A-Z][a-z']+ [A-Z][a-z']+)\b)/g, NAME_STOP = /^(for|the|and|also|please|yes|then|i|it|but|so|just|now|ara)$/;
+function separateAsk(raw) { const c = separateAsk.last, key = V && G.saveCheck ? V.action : ""; if (c && c.raw === raw && c.key === key && c.check === G.saveCheck) return c.out; /* one turn is read by several checks */
+  const out = splitAsk(raw); separateAsk.last = { raw, key, check: G.saveCheck, out }; return out; }
+function splitAsk(raw) {
+  const form = V && ACTIONS[V.action]; if (!form || !G.saveCheck) return null;
+  const segs = String(raw).split(SEP_SPLIT).map(x => x.trim()).filter(Boolean), ts = segs.map(turnText); if (segs.length < 2 || !YES_LEAD.test(ts[0])) return null;
+  const line = turnText(typeof readbackLine === "function" ? readbackLine() : ""), have = new Set(line.split(" "));
+  const yesTail = (t) => { t = t.replace(/^and /, ""); const m = t.match(/ ?\bfor ([a-z' ]+)$/); if (m && m[1].split(" ").every(w => have.has(w))) t = t.slice(0, m.index); return !t || YES_TAIL_OK.test(t); }; /* "save the note for Ken Ito": the form's own contact */
+  if (!yesTail(yesRest(ts[0]))) return null;
+  let j = 1; while (j < segs.length && yesTail(ts[j])) j++;
+  const head = segs.slice(0, j).join(" "), tail = segs.slice(j).join(" "), first = ts[j] || ""; if (!tail || HF_NO.test(turnText(head)) || SEP_NOT.test(first)) return null;
+  if (TEAM_PASS.test(first)) return { head, tail }; /* the rest is for the project team, whatever it names */
+  const own = new Set(form.fields.filter(f => !f.fixed).flatMap(f => fieldWords(f))); /* a fixed field (the note's Opportunity) can't be changed */
+  if (ts.slice(j).some(t => SEP_NOT.test(t) || SEP_CHANGE.test(t) || t.split(" ").some(w => own.has(w)))) return null; /* "And add a reason to the note", "... And change the due date to Friday": a change */
+  const verb = first.match(SEP_ASK); if (!verb) return null; /* a request ("Also the meeting was on Tuesday" is detail) */
+  const person = [...segs[j].matchAll(NAME_PAIR)].some(m => { const w = m[1].toLowerCase().split(" ")[0]; return !NAME_STOP.test(w) && !SEP_ASK.test(w) && !line.includes(turnText(m[1])); }); /* someone the read-back doesn't name */
+  return asksOtherForm(first.slice(verb.index)) || person ? { head, tail } : null; }
+/* the words name a form other than the open one (an edit form never counts: "fix", "wrong" and "change" are in their words) */
+const asksOtherForm = (asked) => { const base = V.action.replace(/^edit(\w)/, (m, x) => x.toLowerCase()); return Object.keys(FORM_WORDS).some(k => !/^edit/.test(k) && k !== base && FORM_WORDS[k].test(asked)); };
+const yesHead = (text) => { const s = separateAsk(text); return s ? s.head : text; }; /* the part of the turn a yes or no is judged on */
 function nextFormAsk(text, rest = yesRest(turnText(text))) {
+  const sep = separateAsk(text); if (sep) return sep.tail;
   if (!V || !NEXT_ASK.test(rest)) return ""; const asked = rest.replace(NEXT_ASK, "").trim().split(" ").slice(0, 4).join(" "); /* the form named right after the verb ("log it" names none: log and schedule are form words too); a field of the open form ("add the installments") is a change */
   if (namesField(asked)) return "";
-  const base = V.action.replace(/^edit(\w)/, (m, c) => c.toLowerCase());
-  return Object.keys(FORM_WORDS).some(k => !/^edit/.test(k) && k !== base && FORM_WORDS[k].test(asked)) ? String(text).replace(/^[^.,!]*[.,!]\s*/, "").trim() : ""; }
+  return asksOtherForm(asked) ? String(text).replace(/^[^.,!]*[.,!]\s*/, "").trim() : ""; }
 /* the yes says the read-back's own words back ("Yes, move him to Cultivation." over "Move James to Cultivation? ..."): every word of it, but
    pronouns and small words, is in the line being answered, so it changes nothing (Kip's gate AB1, Dec 17: read as a no in All and None) */
 const ECHO_SKIP = new Set(["him", "her", "them", "it", "they", "he", "she", "the", "a", "an", "to", "please", "now", "that", "this", "go", "ahead", "yes", "do", "let's", "lets"]);
@@ -67,6 +94,7 @@ function turnKind(text, q) {
   if (HOLD_RE.test(t)) return "hold";
   if (FILLER_LEAD.test(t) && t.split(" ").length <= 2 && !hfYes(t)) return "partial"; /* "So", "Question": the start of what they meant to say */
   if (!/^(no|nope|nah)\b/.test(t) && (/[-–—…]\s*$|\.\.\.\s*$/.test(raw.trim()) || PARTIAL_RE.test(t) && (!hfYes(t) || /\b(but|and|or)$/.test(t)))) return "partial"; /* "No, change the amount to" is still a no */
+  if (q !== "hangup" && q !== "end" && separateAsk(raw)) return "yes"; /* a yes, then a separate request: the yes saves (judged on the yes part only); never a yes to hanging up */
   const yes = shortYes(raw, t), ended = END_WORDS.test(raw.toLowerCase().replace(/[’‘]/g, "'")) || END_STRONG.test(t);
   if (q === "hangup" || q === "end") return yes || ended || /^nothing( else)?\b/.test(t) ? "yes" : /^(no|nope|nah|not yet|don't)\b/.test(t) ? "no" : "other";
   if (END_STRONG.test(t) || (ended && !yes)) return "end";

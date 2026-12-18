@@ -691,7 +691,7 @@ function hfYesHeard(text) {
   const c = G.saveCheck; if (!V || !c || !G.hands) return false;
   // a no closes the read-back: nothing counts as a yes to it until the form is read back again (5:08 PM call, Oct 31: "No, to change something",
   // then "The amount" saved the $3 ask)
-  const k = readTurn(text), t = turnText(text);
+  const head = yesHead(text), k = readTurn(text), t = turnText(head); /* "Yes. Save the note, and please pass to the project team. ... it was wrong": the no words after the yes don't count */
   if (k === "no" || k === "correction" || /^(no|nope|nah)\b/.test(t) || (k !== "hold" && HF_NO.test(t))) { G.saveCheck = null; formBack(); paintCall(); act("step", `the officer's no ("${String(text).slice(0, 60)}") closed the read-back: the form is read back again before any yes saves it`); return false; }
   if (c.cutAt && (k === "hold" || k === "partial")) return false; /* "Hold on" waits for their next words */
   if (c.cutAt && c.replayAt && Date.now() - c.replayAt > REPLAY_WAIT_MS && !(G.lastLine && G.lastLine.at > c.replayAt && (!SIDE_REPLAY() || RB_Q.test(String(G.lastLine.text || ""))))) { /* with __sideReplay, Ara's side answer is no replay: only the save question is (Kip None T4 B2, mxrvkgmw) */ c.cutAt = 0; act("step", "The talked-over part was never said (nothing from Ara in 8 s): a yes counts again"); } /* Kip's None run, 9:07 PM: the yes was refused for good */
@@ -699,7 +699,7 @@ function hfYesHeard(text) {
   if (c.cutAt && (k === "yes" || k === "other") && !cmdOf(text)) { replayMissed(c); return true; } /* their own question, a goodbye or a command is answered first */
   if (c.overQ && !c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY() && c.overQText) { c.cutAt = Date.now(); c.replay = c.overQText; } /* a side question over the closing question: answered, then the question again (Kip None B1/B3) */
   if (c.cutAt && k === "side" && !c.sideAt && SIDE_REPLAY()) { sideThenReplay(c, text); return false; }
-  if (c.cutAt || (c.overQ && !hfYes(text))) { if (c.cutTold !== (c.cutAt || c.overQ)) { c.cutTold = c.cutAt || c.overQ;
+  if (c.cutAt || (c.overQ && !hfYes(head))) { if (c.cutTold !== (c.cutAt || c.overQ)) { c.cutTold = c.cutAt || c.overQ;
       act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the officer talked over the read-back`);
       guide(`The officer talked over your read-back, so it isn't confirmed and nothing is saved. Answer what they said ("${String(text).trim()}"). If they still want the form as it is, ask exactly: "${SAVE_Q}"`); }
     return false; }
@@ -708,7 +708,7 @@ function hfYesHeard(text) {
   if (unsaidReadBack() && (k === "yes" || k === "end")) { act("step", `"${String(text).slice(0, 40)}" not taken as a yes: Ara hasn't said the read-back yet`); return false; }
   if (k !== "yes" && !(k === "end" && hfYes(text))) return false; /* "Yes, save it. Bye." saves */
   // a short reply that isn't a yes word counts only straight after the app's own question, with nothing from Ara in between
-  if (!hfYes(text)) { const last = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ")) || "";
+  if (!hfYes(head)) { const last = [...(G.recent || [])].reverse().find(l => !l.startsWith("Officer: ")) || "";
     if (!RB_Q.test(last)) { act("step", `"${String(text).slice(0, 40)}" not taken as a yes: the read-back is no longer the last question`); return false; } }
   if (c.key !== V.action + JSON.stringify(readDraft()) || Date.now() - (G.hfYesAt || 0) < HF_YES_AGAIN_MS) return false;
   if (c.step === "amount" && c.askedByApp && !amountAnswered(c)) { act("step", `"${String(text).slice(0, 40)}" not taken as the amount yes: it came before the amount check was said`); return false; }
@@ -721,7 +721,7 @@ function hfYesHeard(text) {
   G.savedByWords = Date.now(); G.savedByWordsLine = r.force || ""; /* the spoken line only; r.say is guidance for Ara */ act("step", `the officer's yes to the read-back saved the ${title} form itself, from their words`);
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   /* "Yes, now undo that decline." (Kip, Dec 16 8:42 PM): the yes saves, then the undo in the same breath takes it back, named */
-  if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(text)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, undefined, undefined, 0, true); return true; }
+  if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(head)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, undefined, undefined, 0, true); return true; }
   let then; if (next) { then = `Then do what the officer asked next, in their words: "${next}"`; act("step", `The rest of the officer's yes asks for another form: passed to Ara ("${next.slice(0, 60)}")`); }
   if (r.force) forceSay(r.force, then, undefined, 0, true); else guide(then ? `Say in a few words that it's saved. ${then}` : r.say || `Say in a few words that it's saved, then ask "What's next?"`);
   return true;
