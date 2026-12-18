@@ -940,12 +940,27 @@ function formCommand(t) {
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
 function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
+/* "Can you please undo that?" (Kip All T7 #3, Dec 18 14:20:12 UTC: read as a side question, nothing undone) */
+const POLITE_LEAD = /^((please|okay|ok|um|uh|hey|ara|so|(can|could|would|will) you) )+/;
+// "Can you please undo the last action on Daniel Reyes's assignment so I can accept it?" (Kip All T7 #3, 2 min after the save): an undo that names
+// the last save's contact is confirmed by the name, so it is undone at once within UNDO_MS (5 min); a bare "Undo." after UNDO_DIRECT_MS still
+// asks first (Carverhill, Dec 18 10:56 AM ET, via Kip)
+const UNDO_NOT = /\b(no|not|don't|dont|wait|keep|actually|never ?mind|hold on)\b/;
+function undoNamed(text) {
+  const clause = turnText(String(text).split(/[.!?]|\b(?:so|because|and then)\b/i)[0]), t = clause.replace(POLITE_LEAD, ""), s = G.lastSave; /* the undo's own clause: "... so I can accept it" asks for more */
+  if (V || !/^undo\b/.test(t) || UNDO_NOT.test(t) || !voiceSave(s) || !undoable(s)) return null;
+  const c = s.ids && s.ids.contactId != null && contactById(s.ids.contactId); if (!c) return null;
+  const first = turnText(c.first || ""), last = turnText(c.last || ""), has = (re) => new RegExp(`\\b${re}\\b`).test(t);
+  const named = (first && last && has(`${first} ${last}('s)?`)) || (last.length > 2 && has(`${last}('s)?`)) || (first.length > 2 && has(`${first}'s`)); /* the full name, the last name, or "Daniel's": "I will redo it" never names Will Park */
+  const kinds = formKinds(t); return named && (!kinds.length || kinds.includes(formBase(s.action))) ? s : null; } /* "Undo Daniel's meeting" when the last save was a note: asked first, as before */
 function cmdOf(text) { /* which voice command the words are, if any */
-  const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
+  const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(POLITE_LEAD, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)); return hit ? hit[1] : formCommand(t); }
 /* "Undo that decline. I want to accept the assignment.": the undo opens the sentence and the rest is the next ask (Kip All T7 B2, Dec 17) */
 function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
 function voiceCommand(text) {
+  const named = undoNamed(text); if (named) { stopPlayback(); cutForAppLine(); vlog("voice command: undo (named)"); named.confirmed = true; const u = undoLastSave(named, true); act("step", `The officer asked to undo ${savedName(named)} by name: undone at once`);
+    forceSay(u.force.replace(/ What would you like to do\?$/, ""), `The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`, undefined, 0, true); return true; }
   const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }

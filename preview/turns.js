@@ -49,7 +49,8 @@ function splitAsk(raw) {
   const person = [...segs[j].matchAll(NAME_PAIR)].some(m => { const w = m[1].toLowerCase().split(" ")[0]; return !NAME_STOP.test(w) && !SEP_ASK.test(w) && !line.includes(turnText(m[1])); }); /* someone the read-back doesn't name */
   return asksOtherForm(first.slice(verb.index)) || person ? { head, tail } : null; }
 /* the words name a form other than the open one (an edit form never counts: "fix", "wrong" and "change" are in their words) */
-const asksOtherForm = (asked) => { const base = V.action.replace(/^edit(\w)/, (m, x) => x.toLowerCase()); return Object.keys(FORM_WORDS).some(k => !/^edit/.test(k) && k !== base && FORM_WORDS[k].test(asked)); };
+const formBase = (action) => action.replace(/^edit(\w)/, (m, x) => x.toLowerCase()), formKinds = (t) => Object.keys(FORM_WORDS).filter(k => !/^edit/.test(k) && FORM_WORDS[k].test(t));
+const asksOtherForm = (asked) => formKinds(asked).some(k => k !== formBase(V.action));
 const yesHead = (text) => { const s = separateAsk(text); return s ? s.head : text; }; /* the part of the turn a yes or no is judged on */
 function nextFormAsk(text, rest = yesRest(turnText(text))) {
   const sep = separateAsk(text); if (sep) return sep.tail;
