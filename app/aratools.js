@@ -1,4 +1,10 @@
 "use strict";
+/* window.__toolSay = "on" (preview A/B, v1.6.2 item 6a, off by default): tool replies give Ara spoken guidance, never a note she reads out word for word
+   (Carverhill's Dec 18 calls: "the ready flag only applies coming out of Qualification", "...and offer to pass it to the project team") */
+/* window.__taskCount = "on" (preview A/B, v1.6.2 item 6b, off by default): "tell me what the first three tasks are" reads that many, no menu first (Carverhill's 11:38 AM call, Dec 18) */
+const TASK_COUNT = () => window.__taskCount === "on";
+const tasksAsked = (t) => { const m = String(t).toLowerCase().match(/\b(?:first|oldest|next|top|earliest)\s+(\d{1,2}|[a-z]+)\b(?!\s+(days?|weeks?|months?|people|persons?)\b)/); return m && !/^an?$/.test(m[1]) ? +m[1] || (Object.hasOwn(NUM_WORDS, m[1]) ? NUM_WORDS[m[1]] : 0) : 0; };
+const TOOL_SAY = () => window.__toolSay === "on", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
 // the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
 function takeNextConfirm(action) { const nc = V && V.action === action && V.nextConfirm; if (!nc || (G.heardN || 0) <= nc.heardN) return null;
@@ -120,8 +126,8 @@ const TOOL_HANDLERS = {
     const hits = faqLookup(data.question || "");
     /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
     if (undoable(G.lastSave) && /\b(undo|reverse|correct|fix|change|edit|wrong|mistake)\b/i.test(data.question || "")) hits.unshift({ section: "Undo", q: "Can the last save be taken back?", a: `Yes: the last save, ${savedName(G.lastSave)}, can be undone by saying "undo" within 5 minutes of saving it.` });
-    toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, say it isn't covered in this proof of concept and offer to pass it to the project team." }
-      : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. Say it isn't covered in this proof of concept and offer to pass the question to the project team." }); return;
+    toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, " + (TOOL_SAY() ? "say " + NOT_COVERED_SAY : "say it isn't covered in this proof of concept and offer to pass it to the project team.") }
+      : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. " + (TOOL_SAY() ? "Say " + NOT_COVERED_SAY : "Say it isn't covered in this proof of concept and offer to pass the question to the project team.") }); return;
   },
   get_demo_changes(callId, data, name) {
     demoChanges().then(all => {
@@ -155,7 +161,7 @@ const TOOL_HANDLERS = {
       if ((G.ending && G.ending.seq !== G.respSeq) || appBye) dropRefusedWords(callId); /* a later reply's extra goodbye, or hers beside the app's ("Take care, Kip." then "Goodbye for now", Kip V1, Dec 17); never the only goodbye */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
     if (!endMeant()) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
       /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
-      G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
+      armEndAsk(); act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
       toolReply(callId, { ok: false, error: `The officer didn't ask to end the call in so many words. Ask exactly: "${END_Q}" and nothing else; the app acts on their answer.`, next: "Ask the question and wait; don't call this tool again until they say yes." }); return; }
     toolReply(callId, { ok: true }, false);
     G.status = "Ending…"; G.ending = { seq: G.respSeq }; paintCall(); floorOwn("ending");
@@ -182,7 +188,7 @@ const TOOL_HANDLERS = {
       name: F(nameOf(c), OFF), email: F(c.email || "Not given", OFF), mobile: F(c.mobile || "Not given", OFF),
       email_permitted: F(yn(c.permEmail), OFF), calls_permitted: F(yn(c.permCalls), OFF), texting_permitted: F(yn(c.permText), OFF),
       texting_permission_source: c.permText ? F(c.permSource || "Not given", OFF) : "Only recorded when texting is permitted", how_we_met: F(c.howMet || "Not given", OFF),
-      capacity_rating: F(c.capacity || "Not rated", OFF + ", or by voice with set_capacity_rating"),
+      capacity_rating: F(c.capacity ? capSaid(c.capacity) : "Not rated", /* letter and range (Carverhill, Dec 18) */ OFF + ", or by voice with set_capacity_rating"),
       ally_do_not_solicit: F(yn(c.ally), c.ally ? (lockedOff(c, "ally") ? "Only the officer who set it, or the Chief Gift Officer, can turn it off; you can't" : "You set it, so you or the Chief Gift Officer can turn it off") : OFF),
       do_not_contact: F(yn(c.dnc), c.dnc ? "Only the Chief Gift Officer can clear it" : OFF),
       status: F(c.status || "Prospect", "The system: a contact becomes an Investor when a pledge or gift is recorded"),
@@ -234,10 +240,10 @@ const TOOL_HANDLERS = {
       const st = stIn, ready = data.ready === true && st === "Qualification", xs = S.opps.filter(o => o.stage === st && (!ready || readyForCultivation(o)));
       S.oFilter = "open"; S.oppView = "board"; save(); go("board"); whenIdle("instr");
       setTimeout(() => { const h = [...document.querySelectorAll(".board .col h3")].find(x => x.textContent.startsWith(st)); if (h) h.parentElement.scrollIntoView({ inline: "start", block: "nearest" }); }, 60);
-      const what = ready ? `ready to move from Qualification to Cultivation` : `in ${st}`;
+      const what = ready ? `ready to move from Qualification to Cultivation` : `in ${st}`, stageOnly = data.ready === true && st !== "Qualification", armA = stageOnly && TOOL_SAY(); /* only this reply and the FAQ's switch with the toggle */
       toolReply(callId, { ok: true, showing: `Opportunities ${what}`, count: xs.length, items: xs.slice(0, 8).map(o => `${o.name}${!ready && readyForCultivation(o) ? " (ready for Cultivation)" : ""}`),
-        note: data.ready === true && st !== "Qualification" ? `"ready" only applies to Qualification; this is everyone in ${st}.` : undefined,
-        say: xs.length ? `Say in a sentence how many opportunities are ${what}, then name them (up to eight, as returned). The board is on screen at that stage.` : `Say that no opportunity is ${what} right now; the board is on screen.` }); return; }
+        note: stageOnly && !armA ? `"ready" only applies to Qualification; this is everyone in ${st}.` : undefined,
+        say: armA && xs.length ? `Say in a sentence that these are the ${xs.length} opportunities in ${st}, then name them (up to eight, as returned). Don't mention readiness. The board is on screen at that stage.` : xs.length ? `Say in a sentence how many opportunities are ${what}, then name them (up to eight, as returned). The board is on screen at that stage.` : `Say that no opportunity is ${what} right now; the board is on screen.` }); return; }
     if (opp) { S.oFilter = v; S.oppView = S.oppView || "list"; } else S.tFilter = v;
     go(opp ? "board" : "tasks"); whenIdle("instr");
     const items = (opp ? S.opps : S.tasks).filter(F[v][1]);
@@ -254,10 +260,11 @@ const TOOL_HANDLERS = {
     const open = S.tasks.filter(t => !t.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"));
     const pick = open.filter(t => !(who && !who.error) || t.contactId === who.contact.id).filter(t => which === "overdue" ? t.due && t.due < T : which === "due_today" ? t.due && t.due <= T : which === "this_week" ? t.due && t.due <= addDays(T, 7) : which === "waiting" ? taskStatus(t) === "waiting" : which === "in_progress" ? taskStatus(t) === "doing" : true);
     S.tFilter = { overdue: "overdue", this_week: "week", due_today: "week", waiting: "waiting" }[which] || "open"; go("tasks"); whenIdle("instr");
+    const n = TASK_COUNT() ? tasksAsked(heardWithin(20000)) : 0;
     const byStatus = {}, byPerson = {}; open.forEach(t => { const k = TSTAT[taskStatus(t)], w = taskWhere(t) || "no one"; byStatus[k] = (byStatus[k] || 0) + 1; byPerson[w] = (byPerson[w] || 0) + 1; });
     toolReply(callId, { ok: true, open_tasks_total: open.length, overdue_total: open.filter(t => t.due && t.due < T).length, by_status: byStatus, people_with_most_tasks: Object.entries(byPerson).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w, n]) => ({ who: w, n })), showing: which, for_person: who && !who.error ? nameOf(who.contact) : "everyone", count: pick.length,
       tasks: pick.map(t => ({ task: t.text, status: TSTAT[taskStatus(t)], for: taskWhere(t), due: t.due ? fmtDate(t.due) + (t.due.slice(0, 4) !== T.slice(0, 4) ? " " + t.due.slice(0, 4) : "") : "no due date", overdue: !!(t.due && t.due < T), due_today: t.due === T })),
-      say: pick.length > 8 ? "A long list: first give the counts in one sentence (open, overdue, and the two or three people with the most tasks), then ask whether to hear the oldest five, the ones for one person, or the ones due this week. Read tasks only after they choose, five at a time, each briefly with who it's for and when it's due." : pick.length ? "Say how many there are, overdue ones first, then read each task briefly with who it's for and when it's due (say overdue, today, or the day). If there are more than five, read the first five and ask whether to go on. Then ask if they'd like to act on one, for example log the follow-up." : "Say there are no open tasks of that kind." });
+      say: n && pick.length ? `The officer asked for ${n}: read the first ${Math.min(n, pick.length)} (soonest due first), each briefly with who it's for and when it's due (say overdue, today, or the day). Then ask if they'd like to act on one or hear more. Skip the counts.` : pick.length > 8 ? "A long list: first give the counts in one sentence (open, overdue, and the two or three people with the most tasks), then ask whether to hear the oldest five, the ones for one person, or the ones due this week. Read tasks only after they choose, five at a time, each briefly with who it's for and when it's due." : pick.length ? "Say how many there are, overdue ones first, then read each task briefly with who it's for and when it's due (say overdue, today, or the day). If there are more than five, read the first five and ask whether to go on. Then ask if they'd like to act on one, for example log the follow-up." : "Say there are no open tasks of that kind." });
       return;
   },
   get_contact_history(callId, data, name) {

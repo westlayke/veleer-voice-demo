@@ -23,7 +23,7 @@ const statLog = audioSafe((r) => {
   const m = G.micTurn, s = (ms) => (ms / 1000).toFixed(1) + " s";
   const mic = m ? ` Your mic before it: loudest ${m.max.toFixed(3)}, average while speaking ${m.n ? (m.sum / m.n).toFixed(3) : "none (no speech heard)"}.` : "";
   G.micTurn = null;
-  act("step", `Audio: Ara's line: first sound ${s(r.first - r.created)} after her reply started${r.speechStop && r.speechStop < r.created ? `, ${s(r.first - r.speechStop)} after you stopped speaking` : ""}; ${s(r.samples / 24)} of audio over ${s(Date.now() - r.created)}; largest gap ${r.maxGap} ms; ${r.underruns} underrun${r.underruns === 1 ? "" : "s"}${r.underruns ? `, longest ${Math.round(r.drainMax)} ms` : ""}.${mic}`);
+  act("step", `Audio: Ara's line: first sound ${s(r.first - r.created)} after her reply started${r.speechStop && r.speechStop <= r.created ? `, ${s(r.first - r.speechStop)} after you stopped speaking` : ""}; ${s(r.samples / 24)} of audio over ${s(Date.now() - r.created)}; largest gap ${r.maxGap} ms; ${r.underruns} underrun${r.underruns === 1 ? "" : "s"}${r.underruns ? `, longest ${Math.round(r.drainMax)} ms` : ""}.${mic}`);
 });
 // the officer talked over Ara (input_audio_buffer.speech_started while her audio was still queued)
 const statBargeIn = audioSafe((leftS) => { if (leftS >= BARGE_LOG_MIN_S) act("step", `Audio: talking over Ara dropped ${leftS.toFixed(1)} s of her audio`); });

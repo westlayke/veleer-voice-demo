@@ -66,7 +66,7 @@ function officerResponse() {
 }
 // the last few officer lines, newest last, and the line Ara said just before the officer's latest
 /* the officer's own words about ending the call; the ambiguous ones only as the whole end of a line ("that's it" also skips an optional field, "I'm done with this contact" is a cancel) */
-const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?([,.!]? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?|nothing else[,.!]? (thanks|thank you))[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
+const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for (now|today|the day)|here|now|talking|listening)|let'?s ((just|actually|go ahead and|maybe) )*stop(?! by\b)|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?([,.!]? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?|nothing else[,.!]? (thanks|thank you))[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13); "let's actually stop for today" (Carverhill's 11:29 AM call, Dec 18) */
 function araLines(n = 3) { return (G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-n).map(l => l.replace(/^[^:]+: /, "")).join(" "); } /* Ara's last n lines, whoever spoke between them */
 function officerLines(n = 4) { return (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-n).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
 function askedBefore(n = 1) { const r = G.recent || [];
@@ -519,9 +519,17 @@ function playPcm(i16) {
 }
 // a reply that started over the app's line: once 12 letters of its words are in, it is either the app's own line (played from its start, and it holds
 // the floor) or Ara's (its sound dropped); a reply that ends shorter is hers (one voice at a time, Dec 13)
+const DOUBLED_MS = 8000;
 function overDecide(done) {
   const b = G.overBuf; if (replyFate() !== "over" || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
-  G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) return;
+  G.overBuf = null;
+  /* the same words heard (with sound, not cut) in the last 8 s are a doubled line, not the app's, unless the app's line is still waiting (Carverhill's 11:29 AM call, Dec 18: "How much is the amount?" played twice, both Ara's own repeats) */
+  const waiting = [G.pendingForce, G.forced && G.forced.text].some(l => lineStart(said, sameWords(l || ""))); /* the app's line still to come: never a double */
+  const doubled = !waiting && G.lastLine && !G.lastLine.cut && G.lastLine.audioS >= AUDIO_MIN_S && Date.now() - G.lastLine.at < DOUBLED_MS && lineStart(said, sameWords(G.lastLine.text));
+  if (doubled) act("step", `Ara's reply repeats the line just heard ("${G.bot.slice(0, 60)}"): not played again`);
+  if (doubled || ![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) {
+    if (G.dropIfAra === G.respSeq) { if (!done && araIs("generating", "playing")) send({ type: "response.cancel" }); act("step", "The kept reply was Ara's own: dropped now"); } G.dropIfAra = 0; return; } /* dropReply kept it while undecided; its tools stay ignored */
+  if (G.dropIfAra === G.respSeq && G.cancelToolsSeq === G.respSeq) G.cancelToolsSeq = 0; G.dropIfAra = 0;
   appLine(); smSend("REPLY_HEARD", { seq: G.respSeq }); act("step", "Not a collision after all: the reply is the app's own line, so it plays");
   b.forEach(e => { if (e.pcm) playPcm(e.pcm); else playChunk(e.delta); });
 }
@@ -746,7 +754,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
-const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer"]; /* a new G timer goes here too */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
@@ -938,12 +946,27 @@ function formCommand(t) {
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
 function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
+/* "Can you please undo that?" (Kip All T7 #3, Dec 18 14:20:12 UTC: read as a side question, nothing undone) */
+const POLITE_LEAD = /^((please|okay|ok|um|uh|hey|ara|so|(can|could|would|will) you) )+/;
+// "Can you please undo the last action on Daniel Reyes's assignment so I can accept it?" (Kip All T7 #3, 2 min after the save): an undo that names
+// the last save's contact is confirmed by the name, so it is undone at once within UNDO_MS (5 min); a bare "Undo." after UNDO_DIRECT_MS still
+// asks first (Carverhill, Dec 18 10:56 AM ET, via Kip)
+const UNDO_NOT = /\b(no|not|don't|dont|wait|keep|actually|never ?mind|hold on)\b/;
+function undoNamed(text) {
+  const clause = turnText(String(text).split(/[.!?]|\b(?:so|because|and then)\b/i)[0]), t = clause.replace(POLITE_LEAD, ""), s = G.lastSave; /* the undo's own clause: "... so I can accept it" asks for more */
+  if (V || !/^undo\b/.test(t) || UNDO_NOT.test(t) || !voiceSave(s) || !undoable(s)) return null;
+  const c = s.ids && s.ids.contactId != null && contactById(s.ids.contactId); if (!c) return null;
+  const first = turnText(c.first || ""), last = turnText(c.last || ""), has = (re) => new RegExp(`\\b${re}\\b`).test(t);
+  const named = (first && last && has(`${first} ${last}('s)?`)) || (last.length > 2 && has(`${last}('s)?`)) || (first.length > 2 && has(`${first}'s`)); /* the full name, the last name, or "Daniel's": "I will redo it" never names Will Park */
+  const kinds = formKinds(t); return named && (!kinds.length || kinds.includes(formBase(s.action))) ? s : null; } /* "Undo Daniel's meeting" when the last save was a note: asked first, as before */
 function cmdOf(text) { /* which voice command the words are, if any */
-  const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
+  const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(POLITE_LEAD, "").replace(/ please$/, "");
   const hit = VOICE_CMDS.find(([re]) => re.test(t)); return hit ? hit[1] : formCommand(t); }
 /* "Undo that decline. I want to accept the assignment.": the undo opens the sentence and the rest is the next ask (Kip All T7 B2, Dec 17) */
 function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
 function voiceCommand(text) {
+  const named = undoNamed(text); if (named) { stopPlayback(); cutForAppLine(); vlog("voice command: undo (named)"); named.confirmed = true; const u = undoLastSave(named, true); act("step", `The officer asked to undo ${savedName(named)} by name: undone at once`);
+    forceSay(u.force.replace(/ What would you like to do\?$/, ""), `The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`, undefined, 0, true); return true; }
   const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
@@ -1039,9 +1062,9 @@ function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.h
   smSend("WORDS", { text });
   act("user", text);
   recent("Officer", text);
-  turnHeard(text); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
+  const cutAt = G.interrupt; turnHeard(text); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
   const took = (typeof idleAnswer === "function" && idleAnswer(text)) || (typeof endAnswer === "function" && endAnswer(text)) || (typeof undoAnswer === "function" && undoAnswer(text))
-    || (typeof hfYesHeard === "function" && hfYesHeard(text)) || voiceCommand(text) || (typeof undoOffer === "function" && undoOffer(text));
+    || (typeof echoYes === "function" && echoYes(text, cutAt && Date.now() - cutAt.at < INTERRUPT_MS ? cutAt : null)) || (typeof hfYesHeard === "function" && hfYesHeard(text)) || voiceCommand(text) || (typeof undoOffer === "function" && undoOffer(text));
   if (!took && typeof nextStepNo === "function") nextStepNo(text);
   if (typeof yesNoHeard === "function") yesNoHeard(text);
   if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(text);
@@ -1054,7 +1077,7 @@ function onEvent(e) {
   if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
-  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; smSend("SPEECH_START");
+  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; smSend("SPEECH_START");
     // the officer answered just as the quiet hang-up started (seen Oct 24: Ara said goodbye over "October 24th"): call it off quietly
     if (G.idleAt && Date.now() - G.idleAt < 30000) { G.idleAt = 0;
       clearTimeout(G.idleTimer);
@@ -1108,7 +1131,7 @@ function onEvent(e) {
   else if (t === "response.done" && G.bot && over && G.cutLoggedSeq === G.respSeq) {} /* dropRefusedWords logged it */
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
   else if (t === "response.done" && G.bot && G.cancelSeq === G.respSeq) act("step", `Cancelled, not heard: "${G.bot.slice(0, 120)}"`); /* H3 */
-  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
+  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); if (typeof endAskSaid === "function") endAskSaid(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
   if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); moreWords(); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } /* idleAsked and idleAt stay: the words that follow are the answer (idleAnswer) */ interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
@@ -1129,6 +1152,7 @@ function onEvent(e) {
         send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
+    if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
     if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
@@ -1288,7 +1312,7 @@ function syncSummary() { const s = G.sync; if (!s || !s.sent) return ""; const m
 // "Joe Jones it is" with nothing filled; the call went quiet). The app never opens or fills a form for her (split-brain risk, Carverhill): it asks
 // her again for the tool call, at once, up to TOOL_ASKS times; a slow retry gets "Ara's taking a moment" from the usual reply ladder, a fast one nothing.
 const TOOL_ASKS = CHECK_RULES.nudge.asks;
-const PROMISE_RE = /fill in the form|let'?s (add|create|record|log|start|open|make|set up|get)|i'?ll (open|start|pull up|add|create|record|log|set up|get)|(opening|starting|pulling up|adding|creating|setting up) (the|a|an|your)/i;
+const PROMISE_RE = /\b(fill in the form|let'?s (add|create|record|log|start|open|make|set up|get)|i'?ll (open|start|pull up|add|create|record|log|set up|get)|(opening|starting|pulling up|adding|creating|setting up) (the|a|an|your))\b/i; /* word bounds: "fifty-six still open" was "i'll open" (Carverhill's 11:38 AM call, Dec 18) */
 const STEP_TALK = /\bwith (adding|creating|setting up) (the|a|an|your) [^.?!]{0,40}\bas (the|a|your) next step\b/i, TAPPING = /\bdone by tapping\b|\bby tapping, not by voice\b/i, OFFER = /\b(if you('d| would)? (want|like)|want me to|would you like|do you want|shall i)\b/i, promised = (t) => String(t).split(/(?<=[.!?])\s+/).some(x => PROMISE_RE.test(x) && !STEP_TALK.test(x) && !TAPPING.test(x) && !OFFER.test(x)); /* "you're set with adding a planned ask as the next step" is no promise (Kip, Dec 16); nor is "Adding a participant is done by tapping" (Kip None T9, Dec 17: nudged 3 times, the line said 4 times); nor an offer ("...if you want to tackle it", Kip None V1, Dec 17) */
 const FORM_REQ_RE = /\bform\b|\b(new|create|add|make|open|start|record|log|schedule|enter)\b.{0,40}\b(contact|task|opportunit|meeting|interaction|pledge|gift|ask|plan|report|payment)/i;
 const NOT_ANSWER_RE = /\?\s*$|^(what|who|when|where|how|why|is|are|do|does|did|can|could|would|should|which|tell me|show|read|repeat|say (that|it) again|cancel|undo|never mind|stop|wait|hold on|go back|i'?ve parked|i'?m parked|hey ara|are you|hello|yes|yeah|yep|no|nope|skip|none|nothing|save|ok|okay|sure|thanks|thank you)\b/i;

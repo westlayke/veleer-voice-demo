@@ -241,10 +241,14 @@ function idleAnswer(text) {
 function endAnswer(text) {
   if (!G.endAsked || Date.now() - G.endAsked.at > END_ASK_MS || G.goodbye) return false;
   if (!((G.heardN || 0) > G.endAsked.n) || (G.lastHeard && G.lastHeard.repeat && (G.lastBotAt || 0) < G.endAsked.at)) return false; /* the words that brought the hang-up call land again 2-3 times before Ara's question: not an answer */
-  const yes = readTurn(text, "end") === "yes"; G.endAsked = 0;
+  const yes = readTurn(text, "end") === "yes"; if (!yes && HEARD_WORDS.test(text)) return false; /* "Hello?" is no answer: the question stays open (Carverhill's 11:29 AM call, Dec 18) */
+  G.endAsked = 0;
   if (yes) { checkEnd("", "sayWatch"); idleGoodbye(`the officer said yes to ending the call ("${String(text).slice(0, 40)}")`); return true; }
   act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
 }
+/* Ara asked END_Q again in her own words: the officer's next words answer it (Dec 18 call: her repeat after "Hello?" left "Yes." refused) */
+const armEndAsk = (at = Date.now()) => { G.endAsked = { at, n: G.heardN || 0 }; }; /* her own question: at her line's time, so a repeated "No." after it still answers it */
+function endAskSaid(bot) { if (G.live && !G.ending && /\?\s*$/.test(bot) && /\bend (the|this|our) (call|conversation)\b/i.test(lastQuestionOf(bot))) armEndAsk(G.lastBotAt || Date.now()); } /* her wording may differ; "Do you want to save it now, yes or no?" must not count */
 function idleGoodbye(why) {
   clearTimeout(G.idleTimer); if (!G.live) return;
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
@@ -668,8 +672,9 @@ function replyCheck(r) {
   pingMs(LINE_TEST_MS).then(ms => { if (!G.live || lineN() !== ln || !lineUp()) return;
     const slow = typeof ms !== "number" || ms > SLOW_LINE_MS;
     if (slow) { act("step", `Grok gave ${why} on a slow line (test request ${typeof ms === "number" ? ms + " ms" : ms}): fresh line`); G.retried = 0; reconnect("the line is too slow"); return; }
-    act("step", `Grok gave ${why}, asked again`);
-    G.retriedAt = Date.now(); G.heardSinceRetry = false; if (!araBusy()) askReply(); });
+    const w = typeof checkNow === "function" && checkNow("sayWatch"); /* a line handed to Ara is still unsaid: ask for it alone (Kip None T9 #3, Dec 18 14:04:42 UTC: the whole guidance again, and she repeated Ken's history before it) */
+    act("step", `Grok gave ${why}, asked again${w && w.q ? " for the handed line only" : ""}`);
+    G.retriedAt = Date.now(); G.heardSinceRetry = false; if (!araBusy()) askReply(w && w.q ? `Say only this now, word for word, with nothing before or after it, and don't repeat anything you already said: "${w.q}"` : undefined); });
 }
 
 /* ---------- the phone pauses the app's sound ---------- */

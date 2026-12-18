@@ -23,26 +23,80 @@ const yesWithChange = (text) => readTurn(text) === "correction" && YES_LEAD.test
 // and the rest asks for another form, for Ara to do next; never a change to the open form ("Yes, now add three installments" still is)
 const NEXT_ASK = /^(and )?((now|then|next|after that|once that's (done|saved))\b,? )?(let's |please |can you |i want to |i'd like to )?(record|log|schedule|plan|create|set up|open|start|save|(add|make) (a|an|another|the))\b/; /* "Yes. After that, add the planned ask..." over the Cultivation read-back was taken as a no (Kip O3, Dec 17 09:56 UTC) */
 const yesRest = (t) => t.replace(YES_LEAD, "").replace(YES_LEAD, ""); /* what follows "yes" (or "okay, yes") */
+// "Yes, save the note for Ken Ito. For Mei Ito, just add her as Ken's household member on his opportunity." and "Yes. Save the note, and please pass to
+// the project team. I tried to ... (Kip None T9, Dec 18 03:06-03:08 UTC): a plain yes, then a separate request that changes nothing in the open form.
+// The yes saves the form as it is and the rest goes to Ara. Only the yes part is judged for no words: "wrong" or "fix" in the complaint after it
+// closed the read-back as a no. Returns { head, tail } or null.
+const SEP_JOIN = /(?<!\band (?:yes|okay|ok)),\s*(?=(?:and\s+)?(?:(?:yes|okay|ok),?\s+)?(?:please|then|also)\b)|,\s*(?=and\s+(?:yes|okay|ok),?\s+[a-z]+)|\s+(?=and\s+(?:yes|okay|ok),\s+(?:please|then|also)\b)/i; /* ", and please", ", and yes, please add..." (Kip None T9 #2, Dec 18 14:00:44 UTC) */
+const SEP_SPLIT = new RegExp(`(?<=[.!?])\\s+|${SEP_JOIN.source}`, "i"), SEP_NOT = /^(and )?(actually|wait|no|nope|nah|but|sorry|change|make it|it should|instead|not|except)\b/;
+const TEAM_PASS = /\b(pass (it |this |that )?(on |along )?to the (project )?team|project team|(found|report) a bug)\b/, SEP_ASK = /\b(add|log|record|create|make|set|schedule|send|call|move|put|pass|open|start|email|text)\b/;
+const SEP_CHANGE = /\b(instead|rather|not|should|change|wrong)\b/;
+const NAME_PAIR = /(?=\b([A-Z][a-z']+ [A-Z][a-z']+)\b)/g, NAME_STOP = /^(for|the|and|also|please|yes|then|i|it|but|so|just|now|ara)$/;
+function separateAsk(raw) { const c = separateAsk.last, key = V && G.saveCheck ? V.action : ""; if (c && c.raw === raw && c.key === key && c.check === G.saveCheck) return c.out; /* one turn is read by several checks */
+  const out = splitAsk(raw); separateAsk.last = { raw, key, check: G.saveCheck, out }; return out; }
+function splitAsk(raw) {
+  const form = V && ACTIONS[V.action]; if (!form || !G.saveCheck) return null;
+  const segs = String(raw).split(SEP_SPLIT).map(x => x.trim()).filter(Boolean), ts = segs.map(turnText); if (segs.length < 2 || !YES_LEAD.test(ts[0])) return null;
+  const line = turnText(typeof readbackLine === "function" ? readbackLine() : ""), have = new Set(line.split(" "));
+  const yesTail = (t) => { t = t.replace(/^and /, ""); const m = t.match(/ ?\bfor ([a-z' ]+)$/); if (m && m[1].split(" ").every(w => have.has(w))) t = t.slice(0, m.index); return !t || YES_TAIL_OK.test(t); }; /* "save the note for Ken Ito": the form's own contact */
+  if (!yesTail(yesRest(ts[0]))) return null;
+  let j = 1; while (j < segs.length && yesTail(ts[j])) j++;
+  const head = segs.slice(0, j).join(" "), tail = segs.slice(j).join(" "), first = ts[j] || ""; if (!tail || HF_NO.test(turnText(head)) || SEP_NOT.test(first)) return null;
+  if (TEAM_PASS.test(first)) return { head, tail }; /* the rest is for the project team, whatever it names */
+  const own = new Set(form.fields.filter(f => !f.fixed).flatMap(f => fieldWords(f))); /* a fixed field (the note's Opportunity) can't be changed */
+  if (ts.slice(j).some(t => SEP_NOT.test(t) || SEP_CHANGE.test(t) || t.split(" ").some(w => own.has(w)))) return null; /* "And add a reason to the note", "... And change the due date to Friday": a change */
+  const verb = first.match(SEP_ASK); if (!verb) return null; /* a request ("Also the meeting was on Tuesday" is detail) */
+  const person = [...segs[j].matchAll(NAME_PAIR)].some(m => { const w = m[1].toLowerCase().split(" ")[0]; return !NAME_STOP.test(w) && !SEP_ASK.test(w) && !line.includes(turnText(m[1])); }); /* someone the read-back doesn't name */
+  return asksOtherForm(first.slice(verb.index)) || person ? { head, tail } : null; }
+/* the words name a form other than the open one (an edit form never counts: "fix", "wrong" and "change" are in their words) */
+const formBase = (action) => action.replace(/^edit(\w)/, (m, x) => x.toLowerCase()), formKinds = (t) => Object.keys(FORM_WORDS).filter(k => !/^edit/.test(k) && FORM_WORDS[k].test(t));
+const asksOtherForm = (asked) => formKinds(asked).some(k => k !== formBase(V.action));
+const yesHead = (text) => { const s = separateAsk(text); return s ? s.head : text; }; /* the part of the turn a yes or no is judged on */
 function nextFormAsk(text, rest = yesRest(turnText(text))) {
+  const sep = separateAsk(text); if (sep) return sep.tail;
   if (!V || !NEXT_ASK.test(rest)) return ""; const asked = rest.replace(NEXT_ASK, "").trim().split(" ").slice(0, 4).join(" "); /* the form named right after the verb ("log it" names none: log and schedule are form words too); a field of the open form ("add the installments") is a change */
   if (namesField(asked)) return "";
-  const base = V.action.replace(/^edit(\w)/, (m, c) => c.toLowerCase());
-  return Object.keys(FORM_WORDS).some(k => !/^edit/.test(k) && k !== base && FORM_WORDS[k].test(asked)) ? String(text).replace(/^[^.,!]*[.,!]\s*/, "").trim() : ""; }
+  return asksOtherForm(asked) ? String(text).replace(/^[^.,!]*[.,!]\s*/, "").trim() : ""; }
 /* the yes says the read-back's own words back ("Yes, move him to Cultivation." over "Move James to Cultivation? ..."): every word of it, but
    pronouns and small words, is in the line being answered, so it changes nothing (Kip's gate AB1, Dec 17: read as a no in All and None) */
 const ECHO_SKIP = new Set(["him", "her", "them", "it", "they", "he", "she", "the", "a", "an", "to", "please", "now", "that", "this", "go", "ahead", "yes", "do", "let's", "lets"]);
 const ECHO_NOT = /\b(change|instead|actually|but|not|no|except|wrong|make|switch|add|update|updating|different|other)\b/; /* a change word is never an echo */
+/* the line being answered, without its save question ("or no to change something") */
+const answeredLine = () => String((V && G.saveCheck && typeof readbackLine === "function" ? readbackLine() : "") || (G.forced && G.forced.text) || G.lastBot || "").replace(/\b(yes to save|save it\?|save it, or|is that (right|correct))[^]*$/i, "");
 function echoesAsked(raw, rest) {
   if (/\d/.test(String(raw).replace(/^[^,.!]*[,.!]/, ""))) return false; /* a number is judged by the number check below ("Yes, the amount is 6000") */
-  const line = String((V && G.saveCheck && typeof readbackLine === "function" ? readbackLine() : "") || (G.forced && G.forced.text) || G.lastBot || "").replace(/\b(yes to save|save it\?|save it, or|is that (right|correct))[^]*$/i, ""); /* the line being answered, without its save question ("or no to change something") */
+  const line = answeredLine();
   if (/\bfrom\b.+\bto\b|\bor\b/i.test(line)) return false; /* the line names two values ("from Cultivation to Stewardship"): an echo can't tell which */
   const have = new Set(turnText(line).split(" ")), own = rest.split(" ").filter(w => w && !ECHO_SKIP.has(w));
   return own.length > 0 && !ECHO_NOT.test(rest) && own.every(w => have.has(w)); }
 function yesChange(raw, t) {
-  const rest = yesRest(t); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest) || nextFormAsk(raw, rest) || echoesAsked(raw, rest)) return false;
+  const rest = yesRest(t); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest)) return false;
+  if (namesOtherValue(raw)) return true; /* before the echo check: "Accept" is in the Decline read-back's title */
+  if (nextFormAsk(raw, rest) || echoesAsked(raw, rest)) return false;
   /* a number counts as a change only when the line asked about doesn't already say it ("Yes, that's 5,000" to "the amount is $5,000" is a yes) */
   const asked = String((G.forced && G.forced.text) || G.lastBot || "").replace(/,/g, ""), nums = String(raw).replace(/^[^,.!]*[,.!]/, "").replace(/,/g, "").match(/\d+/g) || [];
-  return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)); }
+  return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)) || replacesAsked(rest); }
+// "Yes, send the deck." over "Send the agenda" (Kip, Dec 17): a word put in the place of one the line said, after the word both share ("send"),
+// is a change. Small, confirming and time words never are ("Yes, send it over.", "Yes, send the agenda, thanks.", "Yes, log that right away.").
+const REPLACE_SKIP = new Set([...ECHO_SKIP, "thanks", "thank", "you", "over", "away", "right", "along", "then", "again", "me", "us", "his", "their", "its", "so", "just", "also", "and", "for", "on", "with", "of", "in", "at", "all", "today", "tomorrow", "soon", "later", "asap", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "morning", "afternoon", "evening", "week", "about", "back", "out", "off", "too", "very", "really", "okay", "sure", "yeah", "well", "there", "here", "from", "into", "will", "can", "tonight", "first", "thing", "directly", "quickly", "by", "email", "text"]);
+const REPLACE_VERBS = new Set(["send", "call", "log", "move", "add", "record", "schedule", "book", "email", "invite", "mail", "text", "set", "plan", "ask", "remind", "mark", "close", "give", "tell"]);
+const replaceWords = (t) => turnText(t).split(" ").filter(w => w.length > 2 && !w.includes("'") && !REPLACE_SKIP.has(w)).map(w => w.replace(/s$/, "")); /* content words, plurals folded */
+function replacesAsked(rest) {
+  if (!V || !G.saveCheck) return false; /* a read-back only: Ara's own questions are worded freely */
+  const lineWords = replaceWords(answeredLine()), [verb, mine] = replaceWords(rest);
+  if (!REPLACE_VERBS.has(verb) || !mine || lineWords.includes(mine)) return false; /* the turn starts with a verb and names a word the line doesn't have: "Yes, the report looks good" is no replacement */
+  return lineWords.some((w, i) => w === verb && lineWords[i + 1]); } /* ... where the line has a word after that same verb ("Send the agenda") */
+// "Yes. Accept the assignment." over the Decline read-back saved the Decline (Kip All T7 #3, Dec 18 14:18:47 UTC): a yes that names another value
+// of one of the open form's lists than the draft holds (and not the draft's own) is a change. Judged on the words before a separate request
+// (", and please email the team" names no meeting type).
+const VALUE_SKIP = /^(other|none|done|unknown|n a)$/, ASK_LEAD = /^((and|yes|okay|ok|please|then|also|now|next) )*/;
+function namesOtherValue(raw) {
+  const form = V && G.saveCheck && ACTIONS[V.action]; if (!form) return false; /* the read-back's yes only */
+  const said = String(raw).split(SEP_SPLIT).map(turnText).filter(x => { const v = x.replace(ASK_LEAD, "").split(" ")[0]; return !(SEP_ASK.test(v) || NEXT_ASK.test(v)); }); /* not a separate request (", and please email the team", "Now log a phone call") */
+  const t = ` ${said.join(" ")} `, d = readDraft(), has = (o) => t.includes(` ${turnText(o)} `);
+  return form.fields.some(f => { const cur = d[f.k], list = (typeof f.opts === "function" ? f.opts(d) : f.opts) || LISTS()[f.k];
+    const opts = (Array.isArray(list) ? list : []).filter(o => typeof o === "string" && turnText(o).length > 2 && !VALUE_SKIP.test(turnText(o)) && !/\d/.test(o));
+    return !f.fixed && opts.length > 1 && typeof cur === "string" && !!cur && opts.some(o => o !== cur && has(o)) && !has(cur); }); }
 const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(that'?s (wrong|not right)|it should (be|say)|i meant|change (the|it|that)|make (it|that) )/;
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
@@ -67,6 +121,7 @@ function turnKind(text, q) {
   if (HOLD_RE.test(t)) return "hold";
   if (FILLER_LEAD.test(t) && t.split(" ").length <= 2 && !hfYes(t)) return "partial"; /* "So", "Question": the start of what they meant to say */
   if (!/^(no|nope|nah)\b/.test(t) && (/[-–—…]\s*$|\.\.\.\s*$/.test(raw.trim()) || PARTIAL_RE.test(t) && (!hfYes(t) || /\b(but|and|or)$/.test(t)))) return "partial"; /* "No, change the amount to" is still a no */
+  if (q !== "hangup" && q !== "end" && separateAsk(raw)) return "yes"; /* a yes, then a separate request: the yes saves (judged on the yes part only); never a yes to hanging up */
   const yes = shortYes(raw, t), ended = END_WORDS.test(raw.toLowerCase().replace(/[’‘]/g, "'")) || END_STRONG.test(t);
   if (q === "hangup" || q === "end") return yes || ended || /^nothing( else)?\b/.test(t) ? "yes" : /^(no|nope|nah|not yet|don't)\b/.test(t) ? "no" : "other";
   if (END_STRONG.test(t) || (ended && !yes)) return "end";
@@ -174,9 +229,16 @@ function heldRelease() {
 function joinHeld(text) {
   const h = G.heldTurn; if (!h) return text;
   G.heldTurn = null; clearTimeout(G.heldTimer); act("step", "The rest of the sentence came: both parts are read as one"); return `${h.text} ${text}`; }
-function dropReply(why, started) { if (!(started || araIs("generating", "playing")) || G.forced) return; /* an open reply ("busy" has none) */
+function dropReply(why, started, spareApp) { if (!(started || araIs("generating", "playing")) || G.forced) return; /* an open reply ("busy" has none) */
   if (CANCEL_V2()) { if (!keepReply()) cancelReply(`Ara's reply dropped (${why})`); return; }
-  send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why})`); }
+  const fate = replyFate(); if (spareApp && appLineAtRisk(fate)) { if (fate === "over") { G.dropIfAra = G.respSeq; G.cancelToolsSeq = G.respSeq; } /* its tools wait on its words, as a dropped reply's would */
+    act("step", `Ara's reply kept (${why}): ${KEPT_WHY[fate] || "it is the app's line handed to Ara"}`); return; }
+  send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why}; reply ${fate || "Ara's"})`); }
+/* Kip All T7 (Dec 18 02:20:17 UTC): the officer's follow-on cancelled and dropped a reply over the floor before its words said whose it was, and
+   the app's save line was never heard. A follow-on never cuts the app's line: a reply that is it, one whose words haven't decided yet (its sound
+   is held anyway), or the line handed to Ara in None. A held reply that turns out to be Ara's is cancelled then (overDecide) */
+const appLineAtRisk = (fate = replyFate()) => fate === "app" || (fate === "over" && !!G.overBuf) || (SCRIPTED() === "none" && handedFresh());
+const KEPT_WHY = { app: "it is the app's line", over: "it may be the app's line (its words decide)" }, handedFresh = () => !!G.handed && Date.now() - G.handed.at < 10000;
 /* Cancel hygiene, behind window.__cancelV2 = "on" (Kip's cancel audit, Dec 17; A/B on All T7 first, then the rest). One way to cut Ara's
    running reply: only when one runs, cancelAt set so the next scripted line waits, its sound muted and its words logged as not heard */
 const CANCEL_V2 = () => window.__cancelV2 === "on";
@@ -185,10 +247,10 @@ function cancelReply(why, keepTools) { if (!araIs("generating", "playing")) retu
 /* the officer's words decided, so the app speaks next: whatever Ara started is cut (a tool call in it still runs) */
 function cutForAppLine() { if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } }
 /* the app's own line is coming or playing (forced, waiting, or handed to Ara in None): no cut may land on it (H1, M2) */
-const appLinePending = () => !!(G.forced || G.pendingForce || (G.handed && Date.now() - G.handed.at < 10000));
+const appLinePending = () => !!(G.forced || G.pendingForce || handedFresh());
 /* a follow-on keeps the running reply when it is the app's line, the answer to a save just made, or the answer to a short word or two ("Yes.") */
 const keepReply = () => appLinePending() || Date.now() - (G.savedAt || 0) < SAVE_ECHO_MS || turnText((G.lastHeard || {}).text || "").split(" ").filter(Boolean).length <= 2;
 // on speech_started: held words wait for these; Ara's unheard reply to the words just before is dropped, and she answers both parts together
 function moreWords() {
   if (G.heldTurn) heldWait(MORE_WORDS_MS);
-  else if (G.lastFinalAt && Date.now() - G.lastFinalAt < FOLLOW_ON_MS && !G.respTool && !G.respAsked && heardResp() !== G.respSeq) dropReply("the officer went on speaking: she answers both parts together"); }
+  else if (G.lastFinalAt && Date.now() - G.lastFinalAt < FOLLOW_ON_MS && !G.respTool && !G.respAsked && heardResp() !== G.respSeq) dropReply("the officer went on speaking: she answers both parts together", false, true); }
