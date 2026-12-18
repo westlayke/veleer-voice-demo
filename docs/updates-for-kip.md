@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~2:20 PM ET: LIVE e1fb928 = v1.6.2 (preview 3644622)
+Approved-for-live-by Carverhill (relayed by Kip 1:50 PM). Full suites live 338/338, preview 342/342; CI Test bot green on e1fb928, Pages deployed. __toolSay, __taskCount, __echoYes off; Alternate hidden on live; grok-voice-3.0 pinned. Backlog noted: __toolSay On overstated "ready to move to Ask Planning"; None T7 62abb975-mxtc2m89 Ara said "Undoing isn't something I can do from here" after a clean undo.
+
 ## Dec 18, 1:07 PM ET: v1.6.2 on preview, fix for shard 3 = 3644622 [kip-test]
 Commits: ff6c723 (1 ending the call) + 3e4301f (1 follow-up, ms race on a repeated "No."), c03c4f3 (2 next step no date) + 3644622 (2 follow-up: "this morning"/"last night" are dates again; this was the shard 3 failure), c6dce34 (3 capSaid in contact details) + eb0d015 (snapshot back to the bare letter: instructions size limit), fb2a5cf (4 overDecide drops a repeat of a line heard with sound in 8 s), 62f22ce (6c PROMISE_RE word bounds), 894979f (6a window.__toolSay, off), 8980255 (6b window.__taskCount, off). Full preview suite 342/342 locally. Lines 7753 -> 7774, flags 238 -> 238.
 
