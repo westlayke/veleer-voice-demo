@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17 8:41 PM ET: PREVIEW 386f190, v1.5.2 (Kip agreed)
+- turns.js echoesAsked(raw, rest): a yes whose remaining words (pronouns/small words aside) are all in the line being answered (open read-back, else forced/last line, save question cut off) is a plain yes. Not an echo: change words, digits, or a line naming two values (from..to / or).
+- Check 36-v152.js; neighbours 79/79; lines 7631 -> 7641, flags 231. Tracked for v1.6: "Yes, send the deck." over "Send the agenda" still reads as yes (pre-existing).
+- Next: Kip re-runs AB1 + None T5, then the remaining 12 flows; Claude launches Real Ara pair (budget 10 / max 20 per arm) on Kip's all-clear.
+
 ## Dec 17 ~8:05 PM ET: joint report updated to v1.5.1 Pat (#52/#53)
 - Cards, main table, progress table (new column "Dec 17 v1.5.1 (3d5a6f0)"), new row "Forms saved twice" 0/0, summary, build notes, go-forward step 1 (re-run T4/T5/O5/T1 on v1.5.1), "still open" line (2#1 late fragment, 2 refactors).
 - Steps: All 2,854 (2,222 scripted, 78%); None 2,846 (0; 2,182 handed).
