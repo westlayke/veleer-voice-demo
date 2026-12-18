@@ -1,4 +1,7 @@
 "use strict";
+/* window.__toolSay = "on" (preview A/B, v1.6.2 item 6a, off by default): tool replies give Ara spoken guidance, never a note she reads out word for word
+   (Carverhill's Dec 18 calls: "the ready flag only applies coming out of Qualification", "...and offer to pass it to the project team") */
+const TOOL_SAY = () => window.__toolSay === "on", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
 // the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
 function takeNextConfirm(action) { const nc = V && V.action === action && V.nextConfirm; if (!nc || (G.heardN || 0) <= nc.heardN) return null;
@@ -120,8 +123,8 @@ const TOOL_HANDLERS = {
     const hits = faqLookup(data.question || "");
     /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
     if (undoable(G.lastSave) && /\b(undo|reverse|correct|fix|change|edit|wrong|mistake)\b/i.test(data.question || "")) hits.unshift({ section: "Undo", q: "Can the last save be taken back?", a: `Yes: the last save, ${savedName(G.lastSave)}, can be undone by saying "undo" within 5 minutes of saving it.` });
-    toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, say it isn't covered in this proof of concept and offer to pass it to the project team." }
-      : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. Say it isn't covered in this proof of concept and offer to pass the question to the project team." }); return;
+    toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, " + (TOOL_SAY() ? "say " + NOT_COVERED_SAY : "say it isn't covered in this proof of concept and offer to pass it to the project team.") }
+      : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. " + (TOOL_SAY() ? "Say " + NOT_COVERED_SAY : "Say it isn't covered in this proof of concept and offer to pass the question to the project team.") }); return;
   },
   get_demo_changes(callId, data, name) {
     demoChanges().then(all => {
@@ -234,10 +237,10 @@ const TOOL_HANDLERS = {
       const st = stIn, ready = data.ready === true && st === "Qualification", xs = S.opps.filter(o => o.stage === st && (!ready || readyForCultivation(o)));
       S.oFilter = "open"; S.oppView = "board"; save(); go("board"); whenIdle("instr");
       setTimeout(() => { const h = [...document.querySelectorAll(".board .col h3")].find(x => x.textContent.startsWith(st)); if (h) h.parentElement.scrollIntoView({ inline: "start", block: "nearest" }); }, 60);
-      const what = ready ? `ready to move from Qualification to Cultivation` : `in ${st}`;
+      const what = ready ? `ready to move from Qualification to Cultivation` : `in ${st}`, stageOnly = data.ready === true && st !== "Qualification", armA = stageOnly && TOOL_SAY(); /* only this reply and the FAQ's switch with the toggle */
       toolReply(callId, { ok: true, showing: `Opportunities ${what}`, count: xs.length, items: xs.slice(0, 8).map(o => `${o.name}${!ready && readyForCultivation(o) ? " (ready for Cultivation)" : ""}`),
-        note: data.ready === true && st !== "Qualification" ? `"ready" only applies to Qualification; this is everyone in ${st}.` : undefined,
-        say: xs.length ? `Say in a sentence how many opportunities are ${what}, then name them (up to eight, as returned). The board is on screen at that stage.` : `Say that no opportunity is ${what} right now; the board is on screen.` }); return; }
+        note: stageOnly && !armA ? `"ready" only applies to Qualification; this is everyone in ${st}.` : undefined,
+        say: armA && xs.length ? `Say in a sentence that these are the ${xs.length} opportunities in ${st}, then name them (up to eight, as returned). Don't mention readiness. The board is on screen at that stage.` : xs.length ? `Say in a sentence how many opportunities are ${what}, then name them (up to eight, as returned). The board is on screen at that stage.` : `Say that no opportunity is ${what} right now; the board is on screen.` }); return; }
     if (opp) { S.oFilter = v; S.oppView = S.oppView || "list"; } else S.tFilter = v;
     go(opp ? "board" : "tasks"); whenIdle("instr");
     const items = (opp ? S.opps : S.tasks).filter(F[v][1]);

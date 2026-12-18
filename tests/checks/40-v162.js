@@ -66,4 +66,17 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
       yes: ["I'll open the form.", "Let's add that.", "Opening the planned ask form.", "We'll fill in the form together as you talk."].filter(t => !promised(t)) }));
     ok(!r.no.length && !r.yes.length, "promised(): " + JSON.stringify(r));
   });
+
+  test("v1.6.2 commit 6 (__toolSay, 6a): with the toggle on, a Cultivation \"ready\" list and an uncovered FAQ question give Ara spoken guidance, no note to read out; off, as before", async (p) => {
+    await signIn(p); await live(p);
+    const run = async (on) => { await p.evaluate((on) => { window.__toolSay = on ? "on" : ""; }, on);
+      const list = await ara(p, "show_list", { list: "opportunities", view: "open", stage: "Cultivation", ready: true });
+      const faq = await ara(p, "get_process_faq", { question: "Does recording a gift close the swipe-the-card task automatically?" });
+      return { list, faq }; };
+    const off = await run(false), on = await run(true);
+    ok(/only applies to Qualification/.test(off.list.note || "") && /offer to pass/.test(off.faq.say), "toggle off changed: " + JSON.stringify(off).slice(0, 300));
+    ok(!on.list.note && /opportunities in Cultivation/.test(on.list.say) && /Don't mention readiness/.test(on.list.say), "list, toggle on: " + JSON.stringify(on.list).slice(0, 300));
+    ok(/in your own words/.test(on.faq.say) && /ask whether they'd like you to pass/.test(on.faq.say) && !/offer to pass/.test(on.faq.say), "FAQ, toggle on: " + on.faq.say);
+    await p.evaluate(() => { window.__toolSay = ""; });
+  });
 };
