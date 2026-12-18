@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 2026, ~9:55 AM ET: v1.6.1 plan (no build)
+
+Plan: docs/plans/voice-fix-plan-v1.6.1-2026-12-18.md. 1 echo yes within 8 s of a save (stray "Save") = already answered: drop Ara's reply, re-say the cut part of the save line (toggle __echoYes, A/B All T7); option B (save line not cut by an echo) = Carverhill's (Dec 13 floor rule). 2a namesOtherValue (Accept over Decline = change). 2b polite/named undo within 5 min (Carverhill's: Dec 16 undo rule). 3 SEP_SPLIT ', and yes, please'. 4a no-reply retry after a handed line asks for the line only; 4b deferred to the sideReplay card.
+
 ## Dec 18 2026, ~8:50 AM ET: v1.6 on preview (three commits, [kip-test] on the last)
 
 - d5ed442 commit 1: separateAsk (yes + save tail + separate request saves, rest to Ara; no words judged on the yes part only). Both T9 turns pass over Note/Task/Contact/Interaction; changes after the yes stay changes.
