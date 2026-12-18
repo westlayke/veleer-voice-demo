@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 12:37 AM ET: LIVE 3e3e01b (Carverhill approved)
+- Live = the Dec 18 12:22 AM ET preview (a0c1ae7): v1.5.2 + Alternate (default, Settings choice hidden on live) + grok-voice-3.0 pin; cancelV2/sideReplay off.
+- CI on 3e3e01b: preview 1-3, live, build, deploy all green. index.html 319/319 locally before push.
+- Every live call now alternates All/None and logs its mode; compare with docs/alternation-query.sql.
+- Open: sideReplay drop card with Carverhill; v1.6 plan (T9 team-pass, "send the deck", T7 dropReply skips the app's own line) awaiting Kip's OK.
+
 ## Dec 17 11:38 PM ET: PREVIEW ccbcad4, Phase 3 Alternate
 - Settings > Scripted lines: "Alternate (one call each way: All, then None)". voiceline.js pickArm/armNote; SCRIPTED() reads G.arm under alternate; G.keepArm via Carry on (resumeInfo.arm). Order: window.__scripted > hand-picked > alternate.
 - Rows: "Settings: scripted lines none (alternate, call N on this phone)" / "(chosen)" / "(test setting)"; end row "Conversation ended (...) [scripted lines X, alternate]".
