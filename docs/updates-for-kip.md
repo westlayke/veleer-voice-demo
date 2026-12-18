@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~2:35 PM ET: v1.6.3 plan (no build): Ara says she can't undo
+Plan: docs/plans/voice-fix-plan-v1.6.3-2026-12-18.md. Cause: voice.js:248 "don't act on those words yourself" read as "I can't undo"; reply guidance never says the undo is done; in All her collision-dropped "I can't undo that one myself." stays in the conversation. Fix behind window.__undoSay: UNDO_DONE guidance on every app undo. Held option: delete collision-dropped replies from the conversation (own toggle later). Awaiting Kip's OK.
+
 ## Dec 18, ~2:20 PM ET: LIVE e1fb928 = v1.6.2 (preview 3644622)
 Approved-for-live-by Carverhill (relayed by Kip 1:50 PM). Full suites live 338/338, preview 342/342; CI Test bot green on e1fb928, Pages deployed. __toolSay, __taskCount, __echoYes off; Alternate hidden on live; grok-voice-3.0 pinned. Backlog noted: __toolSay On overstated "ready to move to Ask Planning"; None T7 62abb975-mxtc2m89 Ara said "Undoing isn't something I can do from here" after a clean undo.
 
