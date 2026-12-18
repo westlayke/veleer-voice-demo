@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, 1:07 PM ET: v1.6.2 on preview, fix for shard 3 = 3644622 [kip-test]
+Commits: ff6c723 (1 ending the call) + 3e4301f (1 follow-up, ms race on a repeated "No."), c03c4f3 (2 next step no date) + 3644622 (2 follow-up: "this morning"/"last night" are dates again; this was the shard 3 failure), c6dce34 (3 capSaid in contact details) + eb0d015 (snapshot back to the bare letter: instructions size limit), fb2a5cf (4 overDecide drops a repeat of a line heard with sound in 8 s), 62f22ce (6c PROMISE_RE word bounds), 894979f (6a window.__toolSay, off), 8980255 (6b window.__taskCount, off). Full preview suite 342/342 locally. Lines 7753 -> 7774, flags 238 -> 238.
+
 ## Dec 18, ~12:15 PM ET: v1.6.2 plan (no build) from Carverhill's 11:29/11:38 AM calls
 Plan: docs/plans/voice-fix-plan-v1.6.2-2026-12-18.md. Agree items 1-3, 5, 6. Item 4: no app line played; overDecide replayed Ara's own repeat of the open question twice (G.lastLine match). 6c: PROMISE_RE lacks \b ('still open' matched "i'?ll open"). Item 1 extra: re-arm G.endAsked when Ara repeats END_Q. Toggles: __toolSay (6a + FAQ fallback), __taskCount (6b). Awaiting Kip's OK.
 
