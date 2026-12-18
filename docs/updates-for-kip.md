@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~2:45 PM ET: v1.6.3 on preview = ffeea25 [kip-test], CI green
+window.__undoSay = "on" (off by default): UNDO_DONE ("The app has already undone it. Say it as done; never say you can't undo or ask them to say undo again.") leads the guidance after every app undo: named undo and undo+rest (all modes), plain undo / undo-offer yes / yes+undo (only when the line is handed to Ara, scripted none). Check 41-v163.js; 33 undo checks pass. Lines 7774 -> 7778, flags 238. Live untouched (e1fb928).
+
 ## Dec 18, ~2:35 PM ET: v1.6.3 plan (no build): Ara says she can't undo
 Plan: docs/plans/voice-fix-plan-v1.6.3-2026-12-18.md. Cause: voice.js:248 "don't act on those words yourself" read as "I can't undo"; reply guidance never says the undo is done; in All her collision-dropped "I can't undo that one myself." stays in the conversation. Fix behind window.__undoSay: UNDO_DONE guidance on every app undo. Held option: delete collision-dropped replies from the conversation (own toggle later). Awaiting Kip's OK.
 
