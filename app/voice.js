@@ -66,7 +66,7 @@ function officerResponse() {
 }
 // the last few officer lines, newest last, and the line Ara said just before the officer's latest
 /* the officer's own words about ending the call; the ambiguous ones only as the whole end of a line ("that's it" also skips an optional field, "I'm done with this contact" is a cancel) */
-const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?(,? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?)[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
+const END_WORDS = /\b(good ?bye|bye|hang up|end the (call|conversation)|stop (the call|for now|here|now|talking|listening)|let'?s stop|(i|we) (have to|gotta|got to|need to) (go|run)|take care|catch you later|signing off|that will do|that'?s enough|enough for (now|today)|(good|done|finished|all set|enough) for (now|today|the day))\b|\b(that'?s (all|it)|that is good|(i'?m|we'?re|all) (done|good|all set|finished)|(we|i) can be done|call it a day|(let'?s )?wrap (it|things) up|let'?s wrap up)( for (now|today|the day))?([,.!]? (thanks|thank you))?[.!]?$|\b(talk (to you )?later|see you( later| soon| then)?|nothing else[,.!]? (thanks|thank you))[.!]?$/; /* "good / done for today" anywhere in the line, a thank-you after it or not (Carverhill's 4:29 PM call, Nov 13) */
 function araLines(n = 3) { return (G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-n).map(l => l.replace(/^[^:]+: /, "")).join(" "); } /* Ara's last n lines, whoever spoke between them */
 function officerLines(n = 4) { return (G.recent || []).filter(l => l.startsWith("Officer: ")).slice(-n).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
 function askedBefore(n = 1) { const r = G.recent || [];
@@ -87,6 +87,7 @@ const FORM_WORDS = {
   task: /\b(task|remind|to-do|todo|follow[- ]?up|reminder|note to)\b/,
   editTask: /\b(change|edit|update|fix|correct|wrong|task|due|move it|push|postpone|done)\b/,
   opportunity: /\b(opportunit)/,
+  note: /\bnotes?\b/, closeLost: /\b(lost|close it|close (the|this|her|his))\b/, assign: /\b(accept|declin|assign|turn (it |this )?down|take (it|this) on)/, /* by voice since Dec 16 */
   plan: /\b(plan|planned|ask planning|planning|add (an |a |the )?ask|an ask)\b/, /* "let's go add an ask" was refused on the Oct 26 drive */
   editPlan: /\b(change|edit|update|fix|correct|wrong|plan|planned|amount|date)\b/,
   ask: /\b(ask|asked|asking|response|answer|accepted|declined|countered|said yes|said no|turned|agreed|proposal|pitch|result|outcome)\b/,
@@ -96,16 +97,21 @@ const FORM_WORDS = {
   gift: /\b(gift|check|cheque|donat|gave|give|money|payment|paid|received|wire|cash|credit card|stock|contribution)\b/,
   payment: /\b(payment|paid|pay|check|cheque|money|received|installment|gift|wire|cash)\b/,
 };
+const NEW_ENTRY = /\b(another|new|second|also|now log)\b/; /* the same form again from the turn that saved it: only with words that ask for a new one */
 function formAskedFor(action) {
   const re = FORM_WORDS[action]; if (!re || !G.live) return true;
   if (!(G.lastSaved && Date.now() - G.lastSaved.at < 120000)) return true; // the rule bites where the problem was: moving on to another form right after a save
-  const ls = officerLines(3).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())); if (!ls.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
+  const since = G.lastSaved.action === action ? Math.max(0, (G.heardN || 0) - (G.lastSaved.n || 0)) : 3; /* the same form again: only words said after its save count (Pat #48/#49: an Interaction report saved twice from the words before the save) */
+  if (!since && (G.heardN || 0) > 0) { const t = officerLines(1)[0] || ""; return re.test(t) && NEW_ENTRY.test(t); } /* only the turn that saved it, and only if it asked for a new one ("Yes. Now log another interaction for Bob"); its own words ("Yes. Call him on Friday about the donation", Pat #50: 9 Interaction reports saved twice) are no ask; no officer words at all (a tap, a check) keeps the old rule */
+  const ls0 = officerLines(Math.min(3, since || 3)).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())), AYT = (t) => HEARD_WORDS.test(t) && t.split(/\s+/).length <= 6; /* heard.js's check-in words, a short line only */
+  if (!ls0.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
+  const ls = ls0.filter(t => !AYT(t.trim())); if (!ls.length) return false; /* nor "Are you there?" (Pat #49: a 23-minute loop): only that since, no request */
   if (ls.some(t => re.test(t))) return true;
   if (ls[ls.length - 1].split(/\s+/).length > 4 && !hfYes(ls[ls.length - 1]) && !/^(no|nope|nah|yes|yeah|yep|sure|ok|okay|please|go ahead|do it|let's do (it|that)|that's (right|fine|it))\b/.test(ls[ls.length - 1])) return true; /* a sentence of their own is a request, whatever words it uses (Oct 29 phrase-list review: "Let's do the same for Bob") */
   if (G.copyHeardN === (G.heardN || 0)) return false; /* only a copy of their earlier words came since Ara's line: no yes to it yet (copyAfterAra) */
   const last = ls[ls.length - 1], a0 = askedBefore(2) + " " + ((G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-1)[0] || "").toLowerCase(),
-    a = a0 + (/do that now/.test(a0) && G.lastSaved && G.lastSaved.nextLine ? " " + G.lastSaved.nextLine.toLowerCase() : ""); /* a yes to the step offer asked again without its step ("That was already saved. Do you want to do that now?"): the step is the one the save line named (Oct 31, Patient Pat: refused as "the officer hasn't asked for the form") */ // a yes to Ara offering that form counts; a yes to "shall I save it?" doesn't, even when the read-back names the form
-  return (hfYes(last) || /^(yes|yeah|yep|sure|ok|okay|please|go ahead|let's|lets|do it)\b/.test(last)) && re.test(a) && !/shall i save|save it\?|save it, or change|yes to save|is that (right|correct)|ok to save|ready to save/.test(a);
+    a = /the next step|do that now/.test(a0) && G.lastSaved && G.lastSaved.nextLine ? G.lastSaved.nextLine.toLowerCase() : a0; /* a yes to the next-step offer is a yes to that step only, not to the save line before it ("Sounds like a good meeting! Interaction report saved...", Pat #50 11#4, 14#4, 15#2) */ /* a yes to the step offer asked again without its step ("That was already saved. Do you want to do that now?"): the step is the one the save line named (Oct 31, Patient Pat: refused as "the officer hasn't asked for the form") */ // a yes to Ara offering that form counts; a yes to "shall I save it?" doesn't, even when the read-back names the form
+  return (hfYes(last) || /^(yes|yeah|yep|sure|ok|okay|please|go ahead|let's|lets|do it)\b/.test(last)) && re.test(a) && !/shall i save|save it\?|save it, or change|yes to save|is that (right|correct)|ok to save|ready to save/.test(a0);
 }
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 function normDate(v) {
@@ -158,7 +164,7 @@ const TOOLS = [
     fund: { type: "string", enum: FUNDS, description: "The entity receiving the money" }, campaign: { type: "string", enum: CAMPAIGNS, description: "Must suit the entity: National, or the entity's own state. " + ENTITY_RULE }, plannedDate: S_DATE, amount: { type: "number" },
     askType: { type: "string", enum: ASK_TYPES }, participants: { type: "string" } }) },
   { action: "ask", name: "show_ask_result_draft", description: "Show the Interaction report for the meeting where an ask was made, with the investor's response.", req: ["contact_name", "date", "meetingType", "response", "summary"], props: Object.assign({}, FOR, {
-    date: S_DATE, meetingType: { type: "string", enum: MEET_TYPES, description: "How it happened: In person, Phone call or Video call (Event or Email if the officer says so)" }, amount: { type: "number", description: "Amount asked. When the officer says the ask was for a different figure than planned, or asks to change the amount of the ask, put that figure here; leave out to use the planned ask" }, fund: { type: "string", enum: FUNDS, description: "The entity receiving the money" },
+    date: S_DATE, meetingType: { type: "string", enum: MEET_TYPES, description: "How it happened: In person, Phone call or Video call (Event or Email if the officer says so)" }, amount: { type: "number", description: "Amount asked. When the officer says the ask was for a different figure than planned, or asks to change the amount of the ask, put that figure here; leave out to use the planned ask" }, fund: { type: "string", enum: FUNDS, description: "The entity receiving the money" }, askType: { type: "string", enum: ASK_TYPES, description: "Only for an ask with no planned ask behind it: Outright (the default) or Pledge, when the officer says it was a pledge ask" },
     response: { type: "string", enum: RESPONSES, description: "Accepted (yes), Countered (a different amount), Awaiting (still thinking it over) or Declined (no)" }, agreedAmount: { type: "number", description: "Only when the investor agreed or countered with a figure different from the amount asked; never the ask amount itself" },
     lostReason: { type: "string", description: "Required when Declined: why, in a few words" }, summary: { type: "string" }, nextStep: { type: "string" }, nextDue: S_DATE }) },
   { action: "response", name: "show_ask_response_draft", description: "Show the Record the response form on a contact's open opportunity when the investor's answer to an ask that is already out comes in later (by email, phone or in person): Accepted, Countered or Declined, with the agreed or counter amount or the reason, and the date heard. Saving marks the Check on the answer task done. (The answer given at the ask meeting itself goes in show_ask_result_draft.)", req: ["contact_name", "response", "date"], props: Object.assign({}, FOR, {
@@ -169,6 +175,12 @@ const TOOLS = [
     installments: { type: "number", description: "Number of payments" }, frequency: { type: "string", enum: FREQUENCIES }, firstAmount: { type: "number" }, firstDue: S_DATE }) },
   { action: "cultivate", name: "show_cultivation_decision", description: "Show the Move to Cultivation? decision for an opportunity in Qualification: move it, or defer with a reason and an optional reconsider-on date.", req: ["contact_name", "decision"], props: Object.assign({}, FOR, {
     decision: { type: "string", enum: DECISIONS }, reason: { type: "string", description: "Required to defer" }, reconsiderOn: S_DATE }) },
+  { action: "note", name: "show_note_draft", description: "Show the Add note form: a dated note that is not about a meeting (strategy, a remark passed on, a change in the investor's circumstances), filed on the contact's opportunity, or on the contact when there is none. The note is the officer's own words.", req: ["contact_name", "notes"], props: Object.assign({}, FOR, {
+    notes: { type: "string", description: "The note, in the officer's words" } }) },
+  { action: "closeLost", name: "show_close_lost_draft", description: "Show the Close as lost form for a contact's open opportunity when the officer wants to close it as lost. The lost reason is required; a note is optional.", req: ["contact_name", "lostReason"], props: Object.assign({}, FOR, {
+    lostReason: { type: "string", enum: LOST_REASONS }, notes: { type: "string", description: "Optional, in the officer's words" } }) },
+  { action: "assign", name: "show_assignment_decision", description: "Accept or decline an opportunity someone else assigned to the officer (it waits for their review). Declining needs a reason and sends it back to whoever assigned it.", req: ["contact_name", "decision"], props: Object.assign({}, FOR, {
+    decision: { type: "string", enum: ["Accept", "Decline"] }, reason: { type: "string", description: "Required to decline, in the officer's words" } }) },
   { action: "gift", name: "show_gift_draft", description: "Show a Record gift draft when money comes in on an opportunity in Ask Made or Commitment. In Ask Made the gift is an implied commitment (no pledge needed); in Commitment it is applied to the pledge. Saving closes it as Closed Won.", req: ["contact_name", "amount", "method"], props: Object.assign({}, FOR, {
     amount: { type: "number" }, fund: { type: "string", enum: FUNDS, description: "The entity receiving the money" }, date: { type: "string", description: "YYYY-MM-DD the gift arrived; use today if not said" }, method: { type: "string", enum: PAY_METHODS } }) },
   { action: "payment", hidden: true, name: "show_payment_draft", description: "Show a Record payment draft for a payment on the pledge of an opportunity in Commitment. The first payment closes it as Closed Won.", req: ["contact_name", "method"], props: Object.assign({}, FOR, {
@@ -186,7 +198,7 @@ const toolDefs = () => TOOLS.filter(t => !t.hidden).map(t => ({ type: "function"
       search: { type: "string", description: "Optional words to search the list for, such as a name or entity" },
       stage: { type: "string", enum: STAGES.slice(0, 5), description: "Opportunities only: list the ones in this stage (view open)" }, ready: { type: "boolean", description: "With stage: only the ones ready to move to the next stage (Qualification: marked Ready for Cultivation)" } }, required: ["list", "view"] } },
     { type: "function", name: "get_my_tasks", description: "Read the officer's open tasks (not done), soonest due first, with any overdue ones marked. Also opens the Tasks screen. Use it when the officer asks what's on their list, what's due, or what's overdue.", parameters: { type: "object", properties: { which: { type: "string", enum: ["all", "overdue", "due_today", "this_week", "waiting", "in_progress"], description: "Which open tasks: all (default), overdue only, due today or earlier, due in the next seven days, the ones waiting on someone, or the ones in progress" }, contact_name: { type: "string", description: "Only the tasks for this person, when the officer asks for one person's tasks" } }, required: [] } },
-    { type: "function", name: "get_contact_history", description: "Read a contact's interaction history (meetings, calls and asks, newest first) and their open tasks, including tasks on their opportunity. Also opens their contact record. Use it when the officer asks about past interactions with a contact, what happened last time, or what's outstanding for a contact.", parameters: { type: "object", properties: Object.assign({ focus: { type: "string", enum: ["history_and_tasks", "history", "tasks"], description: "What the officer asked for; default both" } }, FOR), required: ["contact_name"] } },
+    { type: "function", name: "get_contact_history", description: "Read a contact's interaction history (meetings, calls and asks, newest first) and their open tasks, including tasks on their opportunity. Also opens their contact record. Use it when the officer asks about past interactions with a contact, what happened last time, or what's outstanding for a contact. To prepare for the officer's next meeting without a name (\"my next meeting\"), leave contact_name out: the app takes the first meeting on their calendar this week.", parameters: { type: "object", properties: Object.assign({ focus: { type: "string", enum: ["history_and_tasks", "history", "tasks"], description: "What the officer asked for; default both" } }, FOR), required: [] } },
     { type: "function", name: "highlight_stage", description: "During the process overview, light up one stage on the How it works screen. Call it just before you describe that stage.", parameters: { type: "object", properties: { stage: { type: "string", enum: FLOW.map(f => f.stage) } }, required: ["stage"] } },
     { type: "function", name: "set_user_name", description: "Save the first name of the person using the app. Call it as soon as they say it, with confirmed false; the app tells you how to check the spelling with them. Call it again with confirmed true once they say it's right (with their spelling if they corrected it).", parameters: { type: "object", properties: { first_name: { type: "string" }, confirmed: { type: "boolean", description: "true only after the person has said the name and spelling you read back are right" } }, required: ["first_name"] } },
     { type: "function", name: "set_capacity_rating", description: "Set or change an existing contact's capacity rating (how much they could give). First call it with confirmed false and read back the change; only after the officer says yes, call again with confirmed true.", parameters: { type: "object", properties: Object.assign({ rating: { type: "string", enum: Object.keys(CAPACITY), description: CAPACITY_LIST }, confirmed: { type: "boolean" } }, FOR), required: ["contact_name", "rating", "confirmed"] } },
@@ -237,7 +249,7 @@ function grokInstructions() {
 - After a save the app itself says it's saved and the next step, then "Do you want to do that now, yes or no?": don't repeat it. Yes opens that step (its tool, never save_form); "no, <something>" means do that; a bare no is answered by the app. After a drop, say where we were ("Where we are" under Right now) before the pending question. Never ask if they want to stop or are done. Never start another task on your own. If they want to stop, say a brief goodbye and call stop_conversation.
 - You can see saves: the app tells you each one and lists them under Right now. If the officer asks whether something saved, answer from that; never say you can't see saves.
 ### Task by task
-- New contact: always ask for their email and their mobile number (one at a time, skipping any already given); a contact needs at least one to save. Then the app has you ask once whether they'd like to add more details; if yes, call optional_fields with step start and let the app lead: it asks one question at a time and fills in each answer itself. Pass every answer to optional_fields (step answer, their words as value); "skip" and "that's enough" are steps skip and stop. Don't list the optional fields (asked: step start) or jump ahead. The same goes for a new opportunity's optional details.
+- New contact: always ask for their email unless already given (a contact needs an email to save; the mobile is an optional detail). Then the app has you ask once whether they'd like to add more details; if yes, call optional_fields with step start and let the app lead: it asks one question at a time and fills in each answer itself. Pass every answer to optional_fields (step answer, their words as value); "skip" and "that's enough" are steps skip and stop. Don't list the optional fields (asked: step start) or jump ahead. The same goes for a new opportunity's optional details.
 - Existing contact: to change their details call show_contact_edit_draft with only what changes; never use show_contact_draft for someone who is already a contact.
 - Logging a meeting (show_interaction_draft) or recording an ask (show_ask_result_draft): if the officer hasn't said how it happened, ask "Was it in person, a phone call, or a video call?" Always pass date (resolved, e.g. yesterday); meetingType once said. No defaults: unsaid values are mistakes.
 - A substantive meeting whose outcome isn't Not interested or Referred elsewhere needs a next step and its due date, and so does an ask unless the investor declined: if not said, explain in one sentence that it becomes a Task for them, then ask whether they want to set it now; on yes ask what it is, listing the kinds the app gives (guidance, never a suggestion: don't pick one), and when it's due, before asking them to save.
@@ -270,15 +282,16 @@ function grokInstructions() {
 - Questions about the proof of concept itself (what's new, what changed, when or why): call get_demo_changes with a few keywords and answer in one to three sentences with the date. Don't read the whole list out.
 - When you can't answer from the FAQ, the list of changes or their data, or the officer reports a problem or makes a suggestion about the proof of concept, say so briefly and ask "Shall I pass that to the project team?" Only after they say yes, call pass_question_to_team with it in their words, then say the team will see it. A yes in any words ("sure", "do that", "go ahead") counts, even when they ask for something else in the same breath: call pass_question_to_team first, then help with the new request. Never promise when or how the team will reply.
 ### The process overview
-- If the officer asks how the process works, for an overview, or to be walked through it (not how to do one task, and not their own next step, which is say_next_step): call show_screen with how_it_works and then highlight_stage for Contact straight away, without saying anything first, then open with the short introduction the tool reply gives you and give a spoken tour, one stage at a time in order.
+- If the officer asks how the process works, for an overview of the process, or to be walked through it (not how to do one task, not their own next step, which is say_next_step, and not "my pipeline": show_list opportunities, view open): call show_screen with how_it_works and then highlight_stage for Contact straight away, without saying anything first, then open with the short introduction the tool reply gives you and give a spoken tour, one stage at a time in order.
 - For each stage: call highlight_stage, say one or two plain sentences (what the stage means and what has to happen to move on), then ask "Shall I go on to <next stage>?" and wait. On yes, call highlight_stage for the next stage straight away, before saying anything, and never repeat or finish what you already said; on no, stop and ask what they'd like to do. If they ask you to go straight through, do the remaining stages without asking between them.
 - After the last stage (Closed Won), ask if they have questions or want to try a step. If they interrupt with a question, answer it, then ask whether to carry on with the stage you were on.
 - The stages:
 ${flowScript()}
 ${G.hands ? "### Hands-free mode\n- " + HF_RULES + "\n" : ""}
 ## Guardrails
-${PROV().rules ? PROV().rules + "\n" : ""}- Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields beyond those named above.
-- Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. A field you could guess is still left empty: a guessed value the officer confirms by habit is worse than a question.
+${PROV().rules ? PROV().rules + "\n" : ""}- State no rule, limit or permission a tool result didn't give you. Tap-only: say so and where.
+- Ask at most one question at a time, and only for a required field the officer hasn't said. Never ask about optional fields beyond those named above.
+- Never make up details: leave out anything the officer didn't say, such as a capacity rating, whether a meeting was substantive, its outcome or a next step. Never suggest a next step, a date or a way of contacting someone: ask, and let the officer decide. Leave a guessable field empty: a guess confirmed by habit is worse than a question.
 - Call the money's recipient the "entity" (C3, C4 or PAC), never "fund". Use these names, as the fund value too, and never a longer form. The only entities, by state: ${ENTITIES_BY_STATE()}. Never name any other; for a state, list exactly those.
 - Say "gift", never "payment". Write spoken email addresses as real addresses. Resolve relative dates against today.
 - When the officer spells something letter by letter, use exactly those letters in the field they mean; "T as in Tom" and words like Tango or Delta stand for their first letter. When they correct how a name is spelled, ask once whether the email address should change to match.
@@ -396,6 +409,10 @@ async function demoChanges() {
   try { const r = await fetch("demo-changes.json?b=" + encodeURIComponent(BUILD)); CHANGES = r.ok ? (await r.json()).changes || [] : []; } catch (e) { CHANGES = []; }
   if (!CHANGES.length) CHANGES = null; return CHANGES || [];
 }
+/* the voice service's 429 / slow_down gets its own "Rate limited:" row, so the harnesses can leave that run unscored (Kip, Dec 17 7:54 AM) */
+const RATE_LIMITED = /slow_down|rate_limit|^429$/, RATE_TAG = "Rate limited: ";
+/* the officer's last words if heard within ms, else "" (fresh words only: an old tap-only request refused a later form, Kip Dec 17) */
+const heardWithin = (ms) => G.lastHeard && Date.now() - G.lastHeard.at < ms ? String(G.lastHeard.text || "") : "";
 function act(role, text, sess) {
   if (!text) return; const session = sess || G.session || visitId();
   const row = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: new Date().toISOString(), role, text: String(text).slice(0, 4000), session }; // the id lets the key holder drop a batch that arrives twice (Oct 25: a resent batch doubled 20 s of log)
@@ -494,6 +511,7 @@ function playPcm(i16) {
   const src = G.ctx.createBufferSource(); src.buffer = buf; src.connect(G.out || G.ctx.destination);
   // Ara's audio is queued on the phone's clock: it waits for a phone line still playing ("Still waiting on Ara.") plus LINE_GAP_S so the two never overlap (Carverhill, Oct 28)
   const lineEnd = G.lineEndAt && G.lineEndAt > Date.now() ? G.ctx.currentTime + (G.lineEndAt - Date.now()) / 1000 + LINE_GAP_S : 0;
+  statChunk(G.playHead - G.ctx.currentTime, i16.length); /* audiostats.js: a queue that ran dry mid-line is an underrun */
   const at = Math.max(G.ctx.currentTime + 0.02, G.playHead, lineEnd); src.start(at); G.playHead = at + buf.duration;
   if (G.respAudio) { if (G.respAudio.t0 == null) G.respAudio.t0 = at; G.respAudio.end = G.playHead; } /* where this reply's audio sits on the clock, for a truncate on interruption */
   const cap = G.caps && G.caps[G.caps.length - 1]; if (cap) { if (cap.t0 == null) cap.t0 = at; cap.t1 = G.playHead; }
@@ -543,9 +561,9 @@ const talkSpeed = () => nearSpeed(Number(S.settings.speed) || 1);
 // words for the speech recognizer to listen for, and pronunciation fixes. Each is sent in its own session.update after the
 // main one: xAI keeps the previous settings when it turns one down, so a rejected extra can't cost Ara her instructions.
 const SAY_AS = { "Fed PAC": "Fed pack", "State PAC": "State pack" }; /* no legal name ("C.A. ...") reaches the voice service (toSpoken, Oct 31); the screens use the spoken names since Dec 9 */
-const KEY_WORDS = ["Citizens Alliance", "Qualification", "Cultivation", "Ask Planning", "Ask Made", "Commitment", "Closed Won", "Closed Lost", "substantive", "Ally", "Do Not Solicit", "Do Not Contact", "hands-free", "pledge", "Ara", "New Hampshire", "North Dakota", "Pennsylvania", "Idaho"];
+const KEY_WORDS = ["Citizens Alliance", "Qualification", "Cultivation", "Ask Planning", "Ask Made", "Commitment", "Closed Won", "Closed Lost", "substantive", "Ally", "Do Not Solicit", "Do Not Contact", "hands-free", "pledge", "Ara", "New Hampshire", "North Dakota", "Pennsylvania", "Idaho", "Mei Ito" /* the tester guide's household member, heard as "Mae" (Kip's round 2) */];
 function keyTerms() {
-  const all = [...KEY_WORDS, ...FUNDS, OFFICER, ...S.contacts.map(c => `${c.first} ${c.last}`)].map(w => String(w || "").trim().slice(0, 50)).filter(Boolean);
+  const all = [...KEY_WORDS, ...FUNDS, OFFICER, ...S.contacts.map(c => `${c.first} ${c.last}`), ...S.opps.flatMap(o => (o.participants || []).map(p => p.name))].map(w => String(w || "").trim().slice(0, 50)).filter(Boolean);
   return [...new Set(all)].slice(0, 100);
 }
 const transcriptionCfg = () => ({ language_hint: "en", keyterms: keyTerms() });
@@ -575,13 +593,13 @@ const micHighPass = () => Number(window.__micHp || 0);
 // xAI items taken from the Oct 25 review (built Oct 28, preview): the service's own idle timer as a backstop to the phone's (road noise keeps
 // the phone's from firing), audio as binary frames when the setting is on, and reasoning effort "none" when the setting is on
 const binAudio = () => !!PROV().extras && S.settings.binAudio === true; /* raw PCM16 frames both ways instead of base64 inside JSON (a third less data) */
-const quickThinking = () => !!PROV().extras && S.settings.reasoning === "none";
+const quickThinking = () => !!PROV().extras && (window.__reasoning || S.settings.reasoning) === "none"; /* window.__reasoning: the harness switch (Kip, Dec 16) */
 const IDLE_SERVER_EXTRA_MS = 3000; /* the service's idle timer fires this much after the phone's own, so it only acts when the phone's never did */
-const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructions(), turn_detection: Object.assign({ type: "server_vad" }, PROV().extras ? { idle_timeout_ms: idleMs() + IDLE_SERVER_EXTRA_MS } : {}), tools: toolDefs(),
+const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructions(), turn_detection: Object.assign({ type: "server_vad" }, PROV().extras && SCRIPTED() !== "none" ? { idle_timeout_ms: idleMs() + IDLE_SERVER_EXTRA_MS } : {}), /* design 2: no service idle timer, so no check-in turns of its own; the app's timer only (Kip's docs review, Dec 16) */ tools: toolDefs(),
   audio: { input: Object.assign({ format: { type: "audio/pcm", rate: 24000 } }, binAudio() ? { transport: "binary" } : {}), output: Object.assign({ format: { type: "audio/pcm", rate: 24000 }, speed: talkSpeed() * (spookyMode() ? 0.9 : 1) }, binAudio() ? { transport: "binary" } : {}) } }); // spooky mode: a touch slower, like a haunted-house host
 const speedName = (v) => SPEED_NAMES[nearSpeed(v)].toLowerCase();
 const busy = () => { G.lastAct = Date.now(); };
-document.addEventListener("pointerdown", () => { if (G.live) { busy(); if (G.idleEnding) { G.idleEnding = false; G.goodbye = false; G.idleAsked = 0; clearTimeout(G.idleTimer); } } }, true);
+document.addEventListener("pointerdown", () => { if (G.live) { busy(); if (G.idleEnding) cancelIdle(true); } }, true);
 document.addEventListener("input", () => { if (G.live) busy(); }, true);
 // The call's sound and mic: a fresh audio context, Ara's output chain (gain + analyser for heard.js), the mic, and the capture node
 // that streams PCM to the line. Used at the start of a call and again after the phone was locked: iOS brings a web page's sound back
@@ -610,7 +628,7 @@ async function openAudio() {
         const rms = Math.sqrt(sq / f32.length); G.echoPeak = Math.max(G.echoPeak || 0, rms);
         if (rms < BARGE_RMS) f32 = new Float32Array(f32.length); else G.barge = (G.barge || 0) + 1;
       }
-      if (!(G.playHead > G.ctx.currentTime + 0.03)) { let sq = 0; for (let i = 0; i < f32.length; i += 4) sq += f32[i] * f32[i]; const lvl = window.__quietMic ? 0 : Math.sqrt(sq / (f32.length / 4)); /* __quietMic: the harness's fake mic is loud */
+      if (!(G.playHead > G.ctx.currentTime + 0.03)) { let sq = 0; for (let i = 0; i < f32.length; i += 4) sq += f32[i] * f32[i]; const lvl = window.__quietMic ? 0 : Math.sqrt(sq / (f32.length / 4)); /* __quietMic: the harness's fake mic is loud */ statMic(lvl);
       if (lvl > SPEAK_RMS) { if (!G.speechSince) G.speechSince = Date.now(); G.loudAt = Date.now(); if (lineIs("reconnecting", "down")) { if (!G.gapLoud) G.gapLoud = Date.now(); else if (Date.now() - G.gapLoud > GAP_SPEECH_MS) G.spokeInGap = true; } } else { G.gapLoud = 0; if (G.speechSince && Date.now() - (G.loudAt || 0) > 8000) G.speechSince = 0; } }
     G.buf.push(downsample(f32, G.ctx.sampleRate));
       const total = G.buf.reduce((n, a) => n + a.length, 0);
@@ -721,36 +739,43 @@ async function restartAudio(why, o = {}) {
     return false;
   }
 }
+/* one fresh state per call (Carverhill's 8:20 AM call, Dec 16: a goodbye flag left over from the call before made five yeses to "end the call now?" do nothing).
+   Every G.* setting starts unset at each call start, except the ones below that live across calls; a new cross-call setting must be named here */
+const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn", "sources", "playHead", "selfSuspend", "buf", "status", /* audio and the line */
+  "session", "visit", "lastRow", "lastAct", "clockSeen", "naOpen", /* the activity log and the screens */
+  "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
+  "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
+  "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer"]; /* a new G timer goes here too */
+const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
+function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
   if (voiceOff()) return; /* keyboard trial: no conversation starts (taps on voice controls get the note) */
+  freshCall();
   try { if (spkCtx && spkCtx.state === "running") spkCtx.suspend(); } catch (e) {} // the Halloween sound engine rests during a conversation
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
   G.session = deviceId().slice(0, 8) + "-" + Date.now().toString(36); logReady(); act("start", opening ? opening.replace(/^The officer opened the conversation from the app: /, "Tapped: ") : "Tapped the mic");
+  pickArm(!!G.keepRecent); /* before keepRecent is cleared: Carry on keeps its conversation's mode */
   if (!G.keepRecent) { G.recent = []; G.saves = []; G.convId = null; } G.keepRecent = false;
   G.live = true;
   if (typeof locStart === "function") locStart();
   G.hands = true;
-  G.rangesSaidAt = 0;
-  G.entityListAt = 0;
-  G.soundEver = false;
-  G.freshStarts = new Set(); G.micWait = 0; G.micLetGoN = 0; G.audioRestartAt = 0; 
+  G.freshStarts = new Set();
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
+  act("step", `Settings: scripted lines ${SCRIPTED()}${armNote()}, thinking ${quickThinking() ? "quick" : "careful"}`); /* so a test run shows which design it ran (Kip, Dec 16) */
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
   { const vb = document.querySelector("#overlay .vfill");
     if (vb) vb.remove(); }
   G.status = "Connecting…"; smSend("CALL_START");
   G.bot = "";
   G.caps = [];
-  G.tour = G.tourEnding = false;
   G.tourItems = [];
   G.respItems = [];
-  G.handled = new Set();
-  G.idleEnding = false;
+  G.handled = new Set(); /* every other per-call setting was cleared by freshCall */
   busy();
-  clearInterval(G.idleTick);
-  G.idleTick = setInterval(idleCheck, 1000);
+  G.tickAt0 = 0; G.idleTick = setInterval(idleCheck, 1000);
   paintCall();
   render();
   keepAwake();
@@ -794,7 +819,7 @@ function draftSummary() {
   return `The "${A.title}" form${who ? ` for ${who}` : ""} is still open on screen, not saved yet. Filled in so far: ${have.join("; ") || "nothing"}.${need.length ? ` Still needed: ${need.join(", ")}.` : ""}`;
 }
 const RESUME_KEY = "resumeKeep";
-const resumeInfo = (plain, last) => ({ at: Date.now(), session: G.session || "", lines: (G.recent || []).slice(), draft: draftSummary(), where: (typeof formPosition === "function" && formPosition() || {}).where || "", what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", hands: !!G.hands, plain: plain || "", killed: !!last, last: last ? String(last.text).slice(0, 160) : "", lastAt: last ? last.at : 0 });
+const resumeInfo = (plain, last) => ({ at: Date.now(), session: G.session || "", lines: (G.recent || []).slice(), draft: draftSummary(), where: (typeof formPosition === "function" && formPosition() || {}).where || "", what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", hands: !!G.hands, arm: G.arm || "", plain: plain || "", killed: !!last, last: last ? String(last.text).slice(0, 160) : "", lastAt: last ? last.at : 0 });
 // the phone closed the page in the middle of a call (iOS, Oct 28, twice right after a reconnect): nothing logs the end, so every log row keeps a copy of the call;
 // the next open logs the silent end against that call and offers Carry on
 const KILLED_PLAIN = "Your phone closed the app in the middle of the conversation.";
@@ -825,18 +850,18 @@ function resumeModal() {
     <p>${r.plain ? esc(r.plain) : "A call, an alarm or the phone locking cut it off."}${r.what ? ` Your “${esc(r.what)}” form is still here, not saved.` : r.lost ? ` Your “${esc(r.lost)}” form went with it and will need filling in again.` : ""} ${esc(botName())} can pick up where you left off.</p>
     <button class="btn blue vc" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
   document.getElementById("rsmX").onclick = () => { G.resume = null; dropResume(); h.innerHTML = ""; };
-  document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; startCall(resumeLine(r2)); };
+  document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; G.keepArm = r2.arm || ""; startCall(resumeLine(r2)); };
 }
 const resumeLine = (r) => `The officer's last conversation with you was cut off (a phone call, an alarm or the phone locking) and they tapped Carry on. ${r.lines.length ? `The last things said were:\n${r.lines.join("\n")}\n` : ""}${r.draft ? r.draft + " Nothing on that open form is saved yet: never say it is saved, marked or done, say it's on the form. " + (r.where ? r.where + " " : "") : ""}${r.hands ? "Hands-free mode is still on: you save with the officer's yes after a read-back, as before. Don't announce it. " : ""}Say "${spookyMode() ? "Welcome back to the haunted CRM" : xmasMode() ? "Welcome back, and Merry Christmas" : "Welcome back"}"${spookyMode() ? " in your haunted-house host voice" : xmasMode() ? " in your warm Christmas host voice" : ""} and, in one short sentence, what you were doing together, then ask the next question needed to finish it. Do not start over or ask for anything already filled in. Anything already done before the cut-off stays done${spookyMode() ? " (spooky mode is already on: don't turn it on again or announce it)" : xmasMode() ? " (Christmas mode is already on: don't turn it on again or announce it)" : ""}; never redo it.`;
 function endCall(why) {
-  clearInterval(G.idleTick); clearInterval(G.netTick); clearTimeout(G.idleTimer); G.idleEnding = false; G.endAsked = 0;
+  clearInterval(G.idleTick); clearInterval(G.netTick); cancelIdle(true); G.endAsked = 0;
   G.live = false; G.hands = false; G.saveCheck = null; formBack(); G.savedByWords = 0; G.sync = null; G.syncN = 0; G.syncPending = null; G.stateOkAt = 0; clearTimeout(G.syncTimer); G.hfYesAt = 0; G.resumedHeardN = 0; G.qGuide = ""; G.askGuide = ""; stopPlayback(); letSleep(); if (typeof downEnd === "function") downEnd(); if (typeof locStop === "function") locStop();
   try { G.ws && G.ws.close(); } catch (e) {} closeTries();
   try { G.stream && G.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
   try { G.ctx && G.ctx.close(); } catch (e) {}
   vlog("=== conversation ended");
   if (!/^interrupted/.test(why || "")) dropResume();
-  if (G.session) { act("end", "Conversation ended" + (why ? " (" + why + ")" : "") + (typeof locInfo === "function" ? locInfo() : "") + syncSummary());
+  if (G.session) { act("end", "Conversation ended" + (why ? " (" + why + ")" : "") + (typeof locInfo === "function" ? locInfo() : "") + syncSummary() + ` [scripted lines ${SCRIPTED()}${G.arm ? ", alternate" : ""}]`);
     G.session = null; }
   resetCall();
   paintCall(); render();
@@ -881,7 +906,6 @@ function resetCall() {
   clearTimeout(G.qTimer);
   clearTimeout(G.askWatch);
   clearTimeout(G.tickWatch);
-  clearInterval(G.pingTick);
 }
 function tellPicked(kind) {
   if (!G.live) return;
@@ -893,7 +917,8 @@ function tellPicked(kind) {
 }
 // Commands the app carries out itself, so they work the same way every time instead of depending on the model
 const VOICE_CMDS = [
-  [/^(undo( that| it)?|undo (the )?last (change|one))$/, "undo"],
+  [/^(undo( that| it)?|undo (the )?last (change|one)|undo (that|the|this|my) (?!undo$)[a-z]+)$/, "undo"], /* "Undo that decline" (Kip All T7 B2, Dec 17) */
+  [/^(put (it|that) back|bring (it|that) back|undo (the|that) undo|restore (it|that)|i want (it|that) back)$/, "putback"], /* not "redo": that starts a form over (CMD_RESTART) */
   [/^(go back|back|take me back)$/, "back"],
   [/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)$/, "hfon"],
   [/^((turn off |switch off |stop |end )(hands ?free|driving)( mode)?|(hands ?free|driving)( mode)? off|(i'm|i am|i've|i have) (parked|stopped driving)( now)?)$/, "hfoff"],
@@ -913,23 +938,30 @@ function formCommand(t) {
 }
 function cancelForm() { const what = ACTIONS[V.action].title, back = V.backTo; V = null; formEvent("FORM_CLOSED"); renderOverlay(); if (back) go(back); return what; }
 function restartForm() { V.history = []; V.worked = {}; V.data = prefill(V.action, {}, V.target); V.fromVoice = new Set(); V.askedOptional = false; V.opt = null; formEvent("FORM_ASKING"); renderOverlay(); return ACTIONS[V.action].title; }
-function voiceCommand(text) {
+function cmdOf(text) { /* which voice command the words are, if any */
   const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim().replace(/^((please|okay|ok|um|uh|hey|ara|so) )+/, "").replace(/ please$/, "");
-  const hit = VOICE_CMDS.find(([re]) => re.test(t)), cmd = hit ? hit[1] : formCommand(t); if (!cmd) return false;
+  const hit = VOICE_CMDS.find(([re]) => re.test(t)); return hit ? hit[1] : formCommand(t); }
+/* "Undo that decline. I want to accept the assignment.": the undo opens the sentence and the rest is the next ask (Kip All T7 B2, Dec 17) */
+function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
+function voiceCommand(text) {
+  const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
   else if (cmd === "left") { if (!V || !ACTIONS[V.action]) return false; say = fieldsLeft(); }
   else if (cmd === "cancel") { if (!V) return false; const what = cancelForm(); say = { force: "Cancelled, nothing was saved. What would you like to do?" }; }
   else if (cmd === "hfon" || cmd === "hfoff") { setHandsFree(cmd === "hfon"); say = null; }
-  else if (cmd === "undo" && !(V && (V.history || []).length) && G.lastSave && G.lastSave.hf && Date.now() - G.lastSave.at < 5 * 60e3) {
-    const what = G.lastSave.said; undoSave(G.lastSave.undo, what, G.lastSave.ids); G.lastSave = null; if (G.saves) G.saves.pop(); whenIdle("instr");
-    say = { force: "Undone, that's not saved. What would you like to do?" }; }
+  /* every save in the call, however it was made (Kip round 2, T7: "Undo" after a save that wasn't hands-free got "The app handles that one") */
+  else if (cmd === "undo" && rest && !V && voiceSave(G.lastSave) && undoable(G.lastSave) && Date.now() - G.lastSave.at <= UNDO_DIRECT_MS) { const s = G.lastSave; undoLastSave(s, true);
+    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: `Then do what the officer asked next, in their words: "${rest}"` }; }
+  else if (cmd === "undo" && rest) return false; /* not undone at once: the whole sentence goes on as said */
+  else if (cmd === "undo" && !(V && (V.history || []).length) && voiceSave(G.lastSave)) say = undoable(G.lastSave) ? undoLastSave(G.lastSave) : `The officer said "undo". The last save, ${savedName(G.lastSave)}, was more than 5 minutes ago, so it can't be undone by voice. Say that in one sentence: a saved record is changed on screen with Edit. Nothing else.`;
+  else if (cmd === "putback") say = putBack(text);
   else if (cmd === "undo") { if (!V || !(V.history || []).length) say = `The officer said "undo", but there is no change on an open form to undo. Say so in one short sentence; a saved record is changed with Edit.`;
     else { V.data = V.history.pop(); renderOverlay(); say = `The officer said "undo". The app put the ${ACTIONS[V.action].title} form back the way it was before your last change. Say in a few words what changed back, then carry on.`; } }
   else if (cmd === "restart") { if (!V) return false; say = `The officer said "start over". The app cleared the ${restartForm()} form. Ask for the first detail again.`; }
   else if (cmd === "back") { if (V) return false; const b = document.querySelector("header.top .back"); if (!b) return false; const where = BACK_NAMES[b.dataset.go] || "the previous screen"; go(b.dataset.go); say = { force: `Back on ${where}.` }; }
   vlog("voice command: " + cmd); act("step", "voice command " + cmd);
-  stopPlayback(); if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } // drop whatever the model started to do with those words
+  stopPlayback(); cutForAppLine(); // drop whatever the model started to do with those words
   if (say === null) hfAnnounce(); else if (say.force) forceSay(say.force, say.then); else guide(say); return true;
 }
 // Guidance for Ara's next reply only: it travels with the reply request (xAI's per-response instructions), so it never sits in the
@@ -986,16 +1018,47 @@ function ask(request) {
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply
 const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
+// the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
+// a command or answer of the app's took them.
+// A known person's first name heard with a different spelling ("Mae Ito" for Mei Ito, Kip round 3: the key terms don't change the service's spelling):
+// same last name, and a first name with the same first letter and consonants, is set to the known spelling before anything reads the words
+const nameSkeleton = (w) => w[0].toLowerCase() + w.slice(1).toLowerCase().replace(/[aeiouyhw]/g, "");
+function knownSpelling(text) {
+  let out = String(text || "");
+  const key = S.contacts.length + "/" + S.opps.length; if (!knownSpelling.names || knownSpelling.key !== key) { knownSpelling.key = key; knownSpelling.names = keyTerms().filter(w => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(w)).map(w => w.split(" ")); } /* built again only when contacts or opportunities change */
+  out = out.replace(/\b([A-Z][a-z]+)(?= ([A-Z][a-z]+)\b)/g, (f, _, last) => { const k = knownSpelling.names.find(([first, l]) => l === last && f !== first && f.length <= first.length + 1 && nameSkeleton(f) === nameSkeleton(first)); return k ? k[0] : f; }); /* the first name only, so "Add Mae Ito" is read pair by pair */
+  if (out !== text) act("step", `Name heard as spelled differently: "${text.slice(0, 80)}" read as "${out.slice(0, 80)}"`);
+  return out; }
+function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.heardN || 0) + 1; G.lastFinalAt = Date.now(); busy(); /* their words reset the quiet clock (Pat #49: the hang-up question came 0.1-0.9 s after "Yes.") */
+  if (G.ending) { act("user", text); recent("Officer", text); act("step", `"${String(text).slice(0, 40)}" after the goodbye: the call is ending, nothing more is said`); return true; } /* v1.2 item 4: "hold on" after the goodbye got "I'm here", "Go on?" and a third goodbye */
+  G.heardWait = null;
+  if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
+    G.turnStep = 0; } /* the officer's turn is open until a reply starts (turnWatch); a partial transcript while they are still talking opens nothing (real-line runs Oct 29: "taking a moment" 4 s into a long sentence) */
+  G.lastHeard = { text, itemId: itemId || "", n: G.heardN, at: Date.now(), repeat: repeatOf(G.lastHeard, text) };
+  (G.heardLines = G.heardLines || []).push({ n: G.heardN, text }); if (G.heardLines.length > 20) G.heardLines.shift(); /* numbered, so a form only counts the words said since the last one ended */
+  smSend("WORDS", { text });
+  act("user", text);
+  recent("Officer", text);
+  turnHeard(text); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
+  const took = (typeof idleAnswer === "function" && idleAnswer(text)) || (typeof endAnswer === "function" && endAnswer(text)) || (typeof undoAnswer === "function" && undoAnswer(text))
+    || (typeof hfYesHeard === "function" && hfYesHeard(text)) || voiceCommand(text) || (typeof undoOffer === "function" && undoOffer(text));
+  if (!took && typeof nextStepNo === "function") nextStepNo(text);
+  if (typeof yesNoHeard === "function") yesNoHeard(text);
+  if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(text);
+  if (typeof openQHeard === "function") openQHeard(text, took); /* a command or answer the app took is never also a non-answer */
+  const oq = openQ(); if (typeof heardAsk === "function" && heardAsk(text)) guide(oq ? `The officer asked whether you are there. Say "I'm here." and then ask this question again, in your own words: "${oq.line}"` : "The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); 
+  return took; }
+const noActiveReply = (e) => /no active response|response_cancel_not_active/i.test(`${(e.error || {}).code} ${(e.error || {}).message}`);
 function onEvent(e) {
   const t = e.type || "";
-  if (t === "response.created") smSend("ARA_STARTED"); else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") smSend("ARA_DONE", { words: replyCounts(e.response) }) /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
+  if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
-  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; smSend("SPEECH_START");
+  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; smSend("SPEECH_START");
     // the officer answered just as the quiet hang-up started (seen Oct 24: Ara said goodbye over "October 24th"): call it off quietly
     if (G.idleAt && Date.now() - G.idleAt < 30000) { G.idleAt = 0;
       clearTimeout(G.idleTimer);
-      if (araBusy()) send({ type: "response.cancel" });
+      if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) send({ type: "response.cancel" });
       stopPlayback();
       if (G.forced) { G.forced = null;
         clearTimeout(G.forceTimer); } /* a goodbye still waiting to be said is dropped */
@@ -1010,35 +1073,27 @@ function onEvent(e) {
     const early = G.live && Date.now() - (G.lastAct || 0) < idleMs(); /* a form open allows longer than the service's timer (set without one): the phone's own check decides */
     const muted = G.live && !!(G.micMutedAt || G.soundPausedAt || G.hiddenAt); /* the phone has the mic (or the sound) at the moment: the officer can't be heard, so quiet isn't theirs (6:22 PM call, Oct 29: the mic was muted at the start and the idle timer hung up) */
     act("step", "The voice service heard no speech for a while (its idle timer)" + (early ? ": ignored, a form is open and the phone allows " + idleMs() / 1000 + " s" : muted ? ": ignored, the phone has the microphone muted; waiting for it to come back" : "")); if (muted) toast("Your phone has the microphone muted. Waiting for it to come back.");
-    if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { send({ type: "response.cancel" }); G.dropNext = true; idleStart(); } else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
-  if (t === "error" && e.error && e.error.code !== "conversation_already_has_active_response") act("step", `Voice service error ${e.error.code || ""}: ${String(e.error.message || "").slice(0, 160)} (a refused session.update keeps the previous settings)`);
+    if (G.live && CANCEL_V2() && appLinePending()) act("step", "The idle timer came while the app's own line was due: no check-in drop, no hang-up"); /* M2 */
+    else if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { if (CANCEL_V2()) { if (!cancelReply()) G.dropNext = true; } else { send({ type: "response.cancel" }); G.dropNext = true; } idleStart(); } /* V2: a running reply is cut as one; none running, the check-in to come is dropped as before */ else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
+  if (t === "error" && e.error && e.error.code !== "conversation_already_has_active_response" && !noActiveReply(e)) act("step", `${RATE_LIMITED.test(e.error.code || "") ? RATE_TAG : ""}Voice service error ${e.error.code || ""}: ${String(e.error.message || "").slice(0, 160)} (a refused session.update keeps the previous settings)`);
   else if (!/transcript\.delta$|^response\.(content_part|output_item\.added|function_call_arguments\.delta)/.test(t)) {
     if (t === "response.done" && G.idleEnding && G.goodbye) { clearTimeout(G.idleTimer); const left = G.ctx ? Math.max(0, G.playHead - G.ctx.currentTime) : 0; G.idleTimer = setTimeout(idleHangUp, left * 1000 + 500); }
     if (t === "response.created" || t === "response.done" || /function_call/.test(t)) G.turnOpen = 0; /* a reply or a tool call started, or a reply finished: the officer's turn is answered (turnWatch) */
   if (t === "response.done" && G.lateForced && G.lateForced.resp === G.respSeq) G.lateForced.firstAudio = G.audioSamples || 0;
+  if (t === "response.done" && G.bot) copyOfficerCheck();
     if (t === "response.done") { if (G.tourEnding) { G.tour = false; G.tourEnding = false; } setTimeout(() => { G.audioSamples = 0; }, 0); if (G.echoPeak) vlog(`mic while Grok spoke: peak ${G.echoPeak.toFixed(3)}, ${G.barge || 0} loud frames passed (interrupt level ${BARGE_RMS})`); G.echoPeak = 0; G.barge = 0; }
     vlog("← " + t + (t === "response.done" ? ` ${e.response && e.response.status}${G.audioSamples ? ` (${(G.audioSamples / 24000).toFixed(1)}s of audio)` : ""}${G.bot ? ' "' + G.bot + '"' : ""}` : "") + (/function_call_arguments\.done/.test(t) ? " " + e.name + " " + String(e.arguments || "").slice(0, 80) : "")
       + (t === "error" ? " " + JSON.stringify(e.error || e).slice(0, 200) : "") + (/input_audio_transcription\.completed/.test(t) ? ' "' + (e.transcript || "") + '"' : ""));
   }
   /* a transcript that is only a sound tag ("[noise] ...") is not the officer speaking (Oct 31 11:04 AM call: car noise was taken as a turn) */
-  if (/input_audio_transcription\.completed/.test(t)) G.wordsAt = Date.now(); /* any words back, noise or copy too (the no-words log) */
-  if (/input_audio_transcription\.completed/.test(t) && e.transcript && onlyNoise(e.transcript)) act("step", `Heard only noise ("${String(e.transcript).slice(0, 40)}"): not taken as the officer speaking`);
-  else if (/input_audio_transcription\.completed/.test(t) && e.transcript && copyHeard(e)) {}
-  else if (/input_audio_transcription\.completed/.test(t) && e.transcript) { G.heardN = (G.heardN || 0) + 1;
-    G.heardWait = null;
-    if (!G.turnOpen && !araBusy() && !officerSpeaking()) { G.turnOpen = Date.now();
-      G.turnStep = 0; } /* the officer's turn is open until a reply starts (turnWatch); a partial transcript while they are still talking opens nothing (real-line runs Oct 29: "taking a moment" 4 s into a long sentence) */
-    G.lastHeard = { text: e.transcript, itemId: e.item_id || "", n: G.heardN, at: Date.now(), repeat: repeatOf(G.lastHeard, e.transcript) };
-    smSend("WORDS", { text: e.transcript });
-    act("user", e.transcript);
-    recent("Officer", e.transcript);
-    const took = (typeof idleAnswer === "function" && idleAnswer(e.transcript)) || (typeof endAnswer === "function" && endAnswer(e.transcript)) || (typeof undoAnswer === "function" && undoAnswer(e.transcript))
-      || (typeof hfYesHeard === "function" && hfYesHeard(e.transcript)) || voiceCommand(e.transcript) || (typeof undoOffer === "function" && undoOffer(e.transcript));
-    if (!took && typeof nextStepNo === "function") nextStepNo(e.transcript);
-    if (typeof yesNoHeard === "function") yesNoHeard(e.transcript);
-    if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(e.transcript);
-    if (typeof openQHeard === "function") openQHeard(e.transcript, took); /* a command or answer the app took is never also a non-answer */
-    const oq = openQ(); if (typeof heardAsk === "function" && heardAsk(e.transcript)) guide(oq ? `The officer asked whether you are there. Say "I'm here." and then ask this question again, in your own words: "${oq.line}"` : "The officer heard nothing for a while and asked whether you are there. Say \"I'm here.\" and then say your last line again, word for word."); }
+  if (t === "input_audio_buffer.committed") wordsCommitted(e);
+  const heardDone = t === "conversation.item.input_audio_transcription.completed", said = heardDone && e.transcript ? transcriptKind(e) : ""; /* piece, early or final (turns.js): only final words are acted on */
+  if (heardDone) G.wordsAt = Date.now(); /* any words back, noise or copy too (the no-words log) */
+  if (said === "piece") { G.heardLive = e.transcript; G.piecesN = (G.piecesN || 0) + 1; } /* words so far: the caption only */
+  else if (said === "early") holdEarly(e);
+  else if (said && onlyNoise(e.transcript)) act("step", `Heard only noise ("${String(e.transcript).slice(0, 40)}"): not taken as the officer speaking`);
+  else if (said && copyHeard(e)) {}
+  else if (said) { const text = joinHeld(e.transcript); if (unfinished(text)) holdUnfinished(text, e.item_id); else officerSaid(text, e.item_id); }
   if (G.forced) forcedEvent(t, e);
   if (t === "response.done" && G.bot && G.unheardResp === G.respSeq) G.unheard = G.bot; /* said into a paused sound engine: said again when it is back */
   if (t === "response.done" && G.resend && G.respSeq === G.resend.resp) G.resend.firstAudio = G.audioSamples || 0; /* how much sound the first telling after the resend had: a second telling is cut only if the first was heard */
@@ -1050,31 +1105,35 @@ function onEvent(e) {
     act("step", `Ara's line arrived again, this time with sound (${((G.audioSamples || 0) / 24000).toFixed(1)} s): the officer hears it once`);
     if (typeof silentSoundArrived === "function") silentSoundArrived(G.bot);
     if (typeof lineHeard === "function") lineHeard(G.bot, done.status); } /* real Ara run, Oct 29: 13 "said twice" rows were a words-only response followed by its sounded copy */
+  else if (t === "response.done" && G.bot && over && G.cutLoggedSeq === G.respSeq) {} /* dropRefusedWords logged it */
   else if (t === "response.done" && G.bot && over) act("step", `Collision: Ara's "${G.bot.slice(0, 80)}" came while the app's line held the floor: not played, and the app's line still stands`);
-  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
+  else if (t === "response.done" && G.bot && G.cancelSeq === G.respSeq) act("step", `Cancelled, not heard: "${G.bot.slice(0, 120)}"`); /* H3 */
+  else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); moreWords(); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } /* idleAsked and idleAt stay: the words that follow are the answer (idleAnswer) */ interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
-  else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…";
+  else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…"; G.lastSpeechStop = Date.now();
     smSend("SPEECH_STOP");
     G.heardWait = { n: G.heardN || 0, at: Date.now() };
     const stop = Date.now(), from = speechAt(); setTimeout(() => { if (G.live && from && !((G.wordsAt || 0) > from)) act("step", `The officer spoke for ${(stop - from) / 1000 | 0} s but no words came back from the voice service`); }, NO_WORDS_MS); /* Dec 3: Grant's answers left no trace in the log */
     if (!araBusy()) { G.turnOpen = Date.now();
       G.turnStep = 0; if (typeof thinkArm === "function") thinkArm(); }
     paintCall(); } /* a reply already running (the app's save line on a quick "yes") answers this turn: real-line runs Oct 29 said "Ara's taking a moment" 3 s after every save line */ /* the transcript of this turn is still to come: a tool call before it waits (onTool) */
-  else if (t === "response.created" && G.retriedAt && !G.asked && G.spokeSince > G.retriedAt && Date.now() - G.retriedAt < 30000 && !G.heardSinceRetry) {
+  else if (t === "response.created" && G.retriedAt && !G.asked && G.spokeSince > G.retriedAt && Date.now() - G.retriedAt < 30000 && !G.heardSinceRetry && !(CANCEL_V2() && appLinePending())) { /* H1: never the app's own line */
     // the late answer to the first ask arrived after the app asked again: one of the two is extra (seen Oct 24: "Just to be sure..." said twice)
-    G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); G.dropNext = true; return; }
+    G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now(); return; }
   else if (t === "response.created") { const req = G.asked || G.createAt; G.createAt = 0;
     G.slowSaid = false;
-    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate) { G.dropNext = true;
-        send({ type: "response.cancel" });
+    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending())) { G.dropNext = true; /* M2: never the app's own line */
+        send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
+    if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
       act("step", `Collision: Ara started a reply of her own while the app's line held the floor: her sound is dropped (one voice at a time)`); }
+    if (G.heldTurn && !req) dropReply("she started on unfinished words", true); /* turns.js holdUnfinished */
     G.respAudio = { itemId: null, t0: null, end: 0 };
     clearTimeout(G.askWatch);
     clearTimeout(G.tickWatch);
@@ -1094,9 +1153,10 @@ function onEvent(e) {
       if (paused && !G.noSoundSaid) { G.noSoundSaid = true;
         act("step", `Ara's voice arrived but the phone played no sound (sound ${G.ctx ? G.ctx.state : "not started"})`); } }
     if (!paused) G.noSoundSaid = false; } }
-  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); }
+  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
-  else if (t === "response.function_call_arguments.done") onTool(e.call_id, e.name, e.arguments);
+  else if (t === "response.function_call_arguments.done" && (G.dropNext || (G.cancelToolsSeq && G.cancelToolsSeq === G.respSeq)) && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
+  else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
   else if (t === "conversation.created" && e.conversation && e.conversation.id) { if (G.convId !== e.conversation.id) vlog("conversation " + e.conversation.id); G.convId = e.conversation.id; }
   else if (t === "error" && e.error && e.error.code === "conversation_already_has_active_response" && G.forced && G.forced.viaReply && !G.forced.started) { // OpenAI refused the scripted line's reply request: the line goes again after the running reply, not a plain reply in its place
@@ -1105,6 +1165,7 @@ function onEvent(e) {
   else if (t === "error" && e.error && e.error.code === "conversation_already_has_active_response") { // OpenAI: the request goes again once the running reply is done
     G.asked = false; G.createAt = 0; clearTimeout(G.askWatch); clearTimeout(G.tickWatch); G.askWatch = null; G.qCreate = true; if (!G.qGuide && G.askGuide) G.qGuide = G.askGuide; araRunning();
     vlog("reply request refused (one already running): queued"); act("step", "Reply request refused by the engine (one already running): sent again after it"); }
+  else if (t === "error" && noActiveReply(e)) vlog("cancel: no reply was running");
   else if (t === "error" && G.forced && !G.forced.started) { const f = G.forced; G.forced = null; clearTimeout(G.forceTimer); act("step", "Scripted line refused: Ara says it instead"); guide(f.fallback); }
   else if (t === "error") { console.warn("Grok error", e); if (e.error && e.error.message && !/Item not found/i.test(e.error.message)) act("step", "Grok error: " + e.error.message.slice(0, 300)); if (e.error && e.error.message && !/Item not found/i.test(e.error.message)) toast("Voice: " + e.error.message); }
   if (t === "conversation.item.added" && e.item && e.item.id) { if (e.item.type !== "function_call") (G.respItems = G.respItems || []).push(e.item.id); if (G.tour && e.item.type !== "function_call" && !G.tourItems.includes(e.item.id)) G.tourItems.push(e.item.id); }
@@ -1160,7 +1221,7 @@ function lateForcedCheck() {
   if (lf.resp === G.respSeq) return;
   if (!(lf.firstAudio > 12000)) { G.lateForced = null; vlog("scripted line played late, but the first telling had no sound: let it play"); return; } // the officer may not have heard the first one (Oct 25)
   G.lateForced = null; vlog("scripted line played late: duplicate cut"); act("step", "Scripted line played late after Ara said it: cut the repeat");
-  send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true;
+  send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now();
 }
 // after the phone asked for a soundless line again, two tellings can arrive (the late sound of the first, and the answer to the ask): the first one heard
 // with sound plays, the other is cut before it plays (Carverhill's 12:45 PM call, Oct 30: two save lines heard twice, 6 and 4 s apart)
@@ -1173,7 +1234,7 @@ function resendCheck() {
   if (!r.resp) { r.resp = G.respSeq; return; } /* the first telling after the ask plays, whichever it is */
   if (r.resp === G.respSeq) return;
   if (!(r.firstAudio / 24000 >= AUDIO_MIN_S)) { G.resend = null; vlog("the line came again, but the first telling had no sound: let it play"); return; }
-  G.resend = null; act("step", "Late copy cut: the line was already heard with sound after the phone asked for it again"); send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true;
+  G.resend = null; act("step", "Late copy cut: the line was already heard with sound after the phone asked for it again"); send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now();
 }
 function sentInstructions() { G.sentRules = rulesKey(); G.sentCtx = ctxNow(); return grokInstructions(); }
 const playingRaw = () => G.ctx && G.playHead > G.ctx.currentTime + 0.05 ? G.playHead - G.ctx.currentTime : 0; /* audio scheduled past the clock */
@@ -1182,9 +1243,10 @@ const playingLeft = () => typeof clockDead === "function" && clockDead() ? 0 : p
 function araRunning() { smSend("ARA_REFUSED"); clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); }
 function flushQueued() {
   clearTimeout(G.qTimer); G.qTimer = null;
-  if (!G.qInstr && !G.qCreate) return;
+  if (!G.qInstr && !G.qCreate && !G.qSess) return;
   const left = playingLeft();
   if (left > 0 && G.live) { G.qTimer = setTimeout(flushQueued, Math.min(left * 1000 + 60, 1000)); return; }
+  if (G.qSess) { G.qSess = false; if (G.live) sessUpdate(sessionCfg()); }
   if (G.qInstr) { G.qInstr = false;
     // the rules changed (hands-free, name, a theme) or the Right now section did (a save, a screen): the instructions go again, updated
     if (G.sentRules !== rulesKey() || ctxNow() !== G.sentCtx) { syncState(G.sentRules !== rulesKey() ? "the rules changed" : "Right now changed"); } }
@@ -1227,6 +1289,7 @@ function syncSummary() { const s = G.sync; if (!s || !s.sent) return ""; const m
 // her again for the tool call, at once, up to TOOL_ASKS times; a slow retry gets "Ara's taking a moment" from the usual reply ladder, a fast one nothing.
 const TOOL_ASKS = CHECK_RULES.nudge.asks;
 const PROMISE_RE = /fill in the form|let'?s (add|create|record|log|start|open|make|set up|get)|i'?ll (open|start|pull up|add|create|record|log|set up|get)|(opening|starting|pulling up|adding|creating|setting up) (the|a|an|your)/i;
+const STEP_TALK = /\bwith (adding|creating|setting up) (the|a|an|your) [^.?!]{0,40}\bas (the|a|your) next step\b/i, TAPPING = /\bdone by tapping\b|\bby tapping, not by voice\b/i, OFFER = /\b(if you('d| would)? (want|like)|want me to|would you like|do you want|shall i)\b/i, promised = (t) => String(t).split(/(?<=[.!?])\s+/).some(x => PROMISE_RE.test(x) && !STEP_TALK.test(x) && !TAPPING.test(x) && !OFFER.test(x)); /* "you're set with adding a planned ask as the next step" is no promise (Kip, Dec 16); nor is "Adding a participant is done by tapping" (Kip None T9, Dec 17: nudged 3 times, the line said 4 times); nor an offer ("...if you want to tackle it", Kip None V1, Dec 17) */
 const FORM_REQ_RE = /\bform\b|\b(new|create|add|make|open|start|record|log|schedule|enter)\b.{0,40}\b(contact|task|opportunit|meeting|interaction|pledge|gift|ask|plan|report|payment)/i;
 const NOT_ANSWER_RE = /\?\s*$|^(what|who|when|where|how|why|is|are|do|does|did|can|could|would|should|which|tell me|show|read|repeat|say (that|it) again|cancel|undo|never mind|stop|wait|hold on|go back|i'?ve parked|i'?m parked|hey ara|are you|hello|yes|yeah|yep|no|nope|skip|none|nothing|save|ok|okay|sure|thanks|thank you)\b/i;
 function toolCheck(r) {
@@ -1238,16 +1301,19 @@ function toolCheck(r) {
   let kind = "", guide = "";
   const acted = (G.heardN || 0) <= (G.toolHeardN || 0); /* a tool call already answered the officer's last words (Patient Pat: "In person." was filled, then Ara's "Okay." to the app's guidance drew three asks) */
   if (acted) return;
-  if (!V && heard && (PROMISE_RE.test(G.bot) || FORM_REQ_RE.test(heard) && !NOT_ANSWER_RE.test(heard))) { kind = "open the form"; /* her own promise counts even after a bare yes (Patient Pat: "Sure, let's add that." to the next-step yes, no tool) */
-    guide = (PROMISE_RE.test(G.bot) ? `Your reply ("${G.bot.slice(0, 120)}") promised a form but had no tool call` : `The officer asked for a form ("${heard.slice(0, 120)}") and your last reply had no tool call`) + `, so nothing opened on the screen. Call that form's tool now, with whatever fields you have (none is fine); the app then asks the first question. Say nothing else.`; }
+  const declined = heard ? readTurn(heard) : ""; if (["no", "hold", "partial"].includes(declined)) return; /* "I'll leave it for now" (8:20 AM call, Dec 16): nothing to nudge */
+  const promise = promised(G.bot);
+  if (!V && heard && (promise || FORM_REQ_RE.test(heard) && !NOT_ANSWER_RE.test(heard))) { kind = "open the form"; /* her own promise counts even after a bare yes (Patient Pat: "Sure, let's add that." to the next-step yes, no tool) */
+    guide = (promise ? `Your reply ("${G.bot.slice(0, 120)}") promised a form but had no tool call` : `The officer asked for a form ("${heard.slice(0, 120)}") and your last reply had no tool call`) + `, so nothing opened on the screen. Call that form's tool now, with whatever fields you have (none is fine); the app then asks the first question. Say nothing else.`; }
   else if (V && V.fromVoice && !formIs("optional") && heard && !NOT_ANSWER_RE.test(heard) && !hfYes(heard) && !/\?\s*$/.test(G.bot) && heard.split(/\s+/).length <= 40) { const tl = TOOLS.find(x => x.action === V.action); if (!tl) return; kind = "fill the form";
     guide = `The officer answered the open ${ACTIONS[V.action] && ACTIONS[V.action].title ? ACTIONS[V.action].title : "form"} form's question with "${heard.slice(0, 120)}", and your last reply had no tool call, so nothing was filled in. Call ${tl.name} now with what they said (keep the fields already in). Say nothing else; the app asks the next question.`; }
   if (!kind) return;
   const started = checkStart("nudge", { what: kind, guide }); guardFired("Ara talked but didn't " + kind, `"${G.bot.slice(0, 80)}" after "${heard.slice(0, 60)}"`);
   act("step", `Ara talked but didn't ${kind} ("${G.bot.slice(0, 80)}"): asked again for the tool call (1 of ${TOOL_ASKS})`); setTimeout(() => { if (G.live && checkNow("nudge") === started) askReply(guide); }, 0);
 }
+/* kind "sess": a session.update (theme, speed) waits for the running reply too: sent mid-reply it changed her voice partway (Kip, Dec 17 low items) */
 function whenIdle(kind) {
-  if (kind === "instr") G.qInstr = true; else G.qCreate = true;
+  if (kind === "instr") G.qInstr = true; else if (kind === "sess") G.qSess = true; else G.qCreate = true;
   if (!araBusy()) { flushQueued(); return; }
   clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); // in case response.done never arrives
 }
@@ -1256,15 +1322,26 @@ function whenIdle(kind) {
 // Every refusal gives the engine a way out (Oct 27 spoken runs: Gemini asked the same question seven times after a refusal it could
 // not act on). The tool's own error says what to do; this line covers the case where it can't be done at all.
 const ESCAPE = "If you can't do what this asks, tell the officer in one short sentence what's needed or that it can't be done that way, then ask what they'd like to do next. Don't call the same tool again with the same words.";
+// Ara's words in the reply that made a refused call ("Saving it.", "Take care, Kip.", "Drafting the decline.", Kip's runs Dec 16) presume what the app
+// refused: the rest of that reply is not played or logged as said (plan v1.1 item 3). Her next reply, asked with the refusal, says what happens.
+function dropRefusedWords(callId) {
+  if (callId && (G.callSeqs || {})[callId] !== G.respSeq || !araIs("generating", "playing")) return; /* only the reply that made the call, while it is still open (a held call can be answered after it) */
+  cutReply(G.bot && G.bot.trim() ? `Ara's words with the refused call are dropped, not heard ("${G.bot.slice(0, 60)}")` : ""); }
 function toolReply(callId, out, speak = true) {
   const { say, status, instructions, ask_exactly, read_back, keep, ...data } = out || {}; /* keep: a line that stays scripted whichever way the scripted-lines setting goes (a save line) */
   if (ask_exactly) data.asked = ask_exactly; if (read_back) data.read_back = read_back;
-  if (data.ok === false && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
-  if (data.ok === false) G.toolRefusedSeq = G.respSeq; /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
-  send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify(data) } });
+  const mode = SCRIPTED(), scripted = (ask_exactly || read_back) && mode !== "none" && (read_back || keep || mode !== "fewer"); /* "none" (design 2, Kip and Claude, Dec 16): Ara says every line herself; the app only checks */
+  if (scripted) data.said_by_app = "The app says this question itself, in your voice. Say nothing until the officer answers it."; /* one owner per question (plan v1.2 item 5) */
+  if (data.ok === false && speak && !ask_exactly && !read_back && !data.next) data.next = ESCAPE;
+  if (data.ok === false && speak && !data.failed) data.next = data.next ? `${data.next} ${REFUSE_RULE}` : REFUSE_RULE; /* every refusal: never "the app failed" (Kip, Dec 16) */
+  if (data.ok === false) { G.toolRefusedSeq = G.respSeq; dropRefusedWords(callId); } /* a refused call is not Ara acting: the where-we-were check keeps waiting for her words */
+  const output = JSON.stringify(data); if (RULE_WORDS.test(output) || ROLE_RULE.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
+  send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
-  if (line && (read_back || keep || SCRIPTED() !== "fewer")) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); return; } // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
-  if (line) { act("step", `Handed to Ara to ask herself (scripted lines: read-back and save only): "${line}"`); sayWatch(line, `Ask exactly: "${line}"`); } /* the middle path: the question rides with the reply guidance, checked */
-  const g = [instructions, status, say, line ? `Ask exactly: "${line}"` : ""].filter(Boolean).join(" ");
+  if (scripted) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); if (V) floorOwn("question"); return; }
+  if (line || speak) cancelIdle(); /* None: a handed form line is the call busy again, as the app's own line is (forceSay does it for scripted lines) */ /* a form's question holds the floor until the officer speaks (Carverhill, Dec 16 2:39 PM ET) */ // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
+  const ask = line ? (read_back ? `Read this back word for word, with nothing before or after it: "${line}"` : `Ask exactly: "${line}"`) : "";
+  if (line) { act("step", `Handed to Ara to ${read_back ? "read back" : "ask"} herself (scripted lines: ${mode === "none" ? "none" : "read-back and save only"}): "${line}"`); sayWatch(line, ask); } /* the question rides with the reply guidance, checked */
+  const g = [instructions, status, say, ask].filter(Boolean).join(" ");
   if (speak) guide(g || "Reply to the officer from the tool result.");
 }

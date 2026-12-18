@@ -11,7 +11,7 @@
    said so, still trying), ended. Ara: idle, asked (a reply or scripted line requested), generating (a reply open, no sound yet), playing (its
    sound is arriving), draining (the reply is done, its sound still playing). lineN: the line number, up by one each time a line opens. */
 let smSend = () => {}, lineState = () => "ended", araState = () => "idle", downAt = () => 0, officerState = () => "silent", formState = () => "none", checkNow = () => null,
-  floorState = () => "free", questionNow = () => null, replyFate = () => "", heardResp = () => 0, cutSaid = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
+  floorState = () => "free", floorWhy = () => null, questionNow = () => null, replyFate = () => "", heardResp = () => 0, cutSaid = () => null; /* placeholders until machine.js loads (it throws if its library is missing) */
 const lineN = () => G.lineN || 0;
 const lineIs = (...s) => s.includes(lineState()), araIs = (...s) => s.includes(araState());
 const lineUp = () => lineIs("connected", "testing"); /* a line is open and in use */
@@ -23,7 +23,7 @@ const araSounding = () => araIs("playing"); /* its sound is arriving */
    (formEvent at every place the form opens, closes, saves or changes stage; the speech events in onEvent). */
 const officerSpeaking = () => officerState() === "speaking", formIs = (...s) => s.includes(formState());
 const formNow = () => typeof V !== "undefined" && V ? V.action : ""; /* the open form's action, "" for none */
-const formEvent = (type) => smSend(type, { form: formNow() });
+const formEvent = (type) => { if (type === "FORM_SAVED") G.formEndN = G.heardN || 0; /* what the officer says after a save is for the next form (validate.js evidenceLines); a close keeps them, as a no or a Planned status hands them to the next form */ smSend(type, { form: formNow() }); };
 const formBack = () => formEvent(typeof V !== "undefined" && V && V.opt ? "FORM_OPTIONAL" : "FORM_ASKING"); /* a read-back closed: back to the questions */
 
 /* ---------- timings: tune here ---------- */
@@ -87,6 +87,7 @@ function namedLoad() { const st = lsJSON(NAMED_KEY, null); if (!st || st.name !=
 function decodeNamed() { const c = G.ctx; if (!c) return; Object.entries(namedRaw).forEach(([t, b]) => { if (!namedBuf[t] && b) c.decodeAudioData(b.slice(0)).then(buf => { namedBuf[t] = buf; }).catch(() => {}); }); }
 // fetched once per name (the key holder keeps each line 30 days, so the second phone with the same name waits on nobody), never while a line is down
 async function prepNamedLines(why) {
+  if (voiceOff()) return; /* keyboard only: no phone lines to fetch (Kip's keyboard run, Dec 17: about 30 /tts calls) */
   const n = officerFirst(); if (G.namedBusy) { G.namedAgain = why; return; } if (lineIs("down") || !navigator.onLine) return; namedLoad(); /* a call while busy runs straight after (a name typed while the app-open fetch runs) */
   const want = namedTexts(n).filter(t => !namedRaw[t]); if (!want.length) { decodeNamed(); return; }
   G.namedBusy = true; let got = 0, fail = "";
@@ -126,6 +127,7 @@ async function mintToken(limit = TOKEN_WAIT_MS) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), limit); let r;
   try { r = await workerPost("", { provider: provider() }, { signal: ac.signal }); } /* the key holder mints a pass for the chosen voice engine */
   catch (e) { throw new Error(ac.signal.aborted ? `no answer in ${limit / 1000} s` : "no connection"); } finally { clearTimeout(to); }
+  if (r.status === 429) act("step", RATE_TAG + "the voice pass service said 429 (slow down)");
   if (!r.ok) throw new Error(r.status === 401 ? "bad_code" : "service_" + r.status);
   const j = await r.json();
   const t = j.value || (j.client_secret && (j.client_secret.value || j.client_secret)) || j.token || j.secret;
@@ -146,7 +148,7 @@ const idleMs = () => typeof V !== "undefined" && V && ACTIONS[V.action] ? Math.m
 const turnAnswered = () => !!(G.answeredAt && G.lastHeard && G.answeredAt >= G.lastHeard.at);
 function thinkArm() { clearTimeout(G.thinkT); const at = G.turnOpen; if (!at) return;
   G.thinkT = setTimeout(() => { if (!G.live || G.turnOpen !== at || turnAnswered() || araBusy() || officerSpeaking() || G.forced || G.pendingForce || playingLeft() > 0 || G.idleEnding || !lineUp()) return;
-    cue("think"); G.thinkAt = Date.now(); act("step", `No reply ${THINK_MS / 1000} s after the officer stopped: soft thinking tone`); }, THINK_MS); }
+    cue("think"); act("step", `No reply ${THINK_MS / 1000} s after the officer stopped: soft thinking tone`); }, THINK_MS); }
 function turnWatch() {
   if (!G.live || !G.turnOpen || G.asked || G.forced || G.pendingForce || araBusy() || G.idleEnding || !lineUp()) return;
   const heard = G.lastHeard && G.lastHeard.at >= G.turnOpen - 1500 ? String(G.lastHeard.text || "") : "", dt = Date.now() - G.turnOpen;
@@ -162,7 +164,7 @@ function turnWatch() {
       askReply((typeof answerGuide === "function" && answerGuide(heard)) || `The officer just said: "${heard}". Answer that now, out loud in one or two sentences, or call the tool it needs.`); }); }
   else if (dt >= TURN_GIVE_UP_MS && G.turnStep === 2) { G.turnOpen = 0; act("step", `No reply ${TURN_GIVE_UP_MS / 1000} s after the officer spoke: fresh line`); G.retried = 0; reconnect("the voice service stopped answering"); }
 }
-function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWatch(); quietWatch();
+function idleCheck() { if (typeof keepAlive === "function") keepAlive(); pageWatch(); deadLineWatch(); turnWatch(); quietWatch();
   // a driver can't see the screen: a soft tick every 4 s while Ara is slow to answer or the line is reconnecting
   // Oct 27 (Carverhill), back on Oct 28 after the 1.0 reset dropped it: a spoken "Ara's taking a moment." instead of the ping the first time a reply is slow; the ping only repeats after it. While reconnecting the recorded lines speak at 5 s, so no ping
   if (G.live && G.asked && Date.now() - (G.askedAt || 0) >= TICK_MS && Date.now() - (G.tickAt || 0) >= TICK_MS) { G.tickAt = Date.now(); if (!quietSay("a reply")) { cue("wait"); vlog("still working: tick"); } } /* the quiet clock keeps the recordings coming every 5 s after this (Oct 30) */
@@ -175,7 +177,7 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
   // the officer is talking but the voice service hasn't heard anything: the line may have stalled without closing (seen Oct 24 in a dead spot)
   const talking = G.speechSince && Date.now() - G.speechSince > STALL_MS && Date.now() - (G.lastMsg || 0) > STALL_MS;
   const since = Date.now() - (G.lastAct || Date.now());
-  const quiet = since >= idleAskMs() && (Date.now() - (G.loudAt || 0) >= idleAskMs() || since >= NOISE_CAP_MS) && !G.turnOpen; /* the question comes IDLE_ASK_BEFORE_MS before the limit (Oct 30) */ /* never a goodbye while the officer's words are unanswered (turnWatch reconnects instead) */ // sound on the mic counts as talking, but not for more than a minute (road noise)
+  const quiet = !holding() && since >= idleAskMs() && (Date.now() - (G.loudAt || 0) >= idleAskMs() || since >= NOISE_CAP_MS) && !G.turnOpen; /* the question comes IDLE_ASK_BEFORE_MS before the limit (Oct 30) */ /* never a goodbye while the officer's words are unanswered (turnWatch reconnects instead) */ // sound on the mic counts as talking, but not for more than a minute (road noise)
   formReask(since);
   if (!talking && !quiet) return;
   smSend("TEST_START"); const ln = lineN();
@@ -183,39 +185,63 @@ function idleCheck() { if (typeof keepAlive === "function") keepAlive(); turnWat
     const fresh = Date.now() - (G.lastMsg || 0) < LINE_TEST_MS; // the voice service is still sending: the line is alive, however slow the test (seen Oct 24: a 2.7 s test while Grok was answering)
     if (!fresh && (typeof ms !== "number" || (talking && ms > STALL_SLOW_MS))) { G.speechSince = 0; netLog(`Line stalled (${talking ? "officer talking, nothing heard back" : "12 s of quiet"})`, ms); reconnect("the line stalled"); if (talking) G.spokeInGap = true; /* what they said never reached the voice service: the new line asks them to say it again */ return; }
     if (talking) { G.speechSince = 0; return; } // the line is fine: it was background noise
-    if (Date.now() - (G.lastAct || Date.now()) >= idleAskMs()) idleStart(); });
+    if (Date.now() - (G.lastAct || Date.now()) >= idleAskMs() && !G.turnOpen && !araBusy() && !officerSpeaking()) idleStart(); }); /* checked again after the line test: the officer may have spoken meanwhile (Pat #49) */
 }
+// The page itself stopped (a hidden or throttled tab, a phone that slept): the 1 s tick came late (Kip round 3, Dec 16:
+// rows from 21:42 reached the log after 21:48, and Ara seemed silent for minutes): logged, so a review can tell it from a dead line
+const PAGE_LATE_MS = 10000, SERVICE_QUIET_MS = 20000;
+function pageWatch() { const now = Date.now(), gap = now - (G.tickAt0 || now); G.tickAt0 = now;
+  if (G.live && gap > PAGE_LATE_MS) { act("step", `Page didn't run for ${Math.round(gap / 1000)} s (the tab was hidden or throttled)`); } }
+// The app is waiting on the voice service and nothing at all has come from it for SERVICE_QUIET_MS: the line is dead though open. Needs no mic level
+// (the stall check below does), so it also catches words that never reached the service.
+function deadLineWatch() {
+  if (!G.live || !lineUp() || lineIs("testing") || G.idleEnding) return;
+  const quiet = Date.now() - (G.lastMsg || 0), on = waitingOn();
+  if (!on || !G.lastMsg || quiet < SERVICE_QUIET_MS) return;
+  netLog(`Line stalled (nothing from the voice service for ${Math.round(quiet / 1000)} s while waiting on ${on})`); reconnect("the line stalled"); }
 // With a form open, quiet for FORM_REASK_MS and nothing awaited: Ara is asked to put the pending question again, in her own words; the app says
 // nothing itself (Carverhill, Oct 30 6:06 PM: "don't want the app to do the re-ask"). Once per quiet spell; the hang-up question still comes at 50 s.
+const reaskQ = (ask) => { const a = String(ask), m = a.match(/(?:Next|Last) field:[^]*$/); if (m) return m[0].trim(); /* "Next field: the potential amount. Fill it in, or move on?", never the "is on the form" before it: the bare "Fill it in, or move on?" names no field, so Ara said the whole line again (Kip round 3, O2) */
+  const q = lastQuestionOf(a); return /\?\s*$/.test(q) && q.split(/\s+/).length >= 4 ? q : String(ask).slice(-220); }; /* a cut-short piece ("Patel?") falls back to the whole line */
 function formReask(since) {
-  if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
+  if (typeof formPosition !== "function" || !V || !ACTIONS[V.action] || holding() || G.turnOpen || G.asked || G.forced || G.pendingForce || G.silentWait || lineIs("down")) return;
   if (since < FORM_REASK_MS || !(Date.now() - (G.loudAt || 0) >= FORM_REASK_MS || since >= NOISE_CAP_MS) || G.formReaskAt > (G.lastAct || 0)) return;
   const fp = formPosition(); if (!fp || !fp.ask) return; G.formReaskAt = Date.now();
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
-  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask them the pending question again, briefly and in your own words, the question only: "${fp.ask.slice(-220)}"`);
+  const heardQ = lastQuestionOf(String(G.lastBot || "")), herOwn = /\?\s*$/.test(heardQ) && heardQ.split(/\s+/).length >= 4 && (G.lastBotAt || 0) > ((G.lastHeard && G.lastHeard.at) || 0) && wordOverlap(sameWords(heardQ), sameWords(reaskQ(fp.ask))) < 0.6;
+  if (herOwn) act("step", `The last question said was Ara's own ("${heardQ.slice(0, 80)}"), not the form's: that one is asked again`); /* Kip's None run, 9:06 PM: the answered substantive question came back */
+  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${herOwn ? heardQ : reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
 }
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls
 // the hang-up off), and no answer within IDLE_ASK_BEFORE_MS brings the goodbye too. The goodbye is Ara's line; the hang-up follows once it has played, and the phone's recording stands in when her line doesn't start.
 const idleAskMs = () => idleMs() - IDLE_ASK_BEFORE_MS, END_ASK_MS = 60000; /* how long the officer's answer to END_Q counts */
 function idleStart() {
-  G.idleEnding = true; G.idleAt = Date.now(); G.idleAsked = Date.now(); G.goodbye = false; vlog(`${idleAskMs() / 1000} seconds quiet: asking whether to hang up`);
+  G.idleEnding = true; G.idleAt = Date.now(); G.idleAsked = { at: Date.now(), n: G.heardN || 0 }; G.goodbye = false; vlog(`${idleAskMs() / 1000} seconds quiet: asking whether to hang up`);
   act("step", `Quiet for ${idleAskMs() / 1000} s: Ara asks whether to hang up, yes or no`);
   forceSay(HANGUP_Q, undefined, undefined, 0, true); /* app mechanics, kept whichever way the scripted-lines setting goes */
   G.idleTimer = setTimeout(() => idleGoodbye("no answer in " + IDLE_ASK_BEFORE_MS / 1000 + " s"), IDLE_ASK_BEFORE_MS);
 }
+/* calls the quiet hang-up off (v1.5.1, Pat #50 seeds 3#5, 6#5: a save finished 1.4 s after the hang-up question and the call still hung up 8 s later).
+   A confirmed goodbye stands unless abortGoodbye (the officer's touch or voice, or the call's end) */
+function cancelIdle(abortGoodbye = false) {
+  if (G.goodbye && !abortGoodbye) return;
+  clearTimeout(G.idleTimer); G.idleEnding = false; G.idleAt = 0; G.idleAsked = 0; G.goodbye = false;
+}
 // the officer's answer to HANGUP_Q (from the transcript): a yes ends the call with the goodbye; anything else was already a call-off (speech_started)
 function idleAnswer(text) {
-  if (!G.idleAsked || Date.now() - G.idleAsked > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
-  const yes = typeof appYes === "function" && appYes(text); G.idleAsked = 0;
+  if (!G.idleAsked || Date.now() - G.idleAsked.at > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
+  if (!((G.heardN || 0) > G.idleAsked.n)) return false; /* words from before the question are no answer to it (as endAnswer) */
+  const yes = readTurn(text, "hangup") === "yes"; G.idleAsked = 0;
   if (yes) { idleGoodbye(`the officer said yes ("${String(text).slice(0, 40)}")`); return true; }
+  cancelIdle(); busy(); /* "No." keeps the call: the 10 s timer must not hang up anyway (Pat #48/#49: 3 All and 5 None calls ended after "No.") */
   act("step", `The officer answered the hang-up question with other words: the call carries on`); return false;
 }
 // Ara asked END_Q (stop_conversation on words that didn't clearly ask to end, Carverhill's 4:29 PM call, Nov 13): a yes, or an ending phrase, brings the goodbye; other words carry on
 function endAnswer(text) {
   if (!G.endAsked || Date.now() - G.endAsked.at > END_ASK_MS || G.goodbye) return false;
   if (!((G.heardN || 0) > G.endAsked.n) || (G.lastHeard && G.lastHeard.repeat && (G.lastBotAt || 0) < G.endAsked.at)) return false; /* the words that brought the hang-up call land again 2-3 times before Ara's question: not an answer */
-  const yes = (typeof appYes === "function" && appYes(text)) || END_WORDS.test(String(text).toLowerCase().replace(/[’‘]/g, "'")); G.endAsked = 0;
+  const yes = readTurn(text, "end") === "yes"; G.endAsked = 0;
   if (yes) { checkEnd("", "sayWatch"); idleGoodbye(`the officer said yes to ending the call ("${String(text).slice(0, 40)}")`); return true; }
   act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
 }
@@ -224,7 +250,7 @@ function idleGoodbye(why) {
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
   const form = typeof V !== "undefined" && V && ACTIONS[V.action], text = form ? GOODBYE_FORM_TEXT : GOODBYE_TEXT, standIn = form ? HANGUP_FORM_TEXT : HANGUP_TEXT;
   act("step", `Hanging up (${why}): Ara says goodbye first`); vlog("goodbye: " + why);
-  if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
+  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
   forceSay(text, undefined, undefined, 0, true);
   // her line not started in time: the phone's recording stands in (Oct 28 4:16 PM the forced line never came), then the hang-up
   G.idleTimer = setTimeout(() => { if (!G.live) return;
@@ -331,7 +357,7 @@ function closeTries() { if (G.tries) G.tries.forEach(o => { if (o !== G.ws) { tr
 // where the phone is, for connection rows only, and only while the Settings switch "Record my location in connection logs" is on
 function locWanted() { return !!(S.settings.shareLocation && navigator.geolocation); }
 function locStart() { locStop(); if (!locWanted()) return;
-  try { G.locWatch = navigator.geolocation.watchPosition(pos => { G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; }, err => { G.posErr = err && err.message; }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); } catch (e) {} }
+  try { G.locWatch = navigator.geolocation.watchPosition(pos => { G.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }); } catch (e) {} }
 function locStop() { if (G.locWatch != null) { try { navigator.geolocation.clearWatch(G.locWatch); } catch (e) {} G.locWatch = null; } }
 function locInfo() { if (!locWanted()) return ""; const p = G.pos; if (!p || Date.now() - p.at > LOC_FRESH_MS) return ", location not available yet"; return `, at ${p.lat.toFixed(5)},${p.lon.toFixed(5)} (±${Math.round(p.acc || 0)} m)`; }
 function netInfo() {
@@ -374,7 +400,7 @@ async function reconnect(why) {
     sayLocal(DOWN_LINES[3], "last", namedText("last")); } /* Carverhill, Oct 29: tell them when it's the last try */ // 2 minutes since the voice service was last heard, however many tries (G.lastHeard: Oct 25 3:42 PM, a new line that didn't open in 10 s counted from the call's start and gave up after one try)
   G.drops++; G.status = "Reconnecting…"; G.createAt = 0; G.turnOpen = 0;
   if (officerSpeaking()) G.cutMidSpeech = true; /* the officer was mid-sentence when the line went: what was heard is a fragment, not their answer (real-line run, Oct 29: "You said: Record the") */
-  resetLine(); paintCall();
+  if (typeof rbLineCut === "function") rbLineCut("the line dropped"); resetLine(); paintCall();
   if (typeof watchOff === "function") watchOff("a new line"); /* whatever the app asks on the new line is its first telling there */
   if (G.drops === 1) cue("drop");
   downStart();
@@ -433,7 +459,19 @@ const CONTEXT_ASKS = CHECK_RULES.ctxWatch.asks, OPEN_Q = /what (would you like|d
 const RECONNECT_BY = () => window.__reconnectBy || (typeof S !== "undefined" && S.settings && S.settings.reconnectBy) || "ara";
 // which lines the app scripts (Carverhill, Nov 1, the test of the middle path): "all" as before, or "fewer" = only the read-back, the amount check and the
 // save line; every other line goes to Ara as guidance with the say-check (one nudge). Settings on the preview, or window.__scripted in the harnesses.
-const SCRIPTED = () => window.__scripted || (typeof S !== "undefined" && S.settings && S.settings.scripted) || "all";
+/* the phone's pick (Carverhill, Dec 18 12:18 AM ET): "all" or "none" by hand on the preview Settings; anything else (nothing saved, the old
+   "fewer", "alternate") is Alternate, the default, and the only mode on live, where the choice isn't shown */
+const scriptedPick = () => { const s = typeof S !== "undefined" && S.settings && S.settings.scripted; return s === "all" || s === "none" ? s : "alternate"; };
+const SCRIPTED = () => window.__scripted || (scriptedPick() === "alternate" ? G.arm || "all" : scriptedPick());
+/* "Alternate" (Phase 3, Carverhill's go Dec 17 8:08 PM ET): each new conversation on this phone takes the mode the last one didn't use, starting with All;
+   the mode never changes within a conversation (reconnects keep G.arm, Carry on brings it back). A mode picked by hand, or window.__scripted, wins */
+function pickArm(carry) {
+  const kept = G.keepArm; G.keepArm = ""; G.arm = "";
+  if (scriptedPick() !== "alternate") return;
+  if (carry && kept) { G.arm = kept; return; }
+  G.arm = S.settings.lastArm === "all" ? "none" : "all"; S.settings.lastArm = G.arm; S.settings.armN = (S.settings.armN || 0) + 1; save();
+}
+const armNote = () => window.__scripted ? " (test setting)" : scriptedPick() === "alternate" ? ` (alternate, call ${S.settings.armN || 1} on this phone)` : " (chosen)";
 function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
 function contextAsk(kind, w, lock) {
   const guide = `${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
@@ -544,7 +582,7 @@ function quietSay(on, gap) {
   G.quietAt = Date.now(); const secs = Math.round((gap || Date.now() - lastSoundAt()) / 1000);
   let said;
   if (lineIs("down")) said = downSay("still");
-  else if (!G.slowSaid) { said = sayLocal("Ara's taking a moment.", "slow"); if (said) { G.slowSaid = true; G.slowAt = Date.now(); } }
+  else if (!G.slowSaid) { said = sayLocal("Ara's taking a moment.", "slow"); if (said) G.slowSaid = true; }
   else { const i = G.quietN = (G.quietN || 0) + 1, t = QUIET_LINES[(i - 1) % QUIET_LINES.length]; said = sayLocal(t, "", t) || sayLocal("Ara's taking a moment.", "slow"); }
   if (said) act("step", `Quiet for ${secs} s while waiting on ${on}: the phone filled it`); else vlog(`quiet clock: nothing to play (sound not running) while waiting on ${on}`);
   return said;
@@ -563,7 +601,7 @@ function downEnd(back) { clearTimeout(G.downTimer); G.downTimer = null;
 function voiceUnavailable(why) {
   downEnd();
   netLog(`Voice service unavailable after ${Math.round(NO_LINE_GIVE_UP_MS / 60000)} minutes without a working line, ${G.drops} tries (${why})`);
-  G.resume = { at: Date.now(), lines: (G.recent || []).slice(), draft: draftSummary(), what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "" };
+  G.resume = { at: Date.now(), lines: (G.recent || []).slice(), draft: draftSummary(), what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", arm: G.arm || "" };
   cue("down");
   endCall("voice service unavailable");
   toast("The voice service isn't answering. Your form is still here. Tap the mic to try again.");
@@ -662,6 +700,7 @@ function appHidden() {
 }
 function lockPause(why) { // close the line while the phone is locked; the conversation is kept on xAI for RESUME_MS
   if (G.lockPaused) return; G.lockPaused = Date.now(); G.status = "Paused (phone locked)";
+  if (typeof rbLineCut === "function") rbLineCut("the phone locked");
   clearTimeout(G.forceTimer); clearTimeout(G.forceTick); G.forced = null; G.pendingForce = null; resetLine(); paintCall();
   if (typeof keepResume === "function") keepResume("Your phone closed the app while it was locked."); /* Oct 28: the page was discarded during a lock and the card came up on a fresh page with no explanation */
   netLog(why ? `Voice line closed while the phone was locked (${why}): it reopens when the app is back` : `Phone locked: voice line closed after ${((Date.now() - G.hiddenAt) / 1000).toFixed(1)} s (nothing is charged while the phone is locked); the conversation is kept for ${RESUME_MS / 60000} minutes`);
@@ -739,9 +778,10 @@ function micAfresh() {
 // If xAI doesn't play it, Ara is asked to say it instead (fallback), so the officer always hears it.
 function forceSay(text, then, fallback, waited = 0, keep = false) {
   if (!G.live) { G.pendingForce = null; return; }
-  if (!waited && !keep && SCRIPTED() === "fewer") { /* the middle path: Ara says it, the app checks she did */
+  if (text !== HANGUP_Q) cancelIdle(); /* the app's own line: the call is busy again */
+  if (!waited && (SCRIPTED() === "none" || (!keep && SCRIPTED() === "fewer"))) { /* the middle path, or design 2 ("none": every line, the read-back and save line too): Ara says it, the app checks she did */
     const g = `Say this now, word for word, with nothing before or after it: "${text}"${then ? " " + then : ""}`;
-    act("step", `Handed to Ara to say herself (scripted lines: read-back and save only): "${text.slice(0, 100)}"`); sayWatch(text, g); guide(g); return; }
+    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); G.handed = { text, at: Date.now() }; sayWatch(text, g); guide(g); return; }
   if (!waited) { G.pendingForce = text; G.answeredAt = Date.now(); /* answeredAt: the officer's words up to now are answered by this line (turnAnswered) */
     /* a new scripted line stands the late-copy watch down: the watch goes by words, and the app can ask the same question again on purpose ($18 real-Ara
        run, Nov 1: "When is the planned ask date, and for how much?" asked after the entity answer was cut as a late copy of the resent line; 50 s of silence) */

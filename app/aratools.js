@@ -101,21 +101,25 @@ const TOOL_HANDLERS = {
   },
   set_spooky_mode(callId, data, name) {
     if (!!data.on === spookyMode()) { toolReply(callId, { ok: true, spooky: spookyMode(), already: true, status: `Spooky mode is already ${spookyMode() ? "on" : "off"}. Don't announce it again.` }, false); return; } // e.g. after Carry on: nothing to redo, and no second welcome
-    setSpooky(!!data.on); sessUpdate(sessionCfg()); // new rules and a slower voice straight away
+    setSpooky(!!data.on); whenIdle("sess"); // new rules and a slower voice straight away
     toolReply(callId, { ok: true, spooky: spookyMode(), say: spookyMode() ? `In your haunted-house host voice, say one short welcome, such as "Mwahaha... spooky mode is on. Welcome to the haunted CRM!", then ask what they'd like to do.` : `Say only "Back to normal. The ghosts have gone home."` }); return;
   },
   set_christmas_mode(callId, data) {
     if (!!data.on === xmasMode()) { toolReply(callId, { ok: true, christmas: xmasMode(), already: true, status: `Christmas mode is already ${xmasMode() ? "on" : "off"}. Don't announce it again.` }, false); return; } // e.g. after Carry on: no second welcome
-    setXmas(!!data.on); sessUpdate(sessionCfg()); // new rules straight away
+    setXmas(!!data.on); whenIdle("sess"); // new rules straight away
     toolReply(callId, { ok: true, christmas: xmasMode(), say: xmasMode() ? `In your warm Christmas host voice, say one short welcome, such as "Ho ho ho! Christmas mode is on. Merry Christmas, and welcome to the Christmas CRM!", then ask what they'd like to do.` : `Say only "Back to normal. Merry Christmas!"` }); return;
   },
   set_speaking_speed(callId, data, name) {
     const now = talkSpeed(), next = data.change === "normal" ? 1 : SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(nearSpeed(now)) + (data.change === "faster" ? 1 : -1)))];
-    S.settings.speed = next; save(); sessUpdate(sessionCfg());
+    S.settings.speed = next; save(); whenIdle("sess");
     toolReply(callId, { ok: true, speed: next, status: next === now ? `You're already at the ${data.change === "faster" ? "fastest" : data.change === "slower" ? "slowest" : "normal"} speed. Say so in one short sentence.` : `Saved: you now talk at ${speedName(next)} speed, and it's remembered on this phone (also in Settings). Confirm in one short sentence, then carry on.` }); return;
   },
   get_process_faq(callId, data, name) {
+    const tap = tapOnlyAsked(data.question, heardWithin(10000)); /* the officer's own words too: Ara's summary of the question can lose them (Kip round 2: "not covered") */ /* the capability table answers "can I move it back?" too (core.js TAP_ONLY) */
+    if (tap) { toolReply(callId, { ok: true, answers: [{ topic: "Done by tapping", a: tapOnlyLine(tap) }], say: TAP_SAY }); return; }
     const hits = faqLookup(data.question || "");
+    /* a save from the last 5 minutes can still be undone by voice: that comes first (plan v1.2 item 2b; the guide's rule for older money stays) */
+    if (undoable(G.lastSave) && /\b(undo|reverse|correct|fix|change|edit|wrong|mistake)\b/i.test(data.question || "")) hits.unshift({ section: "Undo", q: "Can the last save be taken back?", a: `Yes: the last save, ${savedName(G.lastSave)}, can be undone by saying "undo" within 5 minutes of saving it.` });
     toolReply(callId, hits.length ? { ok: true, answers: hits.map(h => ({ topic: h.section, q: h.q, a: h.a })), say: "Answer in one to three spoken sentences from these only, using their exact names. If none of them answers the question, say it isn't covered in this proof of concept and offer to pass it to the project team." }
       : { ok: true, answers: [], say: "Nothing in the Process FAQ matches. Say it isn't covered in this proof of concept and offer to pass the question to the project team." }); return;
   },
@@ -134,8 +138,10 @@ const TOOL_HANDLERS = {
   pass_question_to_team(callId, data, name) {
     const q = String(data.question || "").trim();
     if (!q) { toolReply(callId, { ok: false, error: "No question given. Ask the officer what they'd like to pass on." }); return; }
-    act("question", q); logReady().then(on => toolReply(callId, on ? { ok: true, status: "Passed to the project team. Say so in one short sentence and ask what they'd like to do next." }
-      : { ok: false, error: "The question couldn't be sent from this phone. Say so and suggest they tell the person who shared the proof of concept." })); return;
+    /* one pass per question per call (Kip round 2, Dec 16: the same report passed twice) */
+    if ((G.teamQs || []).some(x => wordOverlap(sameWords(x), sameWords(q)) >= 0.85)) { toolReply(callId, { ok: true, already: true, status: "Already passed to the project team in this call. Say nothing more about it unless the officer asks." }, false); return; }
+    act("question", q); logReady().then(on => { if (on) (G.teamQs = G.teamQs || []).push(q); toolReply(callId, on ? { ok: true, status: "Passed to the project team. Say so in one short sentence and ask what they'd like to do next." }
+      : { ok: false, error: "The question couldn't be sent from this phone. Say so and suggest they tell the person who shared the proof of concept." }); }); return;
   },
   close_form(callId, data, name) {
     if (!V) { toolReply(callId, { ok: false, error: "No form is open, so there is nothing to close or clear. Say so in one short sentence." }); return; }
@@ -145,15 +151,16 @@ const TOOL_HANDLERS = {
   },
   stop_conversation(callId, data, name) {
     /* a hang-up can't be undone: only on the officer's own word about ending (Carverhill's 12:25 PM call, Nov 1: Ara ended the call on a bare "No.") */
-    if (G.idleEnding && G.goodbye) { toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
-    if (!officerLines(2).some(l => END_WORDS.test(l))) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
+    if ((G.idleEnding && G.goodbye) || G.ending) { guardFired("stop_conversation after the end was confirmed"); const appBye = G.idleEnding && G.goodbye && !(G.handed && [GOODBYE_TEXT, GOODBYE_FORM_TEXT].includes(G.handed.text)); /* the app's own goodbye plays (not handed to her) */
+      if ((G.ending && G.ending.seq !== G.respSeq) || appBye) dropRefusedWords(callId); /* a later reply's extra goodbye, or hers beside the app's ("Take care, Kip." then "Goodbye for now", Kip V1, Dec 17); never the only goodbye */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
+    if (!endMeant()) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
       /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
       G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
       toolReply(callId, { ok: false, error: `The officer didn't ask to end the call in so many words. Ask exactly: "${END_Q}" and nothing else; the app acts on their answer.`, next: "Ask the question and wait; don't call this tool again until they say yes." }); return; }
     toolReply(callId, { ok: true }, false);
-    G.status = "Ending…"; paintCall();
+    G.status = "Ending…"; G.ending = { seq: G.respSeq }; paintCall(); floorOwn("ending");
     const waitEnd = Date.now() + 8000;
-    const tick = () => { if (!G.live) return; const playing = G.ctx && G.playHead > G.ctx.currentTime; if (playing && Date.now() < waitEnd) setTimeout(tick, 300); else { endCall("Ara said goodbye"); toast("Conversation ended. Tap the mic any time to carry on."); } };
+    const tick = () => { if (!G.live || !G.ending) return; /* a new call started meanwhile (freshCall clears G.ending): not this one's hang-up */ const playing = G.ctx && G.playHead > G.ctx.currentTime; if (playing && Date.now() < waitEnd) setTimeout(tick, 300); else { endCall("Ara said goodbye"); toast("Conversation ended. Tap the mic any time to carry on."); } };
     setTimeout(tick, 1200); return;
   },
   call_contact(callId, data, name) {
@@ -216,8 +223,9 @@ const TOOL_HANDLERS = {
     const c = r.contact, v = givingOf(c); S.sel.contact = c.id; go("contact"); whenIdle("instr");
     toolReply(callId, { ok: true, contact: nameOf(c), lifetime: money(v.lifetime), this_year: money(v.ytd), number_of_gifts: v.count,
       last_gift: v.last ? `${money(v.last.amount)} on ${fmtDate(v.last.date)} to ${v.last.fund}` : "none",
+      gifts: (c.gifts || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 10).map(g => `${money(g.amount)} on ${fmtDate(g.date)} to ${g.fund}${g.method ? ", by " + String(g.method).toLowerCase() : ""}`), /* each gift's entity (Kip, Dec 16: where did Ruth's earlier gifts go?) */
       open_pledge_balance: v.pledgeLeft ? money(v.pledgeLeft) : "none",
-      say: "Say these figures in one or two sentences, e.g. lifetime, then this year, then the last gift and its date. 'This year' means since January 1." }); return;
+      say: "Say these figures in one or two sentences, e.g. lifetime, then this year, then the last gift and its date. 'This year' means since January 1. gifts lists the latest gifts with their entity, for when the officer asks where or when." }); return;
   },
   show_list(callId, data, name) {
     const opp = data.list === "opportunities", F = opp ? OPP_F : TASK_F, v = F[data.view] ? data.view : "open";
@@ -253,13 +261,17 @@ const TOOL_HANDLERS = {
       return;
   },
   get_contact_history(callId, data, name) {
-    const r = resolveTarget("interaction", data.contact_name);
+    /* "prepare me for my next meeting" (Carverhill's 8:28 AM call, Dec 16: Ara asked who it was with): no name means the first of this week's meetings */
+    let next = null, who = null;
+    if (!data.contact_name) { const now = new Date().toTimeString().slice(0, 5); next = weekMeetings().find(m => (m.date > todayISO() || (m.time || "") >= now) && (who = contactById(m.contactId)));
+      if (!next && !focusContact()) { toolReply(callId, { ok: false, error: "The officer has no meetings in the next seven days. Say so and ask who they'd like to prepare for." }); return; } }
+    const r = resolveTarget("interaction", who ? nameOf(who) : data.contact_name, { noNameGuard: !!who }); /* the calendar named them, not a guess */
     if (r.error) { toolReply(callId, { ok: false, error: r.error }); return; }
     const c = r.contact, T = todayISO(), focus = data.focus || "history_and_tasks"; S.sel.contact = c.id; go("contact"); whenIdle("instr");
     const ints = S.interactions.filter(i => i.contactId === c.id).sort((x, y) => (y.date || "").localeCompare(x.date || ""));
     const tasks = S.tasks.filter(t => t.contactId === c.id && !t.done).sort((x, y) => (x.due || "9999").localeCompare(y.due || "9999"));
     const o = openOpp(c.id);
-    toolReply(callId, { ok: true, contact: nameOf(c), status: c.status, opportunity: o ? `${o.name}, in ${o.stage}` : "none open",
+    toolReply(callId, { ok: true, contact: nameOf(c), meeting: next ? `${next.title}, ${dayLabel(next.date)} at ${fmtTime(next.time)}` : undefined, status: c.status, opportunity: o ? `${o.name}, in ${o.stage}` : "none open",
       interactions_total: ints.length, last_substantive: (ints.find(i => i.substantive) || {}).date ? fmtDate(ints.find(i => i.substantive).date) : "none",
       interactions: focus === "tasks" ? undefined : ints.slice(0, 6).map(i => ({ date: fmtDate(i.date) + (i.date && i.date.slice(0, 4) !== T.slice(0, 4) ? " " + i.date.slice(0, 4) : ""), how: i.type, what: i.kind === "ask" ? "ask" : "interaction", substantive: !!i.substantive, outcome: i.outcome || undefined, summary: i.summary || "" })),
       open_tasks: focus === "history" ? undefined : tasks.map(t => ({ task: t.text, on: t.oppId ? "opportunity" : "contact", due: t.due ? fmtDate(t.due) : "no due date", overdue: !!(t.due && t.due < T) })),
@@ -310,6 +322,8 @@ function onTool(callId, name, args, held) {
   busy(); G.respTool = true; G.toolHeardN = G.heardN || 0;
   const nd = checkNow("nudge"); if (nd) { act("step", `Ara called ${name} on ask ${nd.tries} of ${TOOL_ASKS} (${Math.round((Date.now() - nd.at) / 100) / 10} s after the first)`); checkEnd("the tool was called", "nudge"); }
   if (!callId || G.handled.has(callId)) return;
+  if (G.heldTurn) { G.handled.add(callId); act("step", `${name} while the officer's sentence was unfinished: nothing done`); /* turns.js holdUnfinished */
+    toolReply(callId, { ok: false, error: "The officer hasn't finished the sentence. Nothing was done; wait for the rest." }, false); return; }
   // the engine's transcript of the officer's last turn is still to come (speech ended, no transcript yet): the call waits for it, up to
   // HEARD_WAIT_MS, so the evidence rule judges the fields against what the officer just said (OpenAI sends the call first)
   if (!held && G.heardWait && (G.heardN || 0) <= G.heardWait.n && Date.now() - G.heardWait.at < HEARD_WAIT_MS) {
@@ -318,8 +332,13 @@ function onTool(callId, name, args, held) {
       if (!G.heardWait || (G.heardN || 0) > w.n || Date.now() - t0 >= HEARD_WAIT_MS) { const came = (G.heardN || 0) > w.n; vlog(`${name}: held ${Date.now() - t0} ms for the officer's transcript${came ? "" : " (it didn't come)"}`); if (came) act("step", `${name} waited ${Date.now() - t0} ms for the officer's words before the form was checked`); onTool(callId, name, args, true); }
       else setTimeout(poll, 50); })();
     return; }
+  let data = {}; try { data = typeof args === "string" ? JSON.parse(args || "{}") : (args || {}); }
+  catch (x) { /* a cut-off reply's arguments (Pipecat #7349): never run as {} (close_form would discard the draft, save_form lose its confirmation); its
+       output_item.done copy may still come whole, so the call isn't marked handled until that chance has passed */
+    if (G.badArgs && G.badArgs[callId]) return; (G.badArgs = G.badArgs || {})[callId] = true;
+    act("step", `${name} dropped: its arguments didn't parse (a cut-off reply): nothing done`);
+    setTimeout(() => { if (!G.live || G.handled.has(callId)) return; G.handled.add(callId); toolReply(callId, { ok: false, error: "The call's arguments were cut off, so nothing was done. Go on with what the officer says next." }, false); }, 400); return; }
   G.handled.add(callId);
-  let data = {}; try { data = typeof args === "string" ? JSON.parse(args || "{}") : (args || {}); } catch (x) {}
   act("step", name + " " + JSON.stringify(data));
   // a picked-up conversation replays the last tool call (Oct 28, twice: the interaction form reopened with the type from the saved report, then "I didn't catch the type"): once is enough
   const key = name + " " + JSON.stringify(data);
@@ -330,6 +349,9 @@ function onTool(callId, name, args, held) {
     toolReply(callId, { ok: false, error: `This call was already handled before the line dropped; nothing changed. ${pos ? pos.where : G.savedLine ? `The last form was saved (${G.savedLine}); no form is open.` : "No form is open."} Don't repeat it: go on with what the officer says next.` }); return; }
   (G.toolKeys = (G.toolKeys || []).slice(-5)).push({ key, at: Date.now() });
   if (Object.hasOwn(TOOL_HANDLERS, name)) { TOOL_HANDLERS[name](callId, data, name); return; }
+  const tool = TOOLS.find(t => t.name === name), last = heardWithin(10000), tapOnly = tool && !(V && V.action === tool.action) && tapOnlyAsked(last);
+  if (tapOnly) { guardFired(`${name} for an action done by tapping only (${tapName(tapOnly)})`, last); /* one answer for every tap-only action, from the table in core.js */
+    toolReply(callId, { ok: false, opened: false, error: tapOnlyReply(tapOnly) + " Don't use another form for it." }); return; }
   draftTool(callId, name, data);
 }
 // another form while the open one has the officer's answers but isn't saved (Tiffany, Nov 29: "Move Pat to cultivation", said as the next step, opened
@@ -368,6 +390,16 @@ const verbSaid = (step) => { const v = (String(step).toLowerCase().match(/[a-z]+
 // a draft tool: open or update the form on screen with what Ara heard
 const JUST_SAID_MS = 4000; // the officer's transcript can land in the same second as the tool call it should have been part of
 const ASK_AMOUNT_RE = /(amount|figure|size) of the ask|the ask (was|is|were) for|ask amount|change the ask|asked (her|him|them) for/i;
+// a name already on the form changes only when the officer's words name a name ("her last name is Chen", "it's Chen") or the open question asked
+// for one: the transcript "B. Fitz, Maria." (for "B fits Maria") renamed Maria Chen to Maria Fitz (Kip All T1, Dec 17)
+const NAME_CUE = /\b(first name|last name|surname|family name|maiden name|(her|his|their|the) name|name is|name's|spell|spelled|spelling|called|change|not|instead|actually|wrong)\b/;
+function keepNames(data, said, name) {
+  const cur = V.data || {}, heard = officerLines(2).join(" "), asked = /\bname\b/i.test(lastQuestionOf(String(G.lastBot || "")));
+  for (const k of ["first", "last"]) {
+    const was = String(cur[k] || "").trim(), now = String(data[k] || "").trim(), nl = now.toLowerCase(); if (!said.includes(k) || !was || nl === was.toLowerCase()) continue;
+    if (NAME_CUE.test(heard) || heard.includes(`it's ${nl}`) || heard.includes(`it is ${nl}`) || asked || spelledWords().some(w => w.toLowerCase() === nl)) continue; /* spelled out letter by letter counts */
+    data[k] = was; said.splice(said.indexOf(k), 1); act("step", `${name}: the ${k} name stays ${was} (Ara sent ${now}; the officer's words didn't name a name)`); }
+}
 function draftTool(callId, name, data) {
   G.tour = false; // the officer moved on to other work; keep it out of the walkthrough that gets dropped
   let tool = TOOLS.find(t => t.name === name && !t.hidden);
@@ -405,6 +437,11 @@ function draftTool(callId, name, data) {
   if (tool.action === "ask" && data.agreedAmount != null && data.amount == null && data.response !== "Countered" && ASK_AMOUNT_RE.test(officerLines(2).join(" "))) {
     data.amount = data.agreedAmount; delete data.agreedAmount; vlog(`${name}: agreedAmount ${data.amount} moved to amount: the officer changed the amount asked`);
     (data._moved = data._moved || []).push(`The officer changed the amount asked, so ${money(data.amount)} is now the Amount asked (not an agreed amount).`); }
+  // a counter is a figure different from the ask: "got back to me on the $30,000 ask. He countered." sent agreedAmount 30000 (Kip, Dec 17 T6b);
+  // dropped, so the counter-amount rule asks for it
+  if (["ask", "response"].includes(tool.action) && data.agreedAmount != null) { const d0 = V && V.action === tool.action ? readDraft() : {};
+    const asked = toNum(data.amount != null ? data.amount : d0.amount) || (tool.action === "response" ? askedOf(target.opp) : null);
+    if ((data.response || d0.response) === "Countered" && toNum(data.agreedAmount) === asked) { vlog(`${name}: agreedAmount ${data.agreedAmount} dropped: a counter equal to the amount asked`); delete data.agreedAmount; } }
   // the app suggested the follow-up wording and the officer said yes: that wording counts as said (the evidence rule would otherwise drop words Ara spoke)
   let followKeep = null;
   if (tool.action === "ask" && V && V.action === "ask" && V.askedFollow) { const s = followUpSuggestion(target), last = (officerLines(1)[0] || "");
@@ -424,6 +461,9 @@ function draftTool(callId, name, data) {
   if ((tool.action === "contact" || tool.action === "editContact") && data.permText === undefined) { const t = officerSaidTexting(); if (t !== null) { data.permText = t; vlog(`${name}: texting ${t ? "permitted" : "not permitted"}, from the officer's words`); } }
   if ((tool.action === "interaction" || tool.action === "ask") && !String(data.summary || "").trim() && !(V && V.action === tool.action && V.data && String(V.data.summary || "").trim())) {
     const t = officerSummary(); if (t) { data.summary = t; vlog(`${name}: summary taken from the officer's words`); } }
+  // the meeting type said in passing in a long sentence and left out by Ara (Kip's round 2, O3): this turn's words only, as an older line can be another meeting
+  if (ACTIONS[tool.action].fields.some(f => f.k === "meetingType") && !data.meetingType && !(V && V.action === tool.action)) { /* the words that asked for the form, not an answer to a later question ("Call her next week") */ const h = G.lastHeard, m = h && G.live && h.at >= speechAt() ? listMatch("meetingType", h.text).hits : [];
+    if (m.length === 1) { data.meetingType = m[0]; if (data._dropped) data._dropped = data._dropped.filter(x => !/type/i.test(x)); vlog(`${name}: meetingType ${m[0]}, from the officer's words`); } }
   if (tool.action === "ask" && !data.response && !(V && V.action === "ask" && V.data && V.data.response)) { const r = officerResponse(); if (r) { data.response = r; vlog(`${name}: response ${r}, from the officer's words`); } }
   // a next-step due date with no next step, on the meeting's own day or earlier, is the meeting date filed in the wrong place (seen Oct 24)
   if (tool.action === "interaction" && data.nextDue && !String(data.nextStep || "").trim() && !(V && V.data && String(V.data.nextStep || "").trim())) { const nd = normDate(data.nextDue);
@@ -450,6 +490,7 @@ function draftTool(callId, name, data) {
   const missedSpelling = (tool.action === "contact" || tool.action === "editContact") ? spelledWords().filter(w => !flat.includes(w.toLowerCase())) : [];
   if (missedSpelling.length) vlog(`${name}: spelling not used: ${missedSpelling.join(", ")}`);
   const same = V && V.action === tool.action && (V.target.contact || null) === (target.contact || null) && (V.target.item || null) === (target.item || null);
+  if (same && (tool.action === "contact" || tool.action === "editContact")) keepNames(data, said, name);
   let reread = "";
   if (same) { const cur = readDraft(), waiting = G.hands && G.saveCheck && G.saveCheck.key === V.action + JSON.stringify(cur); (V.history = V.history || []).push(Object.assign({}, cur)); if (V.history.length > 20) V.history.shift();
     const changed = said.filter(k => String(cur[k] ?? "") !== String(data[k] ?? "")); said.forEach(k => { cur[k] = data[k]; }); said.forEach(k => V.fromVoice.add(k)); V = Object.assign({}, V, { action: tool.action, target, data: prefill(tool.action, cur, target), fromVoice: V.fromVoice });
@@ -469,6 +510,8 @@ function draftTool(callId, name, data) {
     A.fields.filter(f => f.type === "select" && !f.fixed && f.k !== "fund" && fieldBlank(f, d[f.k])).forEach(f => { const opts = (typeof f.opts === "function" ? f.opts(d) : f.opts || []).filter(o => String(o).length >= 3);
       const hit = opts.find(o => optionAnswered(String(o), lines.map(l => wordsForList(f.k, l)), asked)); if (hit === undefined) return;
       d[f.k] = hit; V.fromVoice.add(f.k); vlog(`${name}: ${f.k} filled by the app from the officer's answer: ${hit}`); act("step", `The app filled the ${optLabel(f)} from the officer's answer to the question just asked`); }); renderOverlay(); }
+  // whether it was substantive, said in passing in a long sentence (Kip's round 2, O3): taken, not asked
+  if (R.alwaysAsk === "substantive" && !V.askedSubst && !V.fromVoice.has("substantive")) { const v = substSaid(); if (v !== null) { d.substantive = v; V.fromVoice.add("substantive"); act("step", `substantive ${v}, from the officer's words`); renderOverlay(); } } /* in place: d is V.data for the rest of this call (hfSave's takeSubstantive rebuilds it) */
   const missingFields = A.fields.filter(f => ((f.req && shownWhen(f, d)) || condReq.has(f.k)) && !f.fixed && fieldBlank(f, d[f.k]));
   const missing = missingFields.map(f => f.k === "campaign" && d.fund ? `Campaign (${d.badCampaign ? d.badCampaign + " isn't a campaign for " + d.fund + "; " : ""}the entity, ${d.fund}, is already set; its campaign is ${campaignsFor(d.fund).join(" or ")})` : f.label);
   // what is already on the form (filled in by the app from earlier records, or said before), so Ara never asks for it again
@@ -484,6 +527,9 @@ function draftTool(callId, name, data) {
     missing.push(`Next step and its due date (an ask still waiting for its answer needs a follow-up task, which becomes a Task for the officer: say so in one sentence, then suggest exactly these words: "${s.text}", ${dueSaid(s)}, and ask "Shall I use that, yes or no?". If they say yes, call this tool with nextStep "${s.text}" and nextDue ${s.due}; if they say no, ask what the task should say and when it's due, and use their words)`); }
   else if (!condReq.has("outcome") /* the outcome decides it */ && wantsNextStep(tool.action, d, target) && (empty(d.nextStep) || empty(d.nextDue)) && !V.nextSkipped && nextByAra() !== "no") missing.push(V.askedNext === "own" ? `Next step and its due date (the officer said yes to setting it now: ask exactly "${NEXT_OWN_Q}")` : `Next step and its due date (a substantive interaction needs one, and it becomes a Task for the officer: explain that in one sentence, then ask 'Do you want to set it now, yes or no?'; on yes ask exactly "${NEXT_OWN_Q}"; on no go on without one; listing those kinds is not suggesting: never pick one, a step or a date for them, the officer decides)`);
   // the officer just said a phone number, but this update didn't carry it (Oct 27 spoken run: Grok's call for the mobile turn had no mobile, so the app asked again)
+  const rule = fieldRule(d, A); /* a field this call set breaks a rule (a 9-digit mobile, an ask dated tomorrow): said now, not at the read-back */
+  if (rule && rule[0] in data) { act("step", `${name}: ${rule[0]} breaks a rule (${ruleWhy(rule)}): the app asks again`);
+    toolReply(callId, { ok: true, button: A.saveLabel, field: rule[0], ask_exactly: ruleSay(rule, A), next: `After the answer, call this tool again with just ${rule[0]}.` }); return; }
   const saidDigits = A.fields.some(f => f.k === "mobile") && empty(d.mobile) && data.mobile === undefined ? officerSaidDigits() : "";
   if (saidDigits) { vlog(`${name}: mobile not used: the officer said ${saidDigits}`); toolReply(callId, { ok: true, button: A.saveLabel, status: `The officer just said a phone number (the digits ${saidDigits}), but this update didn't include it. Call this tool again now with it in the mobile field, as they said it. Don't ask them to repeat it.` }); return; }
   if (missedSpelling.length) { toolReply(callId, { ok: true, button: A.saveLabel, status: `The officer just spelled out ${missedSpelling.map(w => `"${spellOut(w)}" (${w.charAt(0) + w.slice(1).toLowerCase()})`).join(" and ")}, but this update didn't use it. Call this tool again now with that exact spelling in the field they named (for a name, first or last as they said; for an email, the part before the @). If they changed how a name is spelled and the email uses that name, ask once whether the email should change to match. Don't ask them to repeat it.` });
@@ -517,8 +563,10 @@ function draftTool(callId, name, data) {
     if (nextQ && !out.ask_exactly) { V.askedNext = true;
       act("step", "The next step Ara filled in was dropped: the app asks its own next-step question"); }
     toolReply(callId, Object.assign(rest, { ask_exactly: `${notCaught(needed)}${q ? " " + q : ""}`, next: (nextQ && !out.ask_exactly ? `The app asked whether to set the next step itself. After the answer, call this tool again with nextStep and nextDue, in the officer's words; if they say no, go on without one. ` : "") + (out.next || status) })); };
+  // words that are the task's own text are not a date ("…selling his firm next year" set a due date of Jan 1, Kip round 2 T9)
+  const heardBesides = (text, draft) => { const own = String((draft && draft.text) || "").toLowerCase().replace(/[.!?]+$/, "").trim(); return own.length > 8 ? String(text).toLowerCase().replace(own, " ") : String(text); };
   // the officer's words that landed with this call may already answer the first question: then the app doesn't ask it (Oct 28: "How much is the amount?" right after "Fifty thousand dollars")
-  const justSaid = missingFields.length && G.lastHeard && G.lastHeard.at && Date.now() - G.lastHeard.at < JUST_SAID_MS && typeof fieldSaidIn === "function" && fieldSaidIn(tool.action, missingFields[0], [G.lastHeard.text])
+  const justSaid = missingFields.length && G.lastHeard && G.lastHeard.at && Date.now() - G.lastHeard.at < JUST_SAID_MS && typeof fieldSaidIn === "function" && fieldSaidIn(tool.action, missingFields[0], [(missingFields[0] && missingFields[0].type) === "date" ? heardBesides(G.lastHeard.text, d) : G.lastHeard.text])
     && !droppedNeeded([optLabel(missingFields[0])]).length ? optLabel(missingFields[0]) : ""; /* a value just dropped for want of evidence is never "just said": the question still goes out (Oct 31: the entity was dropped and not asked, 15 times) */
   if (justSaid) act("step", `The officer has just said the ${justSaid}: the app doesn't ask for it`);
   const firstQ = missingFields.length && !justSaid && !(noEmail && missingFields[0].k === "email") /* Ara explains instead (Dec 12) */ ? reqQuestion(tool.action, missingFields, d) : "";

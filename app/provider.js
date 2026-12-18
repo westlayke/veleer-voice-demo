@@ -3,11 +3,12 @@
 // same conversations can be run against another engine and compared (Carverhill: "run the same harness but with two new
 // providers"). Everything provider-specific lives here: the socket address, the session shape, scripted lines, a dropped line.
 // The rest of the app speaks the event family xAI copied from OpenAI (session.update, response.create, function_call_output…).
+const XAI_MODEL = "grok-voice-3.0"; /* pinned, not grok-voice-latest, so the model cannot change under a test run (Carverhill via Kip, Dec 16 6:17 PM ET, from xAI docs) */
 const OPENAI_MODEL = "gpt-realtime-2.1";
 const GEMINI_MODEL = "gemini-3.8-live", GEMINI_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 const PROVIDERS = {
   grok: { name: "Grok (xAI)", voices: ["ara", "eve", "rex", "sal", "leo"], defVoice: "ara", host: /api\.x\.ai/,
-    url: (resume) => "wss://api.x.ai/v1/realtime?model=grok-voice-latest" + (resume ? "&conversation_id=" + encodeURIComponent(resume) : ""),
+    url: (resume) => `wss://api.x.ai/v1/realtime?model=${XAI_MODEL}` + (resume ? "&conversation_id=" + encodeURIComponent(resume) : ""),
     protocols: (token) => ["xai-client-secret." + token],
     resume: true,    // a dropped line picks up the same conversation (conversation_id)
     forceItem: true, // a scripted line is said word for word (force_message)

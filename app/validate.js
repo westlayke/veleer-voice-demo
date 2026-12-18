@@ -51,13 +51,9 @@ const HF_YES = /\b(yes|yeah|yep|yup|ya|correct|right|sure|save|go ahead|do it|co
 const HF_NO = /^(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b|\b(don't|dont|do not|not|never) (save|do it|go ahead)|\b(not yet|hold on|hang on|wait a|change|wrong|incorrect|isn't right|not right|that's off|fix)\b/;
 // the app asked its own yes/no question: a short reply (4 words or fewer) that isn't a no, a question or a command counts as yes, whatever the
 // words ("looks good", "lock it in", "it was") (Oct 29 phrase-list review: a yes list always misses the next phrasing)
-const appYes = (text) => { const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
-  if (/\?\s*$/.test(String(text)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || (typeof HEARD_WORDS !== "undefined" && HEARD_WORDS.test(String(text)))) return false; /* a question is never a yes: "Are you there?" saved a gift (6:23 PM call, Oct 29); nor is "Actually, Ara", the start of a change of mind (Tiffany, Nov 29) */
-  if (hfYes(t)) return true;
-  if (namesField(t)) return false; /* "The amount": what to change, not a yes */
-  if (!t || t.split(" ").length > 4 || HF_NO.test(t) || /^(no|nope|nah|not|never|don't|dont|what|which|how|why|when|where|who|say|repeat|undo|cancel|wait|hold|hang|stop|skip|back|change|hmm|um|uh|huh|pardon|sorry)\b/.test(t) || /\b(no|not|don't|dont|wrong|change|undo|cancel|wait|again|driving|parked|drive|hands|free|bug|help|goodbye|bye)\b/.test(t)) return false; /* "I'm driving" is a switch, not a yes */
-  return true; };
-const hfYes = (text) => { const t = String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); return HF_YES.test(t) && !HF_NO.test(t); };
+const appYes = (text) => readTurn(text) === "yes"; /* the turn interpreter's yes (turns.js): one rule for every question */
+const turnText = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); /* lower case, letters only: the form every word list reads */
+const hfYes = (text) => { const t = turnText(text); return HF_YES.test(t) && !HF_NO.test(t); };
 const YES_WORDS = /\b(yes|yeah|yep|sure|ok|okay|fine|allowed|permitted|go ahead|of course|absolutely)\b/, NO_WORDS = /^(no|nope|nah|not)\b|\b(don't|do not|not ok|not okay|shouldn't|can't)\b/;
 // a reply that names a field of the open form ("The amount", "the date") is the officer saying what to change, never a yes (5:08 PM call, Oct 31:
 // "The amount" after "No, to change something" saved a $3 ask)
@@ -82,7 +78,10 @@ function listWordsOut(s) {
 const COUNT_WORDS = "a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|thirty|sixty|ninety|\\d+";
 const DATE_WORDS = new RegExp(`\\bin (${COUNT_WORDS}|a few|a couple of|several) (day|week|month|year)s?\\b|\\b(${COUNT_WORDS}) (day|week|month|year)s? (from|out|later|ahead|time)\\b|` + String.raw`\b(today|tomorrow|yesterday|tonight|this|next|last|coming|end of|beginning of|mid|early|late|week|weekend|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thurs|fri|sat|sun|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|first|second|third|fourth|fifth|tenth|fifteenth|twentieth|thirtieth|christmas|thanksgiving|halloween|new year|on the|by the|the \d+(st|nd|rd|th)?|\d+(st|nd|rd|th)|\d+\/\d+|\d{4})\b`);
 // every officer line of this call, lower case
-function evidenceLines() { return (G.recent || []).filter(l => l.startsWith("Officer: ")).map(l => l.slice(9).toLowerCase().replace(/[’‘]/g, "'")); }
+/* only the officer's words since the last form was saved or closed: words said for that form are no evidence for this one (Carverhill's 8:13 AM call,
+   Dec 16: the planned ask's "December 23" became the date the ask was made) */
+function evidenceLines() { if (!G.heardLines) return officerLines(8); /* Carry on: the last call's lines */
+  return G.heardLines.filter(l => l.n > (G.formEndN || 0)).map(l => l.text.toLowerCase().replace(/[’‘]/g, "'")); }
 // has the officer named this contact in this call (a name word of 3+ letters), or is it the record in front of them / the one just saved? (the name guard)
 function nameHeard(c) {
   if (!c) return false; const f = typeof focusContact === "function" ? focusContact() : null;
@@ -90,8 +89,9 @@ function nameHeard(c) {
   // the officer's own words, and Ara's lines the officer has answered (an offer "Next could be the ask for Ruth?" + "yes"); Ara's lines since the officer last spoke don't count: that's where a guess lives
   const r = G.recent || []; let i = r.length - 1; while (i >= 0 && !r[i].startsWith("Officer: ")) i--;
   const upTo = r.slice(0, i + 1), no = i >= 0 && /^officer: (no|nope|nah)\b/i.test(r[i]); let j = i - 1; while (no && j >= 0 && !r[j].startsWith("Officer: ")) j--;
-  const said = (no ? upTo.slice(0, j + 1) : upTo).filter(l => !l.startsWith("App: ")).map(l => l.replace(/^[^:]+: /, "")).join(" \n ").toLowerCase(), words = `${c.first || ""} ${c.last || ""}`.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
-  return words.some(w => new RegExp("\\b" + w.replace(/[^a-z0-9]/g, "") + "\\b").test(said.replace(/[^a-z0-9 \n]/g, "")));
+  let k = i; while (k >= 0 && r[k].startsWith("Officer: ")) k--; /* the app's own question counts when their answer is a yes ("Is that James Okafor?" + "Yes", Kip's round 2) */
+  const said = (no ? upTo.slice(0, j + 1) : upTo).filter((l, n) => !l.startsWith("App: ") || (!no && n === k && /\?\s*$/.test(l) && hfYes(r[i].slice(9)))).map(l => l.replace(/^[^:]+: /, "")).join(" \n ").toLowerCase(), words = `${c.first || ""} ${c.last || ""}`.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+  return words.some(w => new RegExp("\\b" + w.replace(/[^a-z0-9]/g, "") + "\\b").test(said.replace(/['’]s\b/g, "").replace(/[^a-z0-9 \n]/g, ""))); /* "Ruth's" names Ruth */
 }
 // did the officer say this amount, in digits or words ("25,000", "25k", "twenty-five thousand", "ten grand")?
 function amountSaid(n, lines) {
@@ -138,7 +138,7 @@ function fieldSaidIn(action, f, lines) {
 // drop every value the officer never gave; returns the labels dropped (the interaction report's substantive, next step and outcome last, in that order)
 function applyEvidence(action, data, name) {
   const A = ACTIONS[action]; if (!A) return [];
-  const lines = G.live ? evidenceLines() : []; // nothing said yet in this call (or a typed test): nothing to check against, except a $0
+  const lines = G.live ? evidenceLines() : []; // nothing said since the last form (or a typed test): nothing to check against, except a $0
   const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.askedNext && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
   const dropped = [], trio = {};
   const pre = voiceRule(action).prefilled || [];
