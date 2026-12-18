@@ -668,8 +668,9 @@ function replyCheck(r) {
   pingMs(LINE_TEST_MS).then(ms => { if (!G.live || lineN() !== ln || !lineUp()) return;
     const slow = typeof ms !== "number" || ms > SLOW_LINE_MS;
     if (slow) { act("step", `Grok gave ${why} on a slow line (test request ${typeof ms === "number" ? ms + " ms" : ms}): fresh line`); G.retried = 0; reconnect("the line is too slow"); return; }
-    act("step", `Grok gave ${why}, asked again`);
-    G.retriedAt = Date.now(); G.heardSinceRetry = false; if (!araBusy()) askReply(); });
+    const w = typeof checkNow === "function" && checkNow("sayWatch"); /* a line handed to Ara is still unsaid: ask for it alone (Kip None T9 #3, Dec 18 14:04:42 UTC: the whole guidance again, and she repeated Ken's history before it) */
+    act("step", `Grok gave ${why}, asked again${w && w.q ? " for the handed line only" : ""}`);
+    G.retriedAt = Date.now(); G.heardSinceRetry = false; if (!araBusy()) askReply(w && w.q ? `Say only this now, word for word, with nothing before or after it, and don't repeat anything you already said: "${w.q}"` : undefined); });
 }
 
 /* ---------- the phone pauses the app's sound ---------- */

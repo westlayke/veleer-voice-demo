@@ -42,4 +42,13 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     const r = await echo(p, 5.2);
     ok(r.forced.length === 0 && !r.dropEcho && !/already answered/.test(await p.log()), "toggle off changed the reading: " + JSON.stringify(r));
   });
+
+  test("v1.6.1 commit 3 (Kip None T9 #3): the no-reply retry after a handed line asks for that line alone", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; }); await signIn(p); await live(p);
+    const q = "You missed: His board chair says he is selling his firm next year. Yes to save, or no to change something?";
+    await p.evaluate((q) => { __sent.length = 0; sayWatch(q, `Answer the officer, then say this: "${q}"`); G.askGuide = "Answer the officer's question about Ken's history, then say the line."; G.respAsked = true; G.retried = 0; replyCheck({ status: "never started" }); }, q);
+    await p.waitForTimeout(600);
+    const r = await p.evaluate(() => ({ guide: G.askGuide, sent: __sent.filter(s => /response\.create/.test(s)).pop() || "" }));
+    ok(/^Say only this now/.test(r.guide) && r.guide.includes(q) && !/history/.test(r.guide) && r.sent.includes("Say only this now"), "retry guide: " + JSON.stringify(r).slice(0, 400) + " | " + (await p.log()).slice(-300));
+  });
 };
