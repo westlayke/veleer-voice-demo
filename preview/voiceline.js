@@ -222,13 +222,19 @@ function idleStart() {
   forceSay(HANGUP_Q, undefined, undefined, 0, true); /* app mechanics, kept whichever way the scripted-lines setting goes */
   G.idleTimer = setTimeout(() => idleGoodbye("no answer in " + IDLE_ASK_BEFORE_MS / 1000 + " s"), IDLE_ASK_BEFORE_MS);
 }
+/* calls the quiet hang-up off (v1.5.1, Pat #50 seeds 3#5, 6#5: a save finished 1.4 s after the hang-up question and the call still hung up 8 s later).
+   A confirmed goodbye stands unless abortGoodbye (the officer's touch or voice, or the call's end) */
+function cancelIdle(abortGoodbye = false) {
+  if (G.goodbye && !abortGoodbye) return;
+  clearTimeout(G.idleTimer); G.idleEnding = false; G.idleAt = 0; G.idleAsked = 0; G.goodbye = false;
+}
 // the officer's answer to HANGUP_Q (from the transcript): a yes ends the call with the goodbye; anything else was already a call-off (speech_started)
 function idleAnswer(text) {
   if (!G.idleAsked || Date.now() - G.idleAsked.at > IDLE_ASK_BEFORE_MS + 15000 || G.goodbye) return false;
   if (!((G.heardN || 0) > G.idleAsked.n)) return false; /* words from before the question are no answer to it (as endAnswer) */
   const yes = readTurn(text, "hangup") === "yes"; G.idleAsked = 0;
   if (yes) { idleGoodbye(`the officer said yes ("${String(text).slice(0, 40)}")`); return true; }
-  clearTimeout(G.idleTimer); G.idleEnding = false; G.idleAt = 0; busy(); /* "No." keeps the call: the 10 s timer must not hang up anyway (Pat #48/#49: 3 All and 5 None calls ended after "No.") */
+  cancelIdle(); busy(); /* "No." keeps the call: the 10 s timer must not hang up anyway (Pat #48/#49: 3 All and 5 None calls ended after "No.") */
   act("step", `The officer answered the hang-up question with other words: the call carries on`); return false;
 }
 // Ara asked END_Q (stop_conversation on words that didn't clearly ask to end, Carverhill's 4:29 PM call, Nov 13): a yes, or an ending phrase, brings the goodbye; other words carry on
@@ -394,7 +400,7 @@ async function reconnect(why) {
     sayLocal(DOWN_LINES[3], "last", namedText("last")); } /* Carverhill, Oct 29: tell them when it's the last try */ // 2 minutes since the voice service was last heard, however many tries (G.lastHeard: Oct 25 3:42 PM, a new line that didn't open in 10 s counted from the call's start and gave up after one try)
   G.drops++; G.status = "Reconnecting…"; G.createAt = 0; G.turnOpen = 0;
   if (officerSpeaking()) G.cutMidSpeech = true; /* the officer was mid-sentence when the line went: what was heard is a fragment, not their answer (real-line run, Oct 29: "You said: Record the") */
-  resetLine(); paintCall();
+  if (typeof rbLineCut === "function") rbLineCut("the line dropped"); resetLine(); paintCall();
   if (typeof watchOff === "function") watchOff("a new line"); /* whatever the app asks on the new line is its first telling there */
   if (G.drops === 1) cue("drop");
   downStart();
@@ -682,6 +688,7 @@ function appHidden() {
 }
 function lockPause(why) { // close the line while the phone is locked; the conversation is kept on xAI for RESUME_MS
   if (G.lockPaused) return; G.lockPaused = Date.now(); G.status = "Paused (phone locked)";
+  if (typeof rbLineCut === "function") rbLineCut("the phone locked");
   clearTimeout(G.forceTimer); clearTimeout(G.forceTick); G.forced = null; G.pendingForce = null; resetLine(); paintCall();
   if (typeof keepResume === "function") keepResume("Your phone closed the app while it was locked."); /* Oct 28: the page was discarded during a lock and the card came up on a fresh page with no explanation */
   netLog(why ? `Voice line closed while the phone was locked (${why}): it reopens when the app is back` : `Phone locked: voice line closed after ${((Date.now() - G.hiddenAt) / 1000).toFixed(1)} s (nothing is charged while the phone is locked); the conversation is kept for ${RESUME_MS / 60000} minutes`);
@@ -759,6 +766,7 @@ function micAfresh() {
 // If xAI doesn't play it, Ara is asked to say it instead (fallback), so the officer always hears it.
 function forceSay(text, then, fallback, waited = 0, keep = false) {
   if (!G.live) { G.pendingForce = null; return; }
+  if (text !== HANGUP_Q) cancelIdle(); /* the app's own line: the call is busy again */
   if (!waited && (SCRIPTED() === "none" || (!keep && SCRIPTED() === "fewer"))) { /* the middle path, or design 2 ("none": every line, the read-back and save line too): Ara says it, the app checks she did */
     const g = `Say this now, word for word, with nothing before or after it: "${text}"${then ? " " + then : ""}`;
     act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); G.handed = { text, at: Date.now() }; sayWatch(text, g); guide(g); return; }

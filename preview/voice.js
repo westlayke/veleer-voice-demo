@@ -97,11 +97,12 @@ const FORM_WORDS = {
   gift: /\b(gift|check|cheque|donat|gave|give|money|payment|paid|received|wire|cash|credit card|stock|contribution)\b/,
   payment: /\b(payment|paid|pay|check|cheque|money|received|installment|gift|wire|cash)\b/,
 };
+const NEW_ENTRY = /\b(another|new|second|also|now log)\b/; /* the same form again from the turn that saved it: only with words that ask for a new one */
 function formAskedFor(action) {
   const re = FORM_WORDS[action]; if (!re || !G.live) return true;
   if (!(G.lastSaved && Date.now() - G.lastSaved.at < 120000)) return true; // the rule bites where the problem was: moving on to another form right after a save
   const since = G.lastSaved.action === action ? Math.max(0, (G.heardN || 0) - (G.lastSaved.n || 0)) : 3; /* the same form again: only words said after its save count (Pat #48/#49: an Interaction report saved twice from the words before the save) */
-  if (!since && (G.heardN || 0) > 0) return re.test(officerLines(1)[0] || ""); /* only the turn that saved it, and only if it asked for this form ("Yes. Now log another interaction for Bob"); no officer words at all (a tap, a check) keeps the old rule */
+  if (!since && (G.heardN || 0) > 0) { const t = officerLines(1)[0] || ""; return re.test(t) && NEW_ENTRY.test(t); } /* only the turn that saved it, and only if it asked for a new one ("Yes. Now log another interaction for Bob"); its own words ("Yes. Call him on Friday about the donation", Pat #50: 9 Interaction reports saved twice) are no ask; no officer words at all (a tap, a check) keeps the old rule */
   const ls0 = officerLines(Math.min(3, since || 3)).map(t => t.replace(/\bcontinue cultivation\b/g, "")) /* the outcome "Interested, continue cultivation" is no ask for the Cultivation form (Dec 12) */.filter(t => !/^((turn on |switch on |start |use )?(hands ?free|driving)( mode)?( on)?|(i'm|i am) driving( now)?)[.!]?$/.test(t.trim())), AYT = (t) => HEARD_WORDS.test(t) && t.split(/\s+/).length <= 6; /* heard.js's check-in words, a short line only */
   if (!ls0.length) return true; // nothing said yet (or only "I'm driving"): a tap or typed flow
   const ls = ls0.filter(t => !AYT(t.trim())); if (!ls.length) return false; /* nor "Are you there?" (Pat #49: a 23-minute loop): only that since, no request */
@@ -109,8 +110,8 @@ function formAskedFor(action) {
   if (ls[ls.length - 1].split(/\s+/).length > 4 && !hfYes(ls[ls.length - 1]) && !/^(no|nope|nah|yes|yeah|yep|sure|ok|okay|please|go ahead|do it|let's do (it|that)|that's (right|fine|it))\b/.test(ls[ls.length - 1])) return true; /* a sentence of their own is a request, whatever words it uses (Oct 29 phrase-list review: "Let's do the same for Bob") */
   if (G.copyHeardN === (G.heardN || 0)) return false; /* only a copy of their earlier words came since Ara's line: no yes to it yet (copyAfterAra) */
   const last = ls[ls.length - 1], a0 = askedBefore(2) + " " + ((G.recent || []).filter(l => !l.startsWith("Officer: ")).slice(-1)[0] || "").toLowerCase(),
-    a = a0 + (/do that now/.test(a0) && G.lastSaved && G.lastSaved.nextLine ? " " + G.lastSaved.nextLine.toLowerCase() : ""); /* a yes to the step offer asked again without its step ("That was already saved. Do you want to do that now?"): the step is the one the save line named (Oct 31, Patient Pat: refused as "the officer hasn't asked for the form") */ // a yes to Ara offering that form counts; a yes to "shall I save it?" doesn't, even when the read-back names the form
-  return (hfYes(last) || /^(yes|yeah|yep|sure|ok|okay|please|go ahead|let's|lets|do it)\b/.test(last)) && re.test(a) && !/shall i save|save it\?|save it, or change|yes to save|is that (right|correct)|ok to save|ready to save/.test(a);
+    a = /the next step|do that now/.test(a0) && G.lastSaved && G.lastSaved.nextLine ? G.lastSaved.nextLine.toLowerCase() : a0; /* a yes to the next-step offer is a yes to that step only, not to the save line before it ("Sounds like a good meeting! Interaction report saved...", Pat #50 11#4, 14#4, 15#2) */ /* a yes to the step offer asked again without its step ("That was already saved. Do you want to do that now?"): the step is the one the save line named (Oct 31, Patient Pat: refused as "the officer hasn't asked for the form") */ // a yes to Ara offering that form counts; a yes to "shall I save it?" doesn't, even when the read-back names the form
+  return (hfYes(last) || /^(yes|yeah|yep|sure|ok|okay|please|go ahead|let's|lets|do it)\b/.test(last)) && re.test(a) && !/shall i save|save it\?|save it, or change|yes to save|is that (right|correct)|ok to save|ready to save/.test(a0);
 }
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 function normDate(v) {
@@ -598,7 +599,7 @@ const sessionCfg = () => ({ voice: providerVoice(), instructions: sentInstructio
   audio: { input: Object.assign({ format: { type: "audio/pcm", rate: 24000 } }, binAudio() ? { transport: "binary" } : {}), output: Object.assign({ format: { type: "audio/pcm", rate: 24000 }, speed: talkSpeed() * (spookyMode() ? 0.9 : 1) }, binAudio() ? { transport: "binary" } : {}) } }); // spooky mode: a touch slower, like a haunted-house host
 const speedName = (v) => SPEED_NAMES[nearSpeed(v)].toLowerCase();
 const busy = () => { G.lastAct = Date.now(); };
-document.addEventListener("pointerdown", () => { if (G.live) { busy(); if (G.idleEnding) { G.idleEnding = false; G.goodbye = false; G.idleAsked = 0; clearTimeout(G.idleTimer); } } }, true);
+document.addEventListener("pointerdown", () => { if (G.live) { busy(); if (G.idleEnding) cancelIdle(true); } }, true);
 document.addEventListener("input", () => { if (G.live) busy(); }, true);
 // The call's sound and mic: a fresh audio context, Ara's output chain (gain + analyser for heard.js), the mic, and the capture node
 // that streams PCM to the line. Used at the start of a call and again after the phone was locked: iOS brings a web page's sound back
@@ -852,7 +853,7 @@ function resumeModal() {
 }
 const resumeLine = (r) => `The officer's last conversation with you was cut off (a phone call, an alarm or the phone locking) and they tapped Carry on. ${r.lines.length ? `The last things said were:\n${r.lines.join("\n")}\n` : ""}${r.draft ? r.draft + " Nothing on that open form is saved yet: never say it is saved, marked or done, say it's on the form. " + (r.where ? r.where + " " : "") : ""}${r.hands ? "Hands-free mode is still on: you save with the officer's yes after a read-back, as before. Don't announce it. " : ""}Say "${spookyMode() ? "Welcome back to the haunted CRM" : xmasMode() ? "Welcome back, and Merry Christmas" : "Welcome back"}"${spookyMode() ? " in your haunted-house host voice" : xmasMode() ? " in your warm Christmas host voice" : ""} and, in one short sentence, what you were doing together, then ask the next question needed to finish it. Do not start over or ask for anything already filled in. Anything already done before the cut-off stays done${spookyMode() ? " (spooky mode is already on: don't turn it on again or announce it)" : xmasMode() ? " (Christmas mode is already on: don't turn it on again or announce it)" : ""}; never redo it.`;
 function endCall(why) {
-  clearInterval(G.idleTick); clearInterval(G.netTick); clearTimeout(G.idleTimer); G.idleEnding = false; G.endAsked = 0;
+  clearInterval(G.idleTick); clearInterval(G.netTick); cancelIdle(true); G.endAsked = 0;
   G.live = false; G.hands = false; G.saveCheck = null; formBack(); G.savedByWords = 0; G.sync = null; G.syncN = 0; G.syncPending = null; G.stateOkAt = 0; clearTimeout(G.syncTimer); G.hfYesAt = 0; G.resumedHeardN = 0; G.qGuide = ""; G.askGuide = ""; stopPlayback(); letSleep(); if (typeof downEnd === "function") downEnd(); if (typeof locStop === "function") locStop();
   try { G.ws && G.ws.close(); } catch (e) {} closeTries();
   try { G.stream && G.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
@@ -1108,7 +1109,7 @@ function onEvent(e) {
   else if (t === "response.done" && G.bot && G.cancelSeq === G.respSeq) act("step", `Cancelled, not heard: "${G.bot.slice(0, 120)}"`); /* H3 */
   else if (t === "response.done" && G.bot) { G.lastBot = G.bot; G.lastBotAt = Date.now(); act("grok", G.bot); ruleCheck(G.bot); if (typeof lineHeard === "function") lineHeard(G.bot, done.status); recent(botName(), G.bot); saveAckCheck(G.bot); }
   if (t === "response.done") { contextCheck(e.response || {}); toolCheck(e.response || {}); if (over) {} /* unheard: no check counts it as said */ else if (typeof ynCheck === "function") ynCheck(e.response || {}); if (typeof sayCheck === "function") sayCheck(e.response || {}); replyCheck(e.response || {}); G.bot = ""; }
-  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); moreWords(); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
+  if (t === "input_audio_buffer.speech_started") { statBargeIn(playingLeft()); moreWords(); busy(); if (G.idleEnding) { G.idleEnding = false; clearTimeout(G.idleTimer); } /* idleAsked and idleAt stay: the words that follow are the answer (idleAnswer) */ interruptStart(); if (typeof rbTalkOver === "function") rbTalkOver(); if (typeof talkedOver === "function") talkedOver(); truncateSpoken(); stopPlayback(); G.status = "Listening"; G.bot = ""; G.caps = []; paintCall();
     if (G.asked && !araBusy() && PROV().forceItem) { if (G.savedAt && Date.now() - G.savedAt < SAVE_ECHO_MS) act("step", "The officer spoke right after a save: the save confirmation is still coming (not cancelled)"); /* Oct 28 12:54 PM call: a repeated "yes, save it" cancelled the confirmation and the officer heard nothing */
       else dropAsk("The officer spoke while a reply was still requested: that request is dropped (one question, one answer)"); } } /* no response.cancel here: nothing is being generated yet and the service answers "Cancellation failed: no active response found" (Oct 28) */ /* Oct 25 review item 10: stacked re-asks gave three "I'm here" in a row */
   else if (t === "input_audio_buffer.speech_stopped") { G.status = "Thinking…"; G.lastSpeechStop = Date.now();
@@ -1336,7 +1337,8 @@ function toolReply(callId, out, speak = true) {
   const output = JSON.stringify(data); if (RULE_WORDS.test(output) || ROLE_RULE.test(output)) G.ruleToolAt = Date.now(); /* ruleCheck: a rule Ara states should come from a tool */
   send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output } });
   const line = ask_exactly || read_back;
-  if (scripted) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); if (V) floorOwn("question"); return; } /* a form's question holds the floor until the officer speaks (Carverhill, Dec 16 2:39 PM ET) */ // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
+  if (scripted) { forceSay(line, undefined, undefined, 0, !!(read_back || keep)); if (V) floorOwn("question"); return; }
+  if (line || speak) cancelIdle(); /* None: a handed form line is the call busy again, as the app's own line is (forceSay does it for scripted lines) */ /* a form's question holds the floor until the officer speaks (Carverhill, Dec 16 2:39 PM ET) */ // the scripted line is the turn: no reply request after it; the read-back stays scripted whichever way
   const ask = line ? (read_back ? `Read this back word for word, with nothing before or after it: "${line}"` : `Ask exactly: "${line}"`) : "";
   if (line) { act("step", `Handed to Ara to ${read_back ? "read back" : "ask"} herself (scripted lines: ${mode === "none" ? "none" : "read-back and save only"}): "${line}"`); sayWatch(line, ask); } /* the question rides with the reply guidance, checked */
   const g = [instructions, status, say, ask].filter(Boolean).join(" ");

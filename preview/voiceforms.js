@@ -639,6 +639,14 @@ function rbTalkOver() {
   if (left <= qS) { c.overQ = Date.now(); c.overQText = q; act("step", `The officer started talking over the save question (${left.toFixed(1)} s still to play): only a clear yes counts`); return; }
   c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; const r = G.lastLine, total = r && r.stat && RB_Q.test(r.line || r.text || "") ? r.stat.samples / 24000 : 0, missed = missedPart(line, q, left, c.lead, total); c.replay = missed ? `You missed: ${missed}. ${q}` : q; act("step", `The officer talked over the read-back (${left.toFixed(1)} s still to play): nothing counts as a yes until the save question is heard again`);
 }
+/* the line dropped or the phone locked before the read-back played to its end (v1.5.1, Pat #50 1#1, 2#1: "Yes." saved an Interaction report whose
+   read-back was cut 0.4 s in): as a talk-over, no yes counts until it is heard again; the whole read-back is said again, as how much was heard is unknown */
+function rbLineCut(why) {
+  const c = G.saveCheck; if (!c || !G.hands || c.cutAt) return;
+  const r = G.lastLine; if (r && RB_Q.test(r.line || r.text || "") && (r.heardN || 0) >= (c.n || 0) && !(playingLeft() > 0.25)) return; /* heard to its end */
+  c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; c.overQ = 0; c.replay = readbackLine();
+  act("step", `The read-back was cut off (${why}): nothing counts as a yes until it is heard again`);
+}
 // the part of the read-back the officer talked over (plan v1.1 item 4, option A, Carverhill Dec 16 12:23 PM ET): the words still to play, back to the
 // start of their clause, without the closing save question. The time left is shared out by words, as the line plays at an even pace.
 // Ara's lead-in before the read-back ("That's on the form.", Kip round 2, O2) takes time to say but is never part of what is said again.
@@ -784,7 +792,7 @@ function hfCommit() {
 function formPosition() {
   if (!V || !ACTIONS[V.action]) return null;
   const A = ACTIONS[V.action], d = readDraft(), key = V.action + JSON.stringify(d), label = (k) => ((A.fields || []).find(f => f.k === k) || {}).label || k;
-  if (G.hands && G.saveCheck && G.saveCheck.key === key) return { where: `The "${A.title}" form has been read back in full and is waiting for the officer's yes to save it; the app asks "${SAVE_Q}" again itself.`, ask: readbackLine() };
+  if (G.hands && G.saveCheck && G.saveCheck.key === key) return { where: G.saveCheck.cutAt && !G.saveCheck.replayAt ? `The "${A.title}" form's read-back was cut off before the officer heard it all; the app reads it back again itself and waits for the officer's yes.` : `The "${A.title}" form has been read back in full and is waiting for the officer's yes to save it; the app asks "${SAVE_Q}" again itself.`, ask: readbackLine() };
   if (V.opt && V.opt.cur) { const st = optSteps().find(x => x.k === V.opt.cur); if (st) return { where: `The optional questions for the "${A.title}" form are at "${label(st.k)}" (the earlier ones are done); the app asks it again itself.`, ask: optQuestion(st, optWho(), V.opt.only === st.k) }; }
   if (V.choice === "saveOrOpt") return { where: `Every required field of the "${A.title}" form is in; the app asked whether to save it or add the optional details first, and asks again itself.`, ask: `That's everything the ${formName(A)} form needs. Save it, or add the optional details first?` };
   if (voiceRule(V.action).alwaysAsk === "substantive" && V.askedSubst && !V.fromVoice.has("substantive")) return { where: "Whether the interaction was substantive is still unanswered.", ask: SUBST_Q };
