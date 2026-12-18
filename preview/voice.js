@@ -1043,8 +1043,8 @@ function ask(request) {
   if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null); return; }
   if (request) notice(`The officer tapped: ${request}`);
 }
-// does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply
-const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
+// does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double, a cancelled reply or (__handedKeep) a muted one
+const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled" && !(HANDED_KEEP() && G.cancelSeq === G.respSeq);
 // the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
 // a command or answer of the app's took them.
 // A known person's first name heard with a different spelling ("Mae Ito" for Mei Ito, Kip round 3: the key terms don't change the service's spelling):
