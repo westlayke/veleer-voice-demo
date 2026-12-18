@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~4:10 PM ET: v1.6.4 plan (no build): None undo never says "Undone"
+Plan: docs/plans/voice-fix-plan-v1.6.4-2026-12-18.md. 15 None undos in D1: 12 via voiceCommand fail (cutForAppLine response.cancel on Ara's automatic reply; her reply plays anyway with a gap; the handed reply never comes; sayCheck nudges; 5 s silence); 3 via "Yes. Now undo" (no cancel) all succeed (auto reply, then the handed line 2 s later). Fix behind window.__handedKeep: in None, cutForAppLine mutes the running reply locally (stopResp) instead of response.cancel, sayCheck ignores it, the handed reply follows. Awaiting Kip's OK.
+
 ## Dec 18, ~2:45 PM ET: v1.6.3 on preview = ffeea25 [kip-test], CI green
 window.__undoSay = "on" (off by default): UNDO_DONE ("The app has already undone it. Say it as done; never say you can't undo or ask them to say undo again.") leads the guidance after every app undo: named undo and undo+rest (all modes), plain undo / undo-offer yes / yes+undo (only when the line is handed to Ara, scripted none). Check 41-v163.js; 33 undo checks pass. Lines 7774 -> 7778, flags 238. Live untouched (e1fb928).
 
