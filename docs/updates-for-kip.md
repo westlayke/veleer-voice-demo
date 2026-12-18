@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17 ~8:05 PM ET: joint report updated to v1.5.1 Pat (#52/#53)
+- Cards, main table, progress table (new column "Dec 17 v1.5.1 (3d5a6f0)"), new row "Forms saved twice" 0/0, summary, build notes, go-forward step 1 (re-run T4/T5/O5/T1 on v1.5.1), "still open" line (2#1 late fragment, 2 refactors).
+- Steps: All 2,854 (2,222 scripted, 78%); None 2,846 (0; 2,182 handed).
+- Flags: one-decimal rounding; None Closed Won 97 -> 94 is within noise at 100 conv/arm; Real Ara and 18 flows still from 33bc93e (paid re-run = Carverhill's call).
+
 ## Dec 17 7:11 PM ET: PREVIEW 3d5a6f0, v1.5.1 (Kip + Claude agreed)
 - Edge 1: cancelIdle(abortGoodbye) in voiceline.js; forceSay (not HANGUP_Q) and toolReply's handed line call it; pointerdown/endCall pass true; a confirmed goodbye stands otherwise. speech_started kept as it was (idleAsked/idleAt must survive so the words after it answer the hang-up question; cancelIdle(true) there broke the quiet hang-up check).
 - Edge 2: rbLineCut(why) in voiceforms.js, called before resetLine in reconnect and lockPause: read-back not heard to its end -> cutAt, replay = whole read-back; formPosition says it was cut.
