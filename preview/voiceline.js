@@ -241,10 +241,14 @@ function idleAnswer(text) {
 function endAnswer(text) {
   if (!G.endAsked || Date.now() - G.endAsked.at > END_ASK_MS || G.goodbye) return false;
   if (!((G.heardN || 0) > G.endAsked.n) || (G.lastHeard && G.lastHeard.repeat && (G.lastBotAt || 0) < G.endAsked.at)) return false; /* the words that brought the hang-up call land again 2-3 times before Ara's question: not an answer */
-  const yes = readTurn(text, "end") === "yes"; G.endAsked = 0;
+  const yes = readTurn(text, "end") === "yes"; if (!yes && HEARD_WORDS.test(text)) return false; /* "Hello?" is no answer: the question stays open (Carverhill's 11:29 AM call, Dec 18) */
+  G.endAsked = 0;
   if (yes) { checkEnd("", "sayWatch"); idleGoodbye(`the officer said yes to ending the call ("${String(text).slice(0, 40)}")`); return true; }
   act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
 }
+/* Ara asked END_Q again in her own words: the officer's next words answer it (Dec 18 call: her repeat after "Hello?" left "Yes." refused) */
+const armEndAsk = () => { G.endAsked = { at: Date.now(), n: G.heardN || 0 }; };
+function endAskSaid(bot) { if (G.live && !G.ending && /\?\s*$/.test(bot) && /\bend (the|this|our) (call|conversation)\b/i.test(lastQuestionOf(bot))) armEndAsk(); } /* her wording may differ; "Do you want to save it now, yes or no?" must not count */
 function idleGoodbye(why) {
   clearTimeout(G.idleTimer); if (!G.live) return;
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;

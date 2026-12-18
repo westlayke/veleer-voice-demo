@@ -155,7 +155,7 @@ const TOOL_HANDLERS = {
       if ((G.ending && G.ending.seq !== G.respSeq) || appBye) dropRefusedWords(callId); /* a later reply's extra goodbye, or hers beside the app's ("Take care, Kip." then "Goodbye for now", Kip V1, Dec 17); never the only goodbye */ toolReply(callId, { ok: true, already_ending: true, status: "The app is already ending the call: say nothing more." }, false); return; } /* the officer's yes to END_Q already brought the goodbye */
     if (!endMeant()) { vlog(`${name}: held, the officer didn't ask to end the call in so many words: Ara asks`); guardFired("stop_conversation with no word from the officer about ending", officerLines(1)[0] || "");
       /* Carverhill, Nov 13: Ara had it right ("good for today"), so instead of a refusal the officer gets the yes-or-no question; their answer decides (endAnswer) */
-      G.endAsked = { at: Date.now(), n: G.heardN || 0 }; act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
+      armEndAsk(); act("step", `Ara is handed the end-the-call question: "${END_Q}"`); sayWatch(END_Q, `Ask exactly: "${END_Q}"`);
       toolReply(callId, { ok: false, error: `The officer didn't ask to end the call in so many words. Ask exactly: "${END_Q}" and nothing else; the app acts on their answer.`, next: "Ask the question and wait; don't call this tool again until they say yes." }); return; }
     toolReply(callId, { ok: true }, false);
     G.status = "Ending…"; G.ending = { seq: G.respSeq }; paintCall(); floorOwn("ending");

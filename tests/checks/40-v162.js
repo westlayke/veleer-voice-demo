@@ -1,0 +1,28 @@
+// Voice fix plan v1.6.2 (Carverhill's 11:29 AM and 11:38 AM ET calls, Dec 18 2026; approved by Carverhill via Kip 12:36 PM ET).
+module.exports = ({ test, ok, signIn, ara, said }) => {
+  const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
+  const araSays = (p, text) => p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: text }, { type: "response.done", response: { status: "completed" } }]);
+  const END_Q = "Do you want to end the call now, yes or no?";
+
+  test("v1.6.2 commit 1 (mxt7dvde 16:36): \"let's actually stop for today\" ends the call; \"Hello?\" leaves the end question open; Ara's own repeat of it re-opens it", async (p) => {
+    await signIn(p); await live(p);
+    const words = await p.evaluate(() => ["Actually, let's actually stop for today. Thank you for your help.", "Let's just stop here.", "We can stop for the day."].map(t => END_WORDS.test(t.toLowerCase()))
+      .concat(["Let's stop by his office next week.", "Stop the form for a second."].map(t => !END_WORDS.test(t.toLowerCase()))));
+    ok(words.every(Boolean), "END_WORDS: " + JSON.stringify(words));
+    /* the call's sequence: a hang-up on unclear words, Ara asks, "Hello?", she asks again herself, "Yes." */
+    await said(p, "Okay, I think I'm about done with this one."); await p.waitForTimeout(150);
+    await ara(p, "stop_conversation", {}); await p.waitForTimeout(200); await araSays(p, END_Q); await p.waitForTimeout(150);
+    await said(p, "Hello?"); await p.waitForTimeout(250);
+    ok(await p.evaluate(() => G.live && G.endAsked && !G.goodbye), "\"Hello?\" closed the end-the-call question: " + (await p.log()).slice(-300));
+    await p.evaluate(() => { G.endAsked = 0; }); /* as on live: the question cleared */
+    await araSays(p, "I'm here. " + END_Q); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => !!G.endAsked), "Ara's own repeat of the question didn't open it again");
+    await p.evaluate(() => { G.endAsked = 0; }); await araSays(p, "Do you want to save it now, yes or no?"); await p.waitForTimeout(100);
+    ok(await p.evaluate(() => !G.endAsked), "a save question opened the end-the-call question");
+    await araSays(p, "Would you like to end the call now, yes or no?"); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => !!G.endAsked), "her reworded end question didn't open it");
+    await p.evaluate(() => { window.__noAutoForce = true; }); await said(p, "Yes."); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => G.goodbye && G.idleEnding) && /officer said yes to ending the call/.test(await p.log()), "\"Yes.\" to her repeat didn't bring the goodbye: " + (await p.log()).slice(-300));
+    await p.evaluate(() => { window.__noAutoForce = false; });
+  });
+};
