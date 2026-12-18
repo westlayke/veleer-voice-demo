@@ -36,4 +36,12 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(!/has just said the planned ask date/i.test(await p.log()), "\"next step\" counted as the planned ask date: " + (await p.log()).slice(-300));
     await p.evaluate(() => { window.__noAutoForce = false; });
   });
+
+  test("v1.6.2 commit 3 (mxt7dvde 16:32): contact details and Ara's snapshot give a capacity rating with its range", async (p) => {
+    await signIn(p); await live(p);
+    const r = await ara(p, "get_contact_details", { contact_name: "James Okafor" });
+    const rated = await p.evaluate(() => S.contacts.find(c => c.first === "James").capacity);
+    ok(rated && new RegExp("^" + rated + ", \\$").test(String(r.fields && r.fields.capacity_rating.value)), "contact details: " + JSON.stringify(r.fields && r.fields.capacity_rating));
+    ok(await p.evaluate(() => /James Okafor \([^)]*capacity [A-E], \$/.test(crmSnapshot())), "snapshot: " + (await p.evaluate(() => crmSnapshot().slice(0, 200))));
+  });
 };

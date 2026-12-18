@@ -182,7 +182,7 @@ const TOOL_HANDLERS = {
       name: F(nameOf(c), OFF), email: F(c.email || "Not given", OFF), mobile: F(c.mobile || "Not given", OFF),
       email_permitted: F(yn(c.permEmail), OFF), calls_permitted: F(yn(c.permCalls), OFF), texting_permitted: F(yn(c.permText), OFF),
       texting_permission_source: c.permText ? F(c.permSource || "Not given", OFF) : "Only recorded when texting is permitted", how_we_met: F(c.howMet || "Not given", OFF),
-      capacity_rating: F(c.capacity || "Not rated", OFF + ", or by voice with set_capacity_rating"),
+      capacity_rating: F(c.capacity ? capSaid(c.capacity) : "Not rated", /* letter and range (Carverhill, Dec 18) */ OFF + ", or by voice with set_capacity_rating"),
       ally_do_not_solicit: F(yn(c.ally), c.ally ? (lockedOff(c, "ally") ? "Only the officer who set it, or the Chief Gift Officer, can turn it off; you can't" : "You set it, so you or the Chief Gift Officer can turn it off") : OFF),
       do_not_contact: F(yn(c.dnc), c.dnc ? "Only the Chief Gift Officer can clear it" : OFF),
       status: F(c.status || "Prospect", "The system: a contact becomes an Investor when a pledge or gift is recorded"),
