@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 2026, ~10:15 AM ET: v1.6.1 commits 1-3 on preview (no [kip-test] yet; commit 4 = 2b waits on Carverhill)
+
+- 537ee57 commit 1: namesOtherValue (read-back only; after the plain-yes exit; separate-request segments such as ", and please email the team" / "Now log a phone call" left out) + SEP_JOIN (", and yes, please"). "Yes. Accept the assignment." / "Yes, then accept the assignment." over Decline = change; your interaction example stays a yes.
+- 186de61 commit 2: echoYes behind window.__echoYes = "on" (off by default). Only while the save line is waiting or was talked over (a yes after it played answers its question); drops Ara's reply to the echo; says the talked-over part of the save line again once. Ready for the All T7 A/B.
+- 766f659 commit 3: no-reply retry asks for the handed line alone.
+- Lines 7703 -> 7737, flags 234 -> 238 (dropEcho, echoTimer, echoAgain, echoFor). Affected checks 120/120, 123/123, 32/32.
+- Refactors offered (not done): one dropUnasked helper for dropEcho/dropAuto/dropIdle; shared missedLine for the read-back and save-line replays; fieldOpts(f, d) helper (6 sites); listMatch synonyms in namesOtherValue ("by phone") behind a test.
+
 ## Dec 18 2026, ~9:55 AM ET: v1.6.1 plan (no build)
 
 Plan: docs/plans/voice-fix-plan-v1.6.1-2026-12-18.md. 1 echo yes within 8 s of a save (stray "Save") = already answered: drop Ara's reply, re-say the cut part of the save line (toggle __echoYes, A/B All T7); option B (save line not cut by an echo) = Carverhill's (Dec 13 floor rule). 2a namesOtherValue (Accept over Decline = change). 2b polite/named undo within 5 min (Carverhill's: Dec 16 undo rule). 3 SEP_SPLIT ', and yes, please'. 4a no-reply retry after a handed line asks for the line only; 4b deferred to the sideReplay card.
