@@ -721,7 +721,7 @@ function hfYesHeard(text) {
   G.savedByWords = Date.now(); G.savedByWordsLine = r.force || ""; /* the spoken line only; r.say is guidance for Ara */ act("step", `the officer's yes to the read-back saved the ${title} form itself, from their words`);
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   /* "Yes, now undo that decline." (Kip, Dec 16 8:42 PM): the yes saves, then the undo in the same breath takes it back, named */
-  if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(head)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, undefined, undefined, 0, true); return true; }
+  if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(head)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, u.then, undefined, 0, true); return true; }
   let then; if (next) { then = `Then do what the officer asked next, in their words: "${next}"`; act("step", `The rest of the officer's yes asks for another form: passed to Ara ("${next.slice(0, 60)}")`); }
   if (r.force) forceSay(r.force, then, undefined, 0, true); else guide(then ? `Say in a few words that it's saved. ${then}` : r.say || `Say in a few words that it's saved, then ask "What's next?"`);
   return true;
@@ -753,7 +753,7 @@ function undoLastSave(s, more) { /* more: the officer asked for something after 
   if (Date.now() - s.at > UNDO_DIRECT_MS && !s.confirmed) return undoAsk(s);
   G.lastUndo = { snap: JSON.stringify(S), save: s, line: G.saves && G.saves.pop() }; undoSave(s.undo, s.said, s.ids); G.lastSave = null; whenIdle("instr"); if (!more) floorOwn("undo"); /* the app's "Undone" is the answer: no reply of Ara's after it (Kip, Dec 16: three) */
   G.lastUndo.after = S.history[0]; G.lastUndo.at = Date.now(); /* put back only while the undo is the last change (putBack) */
-  return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?` }; }
+  return { force: `Undone: ${savedName(s)}. It's not saved. What would you like to do?`, then: SCRIPTED() === "none" ? undoThen() : undefined }; } /* only with a line handed to Ara: a scripted line's then would bring a reply of hers after the app's "Undone" */
 function putBack(text) {
   const u = G.lastUndo, stale = u && (S.history[0] !== u.after || Date.now() - u.at > UNDO_MS); /* anything recorded since would be lost with the snapshot */
   if (!u || V || stale) return `The officer said "${text}", but there is no undone save to put back${V ? " while a form is open" : stale ? " (something else changed since the undo)" : ""}. Say so in one short sentence.`;
@@ -765,7 +765,7 @@ function undoAnswer(text) {
   const s = G.lastSave, o = s && s.offered; if (!o || o.done || (G.heardN || 0) <= o.heardN || (G.lastHeard && G.lastHeard.repeat)) return false;
   if (!/do you want me to undo that, yes or no\?\s*$/i.test(String(G.lastBot || "").trim())) return false; /* only an answer after Ara asked it */
   const a = followAnswer(text); if (!a) return false; o.done = true;
-  if (a === "yes") { act("step", "The officer said yes to the undo offer"); s.confirmed = true; stopPlayback(); const say = undoLastSave(s); forceSay(say.force); return true; }
+  if (a === "yes") { act("step", "The officer said yes to the undo offer"); s.confirmed = true; stopPlayback(); const say = undoLastSave(s); forceSay(say.force, say.then); return true; }
   act("step", "The officer said no to the undo offer: the save stands"); guide(`The officer said "${String(text).trim()}": the save stands. Say so in a few words, then ask what they'd like to do.`); return true;
 }
 // after a save, the read-back that was still waiting to play (a slow line) is dropped, and Ara's late telling of it is cut when it comes

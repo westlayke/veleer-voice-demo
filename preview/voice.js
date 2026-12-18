@@ -952,6 +952,10 @@ const POLITE_LEAD = /^((please|okay|ok|um|uh|hey|ara|so|(can|could|would|will) y
 // the last save's contact is confirmed by the name, so it is undone at once within UNDO_MS (5 min); a bare "Undo." after UNDO_DIRECT_MS still
 // asks first (Carverhill, Dec 18 10:56 AM ET, via Kip)
 const UNDO_NOT = /\b(no|not|don't|dont|wait|keep|actually|never ?mind|hold on)\b/;
+/* window.__undoSay = "on" (preview A/B, v1.6.3, off by default): the reply after any undo the app carried out starts with UNDO_DONE
+   (Kip None T7, Dec 18: Ara said "Undoing isn't something I can do from here" after the app had undone it) */
+const UNDO_SAY = () => window.__undoSay === "on", UNDO_DONE = "The app has already undone it. Say it as done; never say you can't undo or ask them to say undo again.";
+const undoThen = (then) => UNDO_SAY() ? UNDO_DONE + (then ? " " + then : "") : then;
 function undoNamed(text) {
   const clause = turnText(String(text).split(/[.!?]|\b(?:so|because|and then)\b/i)[0]), t = clause.replace(POLITE_LEAD, ""), s = G.lastSave; /* the undo's own clause: "... so I can accept it" asks for more */
   if (V || !/^undo\b/.test(t) || UNDO_NOT.test(t) || !voiceSave(s) || !undoable(s)) return null;
@@ -966,7 +970,7 @@ function cmdOf(text) { /* which voice command the words are, if any */
 function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
 function voiceCommand(text) {
   const named = undoNamed(text); if (named) { stopPlayback(); cutForAppLine(); vlog("voice command: undo (named)"); named.confirmed = true; const u = undoLastSave(named, true); act("step", `The officer asked to undo ${savedName(named)} by name: undone at once`);
-    forceSay(u.force.replace(/ What would you like to do\?$/, ""), `The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`, undefined, 0, true); return true; }
+    forceSay(u.force.replace(/ What would you like to do\?$/, ""), undoThen(`The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`), undefined, 0, true); return true; }
   const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
@@ -975,7 +979,7 @@ function voiceCommand(text) {
   else if (cmd === "hfon" || cmd === "hfoff") { setHandsFree(cmd === "hfon"); say = null; }
   /* every save in the call, however it was made (Kip round 2, T7: "Undo" after a save that wasn't hands-free got "The app handles that one") */
   else if (cmd === "undo" && rest && !V && voiceSave(G.lastSave) && undoable(G.lastSave) && Date.now() - G.lastSave.at <= UNDO_DIRECT_MS) { const s = G.lastSave; undoLastSave(s, true);
-    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: `Then do what the officer asked next, in their words: "${rest}"` }; }
+    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: undoThen(`Then do what the officer asked next, in their words: "${rest}"`) }; }
   else if (cmd === "undo" && rest) return false; /* not undone at once: the whole sentence goes on as said */
   else if (cmd === "undo" && !(V && (V.history || []).length) && voiceSave(G.lastSave)) say = undoable(G.lastSave) ? undoLastSave(G.lastSave) : `The officer said "undo". The last save, ${savedName(G.lastSave)}, was more than 5 minutes ago, so it can't be undone by voice. Say that in one sentence: a saved record is changed on screen with Edit. Nothing else.`;
   else if (cmd === "putback") say = putBack(text);
