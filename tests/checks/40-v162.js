@@ -44,4 +44,20 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(rated && new RegExp("^" + rated + ", \\$").test(String(r.fields && r.fields.capacity_rating.value)), "contact details: " + JSON.stringify(r.fields && r.fields.capacity_rating));
     ok(await p.evaluate(() => /James Okafor \([^)]*capacity [A-E], \$/.test(crmSnapshot())), "snapshot: " + (await p.evaluate(() => crmSnapshot().slice(0, 200))));
   });
+
+  test("v1.6.2 commit 4 (mxt7dvde 16:35:02): Ara's repeat of a line just heard, over the app's line, is not played again as the app's line", async (p) => {
+    await signIn(p); await live(p);
+    const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Array(9600).fill(1))) };
+    const Q = "How much is the amount?";
+    /* the app's question was said earlier; Ara says it once (heard, with sound), then again over the floor */
+    await p.evaluate((q) => { G.lastForcedText = q; G.pendingForce = null; G.forced = null; }, Q);
+    await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: Q }, audio, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(150);
+    ok(await p.evaluate((q) => G.lastLine && G.lastLine.text === q && G.lastLine.audioS > 0.3, Q), "the first copy wasn't heard with sound: " + JSON.stringify(await p.evaluate(() => G.lastLine && [G.lastLine.text, G.lastLine.audioS])));
+    await p.evaluate(() => { floorOwn("app line"); });
+    await p.fire([{ type: "response.created" }]);
+    const held = await p.evaluate(() => replyFate() === "over");
+    await p.fire([audio, { type: "response.output_audio_transcript.delta", delta: Q }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(150);
+    ok(held && /repeats the line just heard/.test(await p.log()), "the repeat was played as the app's line: " + (await p.log()).slice(-300));
+    ok(!/Not a collision after all/.test((await p.log()).slice(-600)), "the repeat was taken for the app's line: " + (await p.log()).slice(-300));
+  });
 };

@@ -519,9 +519,15 @@ function playPcm(i16) {
 }
 // a reply that started over the app's line: once 12 letters of its words are in, it is either the app's own line (played from its start, and it holds
 // the floor) or Ara's (its sound dropped); a reply that ends shorter is hers (one voice at a time, Dec 13)
+const DOUBLED_MS = 8000;
 function overDecide(done) {
   const b = G.overBuf; if (replyFate() !== "over" || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
-  G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) {
+  G.overBuf = null;
+  /* the same words heard (with sound, not cut) in the last 8 s are a doubled line, not the app's, unless the app's line is still waiting (Carverhill's 11:29 AM call, Dec 18: "How much is the amount?" played twice, both Ara's own repeats) */
+  const waiting = [G.pendingForce, G.forced && G.forced.text].some(l => lineStart(said, sameWords(l || ""))); /* the app's line still to come: never a double */
+  const doubled = !waiting && G.lastLine && !G.lastLine.cut && G.lastLine.audioS >= AUDIO_MIN_S && Date.now() - G.lastLine.at < DOUBLED_MS && lineStart(said, sameWords(G.lastLine.text));
+  if (doubled) act("step", `Ara's reply repeats the line just heard ("${G.bot.slice(0, 60)}"): not played again`);
+  if (doubled || ![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) {
     if (G.dropIfAra === G.respSeq) { if (!done && araIs("generating", "playing")) send({ type: "response.cancel" }); act("step", "The kept reply was Ara's own: dropped now"); } G.dropIfAra = 0; return; } /* dropReply kept it while undecided; its tools stay ignored */
   if (G.dropIfAra === G.respSeq && G.cancelToolsSeq === G.respSeq) G.cancelToolsSeq = 0; G.dropIfAra = 0;
   appLine(); smSend("REPLY_HEARD", { seq: G.respSeq }); act("step", "Not a collision after all: the reply is the app's own line, so it plays");
