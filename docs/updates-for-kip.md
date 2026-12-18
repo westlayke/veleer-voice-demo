@@ -4,6 +4,10 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 2026, ~8:35 AM ET: revised v1.6 plan (no build)
+
+Revised after Kip's Round 1 review: docs/plans/voice-fix-plan-v1.6-2026-12-18.md. Three commits: 1 separateAsk (yes + save tail + separate request; HF_NO judged on the head only), 2 replacesAsked (positional replacement after all early exits), 3 appLineAtRisk (dropReply spares app/undecided-over/handed lines; replay first). stopPlayback unchanged (Dec 13 floor rule = Carverhill's). Awaiting Kip sign-off.
+
 ## Dec 18 12:37 AM ET: LIVE 3e3e01b (Carverhill approved)
 - Live = the Dec 18 12:22 AM ET preview (a0c1ae7): v1.5.2 + Alternate (default, Settings choice hidden on live) + grok-voice-3.0 pin; cancelV2/sideReplay off.
 - CI on 3e3e01b: preview 1-3, live, build, deploy all green. index.html 319/319 locally before push.
