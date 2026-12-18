@@ -59,9 +59,11 @@ function nextFormAsk(text, rest = yesRest(turnText(text))) {
    pronouns and small words, is in the line being answered, so it changes nothing (Kip's gate AB1, Dec 17: read as a no in All and None) */
 const ECHO_SKIP = new Set(["him", "her", "them", "it", "they", "he", "she", "the", "a", "an", "to", "please", "now", "that", "this", "go", "ahead", "yes", "do", "let's", "lets"]);
 const ECHO_NOT = /\b(change|instead|actually|but|not|no|except|wrong|make|switch|add|update|updating|different|other)\b/; /* a change word is never an echo */
+/* the line being answered, without its save question ("or no to change something") */
+const answeredLine = () => String((V && G.saveCheck && typeof readbackLine === "function" ? readbackLine() : "") || (G.forced && G.forced.text) || G.lastBot || "").replace(/\b(yes to save|save it\?|save it, or|is that (right|correct))[^]*$/i, "");
 function echoesAsked(raw, rest) {
   if (/\d/.test(String(raw).replace(/^[^,.!]*[,.!]/, ""))) return false; /* a number is judged by the number check below ("Yes, the amount is 6000") */
-  const line = String((V && G.saveCheck && typeof readbackLine === "function" ? readbackLine() : "") || (G.forced && G.forced.text) || G.lastBot || "").replace(/\b(yes to save|save it\?|save it, or|is that (right|correct))[^]*$/i, ""); /* the line being answered, without its save question ("or no to change something") */
+  const line = answeredLine();
   if (/\bfrom\b.+\bto\b|\bor\b/i.test(line)) return false; /* the line names two values ("from Cultivation to Stewardship"): an echo can't tell which */
   const have = new Set(turnText(line).split(" ")), own = rest.split(" ").filter(w => w && !ECHO_SKIP.has(w));
   return own.length > 0 && !ECHO_NOT.test(rest) && own.every(w => have.has(w)); }
@@ -69,7 +71,17 @@ function yesChange(raw, t) {
   const rest = yesRest(t); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest) || nextFormAsk(raw, rest) || echoesAsked(raw, rest)) return false;
   /* a number counts as a change only when the line asked about doesn't already say it ("Yes, that's 5,000" to "the amount is $5,000" is a yes) */
   const asked = String((G.forced && G.forced.text) || G.lastBot || "").replace(/,/g, ""), nums = String(raw).replace(/^[^,.!]*[,.!]/, "").replace(/,/g, "").match(/\d+/g) || [];
-  return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)); }
+  return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)) || replacesAsked(rest); }
+// "Yes, send the deck." over "Send the agenda" (Kip, Dec 17): a word put in the place of one the line said, after the word both share ("send"),
+// is a change. Small, confirming and time words never are ("Yes, send it over.", "Yes, send the agenda, thanks.", "Yes, log that right away.").
+const REPLACE_SKIP = new Set([...ECHO_SKIP, "thanks", "thank", "you", "over", "away", "right", "along", "then", "again", "me", "us", "his", "their", "its", "so", "just", "also", "and", "for", "on", "with", "of", "in", "at", "all", "today", "tomorrow", "soon", "later", "asap", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "morning", "afternoon", "evening", "week", "about", "back", "out", "off", "too", "very", "really", "okay", "sure", "yeah", "well", "there", "here", "from", "into", "will", "can", "tonight", "first", "thing", "directly", "quickly", "by", "email", "text"]);
+const REPLACE_VERBS = new Set(["send", "call", "log", "move", "add", "record", "schedule", "book", "email", "invite", "mail", "text", "set", "plan", "ask", "remind", "mark", "close", "give", "tell"]);
+const replaceWords = (t) => turnText(t).split(" ").filter(w => w.length > 2 && !w.includes("'") && !REPLACE_SKIP.has(w)).map(w => w.replace(/s$/, "")); /* content words, plurals folded */
+function replacesAsked(rest) {
+  if (!V || !G.saveCheck) return false; /* a read-back only: Ara's own questions are worded freely */
+  const lineWords = replaceWords(answeredLine()), [verb, mine] = replaceWords(rest);
+  if (!REPLACE_VERBS.has(verb) || !mine || lineWords.includes(mine)) return false; /* the turn starts with a verb and names a word the line doesn't have: "Yes, the report looks good" is no replacement */
+  return lineWords.some((w, i) => w === verb && lineWords[i + 1]); } /* ... where the line has a word after that same verb ("Send the agenda") */
 const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(that'?s (wrong|not right)|it should (be|say)|i meant|change (the|it|that)|make (it|that) )/;
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You

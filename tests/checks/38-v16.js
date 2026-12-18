@@ -39,4 +39,20 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     const log = await p.log();
     ok(/saved the Add note form itself/.test(log) && /asks for another form: passed to Ara \("and please pass to the project team/.test(log), "T9 turn: " + log.slice(-600));
   });
+
+  // Commit 2: "Yes, send the deck." over "Send the agenda" (Kip, Dec 17): a word put in the place of the line's own is a change; small,
+  // confirming and time words, and the line's own words, are not (Kip's Round 1 list, Dec 18)
+  test("v1.6 commit 2 (Kip): \"Yes, send the deck.\" over \"Send the agenda\" is a change; Kip's yes phrases and AB1 stay yeses", async (p) => {
+    await signIn(p); await live(p);
+    const k = async (tool, args, ts) => { await p.evaluate(() => { V = null; G.saveCheck = null; G.hfYesAt = 0; }); await ara(p, tool, args); await p.waitForTimeout(150);
+      return p.evaluate((ts) => { if (V && !G.saveCheck) hfSave("t", { confirmed: false }); return ts.map(t => { readTurn.last = null; return readTurn(t); }); }, ts); };
+    const task = await k("show_task_draft", { contact_name: "Ruth Abernathy", text: "Send the agenda", due: "2026-12-30" },
+      ["Yes, send the deck.", "Yes, send it to Tom Reed.", "Yes, send it over.", "Yes, send that over to her.", "Yes, send the agenda, thanks.", "Yes, send the agendas.", "Yes, send it by email.", "Yes, send it tonight.", "Yes, send it, that's all.", "Yes, the task looks good."]);
+    const call = await k("show_task_draft", { contact_name: "Ruth Abernathy", text: "Call Ruth", due: "2026-12-30" }, ["Yes, call her about it.", "Yes, call her tomorrow."]);
+    const report = await k("show_interaction_draft", { contact_name: "James Okafor", date: "2026-12-17", meetingType: "In person", summary: "Lunch with James about the spring campaign.", outcome: "Interested, continue cultivation", substantive: true, nextStep: "Call James about the donation", nextDue: "2026-12-30" }, ["Yes, log that right away.", "Yes, log the call.", "Yes, the report looks good."]);
+    ok(task.slice(0, 2).every(x => x === "correction"), "changes: " + task.slice(0, 2).join());
+    ok(task.slice(2).concat(call, report).every(x => x === "yes"), "yeses: " + task.slice(2).concat(call, report).join());
+    await p.evaluate(() => { V = null; G.saveCheck = null; G.forced = null; G.lastBot = "Move James to Cultivation? That means you, as the gift officer, believe they're ready to be pursued for a gift. Yes to save, or no to change something?"; readTurn.last = null; });
+    ok(await p.evaluate(() => readTurn("Yes, move him to Cultivation.")) === "yes", "AB1 not a yes");
+  });
 };
