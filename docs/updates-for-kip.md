@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~4:50 PM ET: v1.6.5 on preview (89a8472 [kip-test]), CI green
+
+- `window.__handedKeep = "on"` (off by default, None only) now also covers the race in your 6 trials: the words come before the service's own reply has started (G.turnOpen), so that reply is marked (G.muteAuto), muted on the phone when it starts, and the handed "Undone" request waits for its response.done (2 s fallback if no reply starts).
+- Log rows to look for with the toggle on: "Ara's own reply to the officer's words is muted on the phone", "Cancelled, not heard", and (if a request is still dropped) "Reply request got no answer from the voice service in 3 s".
+- Same mechanism runs on any None line handed by the officer's words (e.g. "Yes." to a read-back): the handed save line now waits for Ara's own reply to end too, so expect ~1 s later save lines in None T9 with the toggle on.
+- New check in 42-v164.js; 82 affected checks pass; CI green. Lines 7782 -> 7796, flags 238 -> 240 (muteAuto, unansweredT). Plan: docs/plans/voice-fix-plan-v1.6.5-2026-12-18.md. Live untouched (e1fb928).
+
 ## Dec 18, ~4:15 PM ET: v1.6.4 on preview (8903341 [kip-test]), CI green
 
 - `window.__handedKeep = "on"` (off by default, None only): when the officer's words hand the app's line to Ara (undo and other voice commands), her running reply is muted on the phone instead of cancelled at the service. The handed line ("Undone: ...") then goes once that reply finishes (whenIdle). The muted reply is logged "Cancelled, not heard", and no check (sayCheck, toolCheck nudge, ARA_DONE) counts it as her answer (replyCounts).
