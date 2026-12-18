@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~6:00 PM ET: v1.6.6 on preview (9f79fbf [kip-test]), CI green
+
+- `window.__handedKeep = "on"` (off by default, None only): a reply request sent on the response.done of a plain reply of Ara's (no tool call in it) that no reply follows in 1.5 s is sent again once (resendIfIgnored in askReply). D1 row: "Reply request got no answer from the voice service in 1.5 s (sent hh:mm:ss.mmm): sent again once". The v1.6.5 3 s row is gone.
+- /code-review: the first version resent any slow request; narrowed to requests sent within 100 ms of a plain reply's done, and never while a reply is running, so a slow but real start is left to the 10 s re-ask.
+- Check 42-v164.js (v1.6.6); 83 affected checks pass; CI green. Lines 7796 -> 7803, flags 240 -> 241 (doneAt). Plan: docs/plans/voice-fix-plan-v1.6.6-2026-12-18.md. Live untouched (e1fb928).
+
 ## Dec 18, ~4:50 PM ET: v1.6.5 on preview (89a8472 [kip-test]), CI green
 
 - `window.__handedKeep = "on"` (off by default, None only) now also covers the race in your 6 trials: the words come before the service's own reply has started (G.turnOpen), so that reply is marked (G.muteAuto), muted on the phone when it starts, and the handed "Undone" request waits for its response.done (2 s fallback if no reply starts).
