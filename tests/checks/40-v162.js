@@ -79,4 +79,17 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(/in your own words/.test(on.faq.say) && /ask whether they'd like you to pass/.test(on.faq.say) && !/offer to pass/.test(on.faq.say), "FAQ, toggle on: " + on.faq.say);
     await p.evaluate(() => { window.__toolSay = ""; });
   });
+
+  test("v1.6.2 commit 7 (__taskCount, 6b): with the toggle on, \"tell me what the first three tasks are\" reads three, no menu; off, as before", async (p) => {
+    await signIn(p); await live(p);
+    const run = async (on, words) => { await p.evaluate((on) => { window.__taskCount = on ? "on" : ""; }, on); await said(p, words); await p.waitForTimeout(150); return ara(p, "get_my_tasks", { which: "all" }); };
+    const off = await run(false, "Let's go look at my task list and can you tell me what the first three tasks are?");
+    ok(!/asked for 3/.test(off.say), "toggle off changed: " + off.say);
+    const on = await run(true, "Can you tell me what the first three tasks are on my list?");
+    ok(/asked for 3: read the first 3/.test(on.say) && !/oldest five/.test(on.say), "toggle on, three: " + on.say);
+    const none = await run(true, "What's on my task list today?");
+    ok(!/asked for/.test(none.say), "no number named, toggle on: " + none.say);
+    ok(await p.evaluate(() => [tasksAsked("read me the oldest 5"), tasksAsked("the next two please"), tasksAsked("first of all, my tasks"), tasksAsked("due in the next 7 days")].join()) === "5,2,0,0", "tasksAsked");
+    await p.evaluate(() => { window.__taskCount = ""; });
+  });
 };
