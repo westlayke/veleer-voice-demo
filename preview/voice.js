@@ -748,7 +748,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
-const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer"]; /* a new G timer goes here too */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
@@ -1041,9 +1041,9 @@ function officerSaid(text, itemId) { text = knownSpelling(text); G.heardN = (G.h
   smSend("WORDS", { text });
   act("user", text);
   recent("Officer", text);
-  turnHeard(text); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
+  const cutAt = G.interrupt; turnHeard(text); /* the turn interpreter (turns.js): an interruption is logged here, a hold starts here */
   const took = (typeof idleAnswer === "function" && idleAnswer(text)) || (typeof endAnswer === "function" && endAnswer(text)) || (typeof undoAnswer === "function" && undoAnswer(text))
-    || (typeof hfYesHeard === "function" && hfYesHeard(text)) || voiceCommand(text) || (typeof undoOffer === "function" && undoOffer(text));
+    || (typeof echoYes === "function" && echoYes(text, cutAt && Date.now() - cutAt.at < INTERRUPT_MS ? cutAt : null)) || (typeof hfYesHeard === "function" && hfYesHeard(text)) || voiceCommand(text) || (typeof undoOffer === "function" && undoOffer(text));
   if (!took && typeof nextStepNo === "function") nextStepNo(text);
   if (typeof yesNoHeard === "function") yesNoHeard(text);
   if (typeof nextAskedByOfficer === "function") nextAskedByOfficer(text);
@@ -1056,7 +1056,7 @@ function onEvent(e) {
   if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
-  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; smSend("SPEECH_START");
+  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; smSend("SPEECH_START");
     // the officer answered just as the quiet hang-up started (seen Oct 24: Ara said goodbye over "October 24th"): call it off quietly
     if (G.idleAt && Date.now() - G.idleAt < 30000) { G.idleAt = 0;
       clearTimeout(G.idleTimer);
@@ -1131,6 +1131,7 @@ function onEvent(e) {
         send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
+    if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
     if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */

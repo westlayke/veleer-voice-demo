@@ -823,6 +823,24 @@ function whereWeAre() {
   if (f) { const n = declined && ls.contactId === f.id ? stepOnly(nextStepLine(f)) : nextStepLine(f); return { kind: "focus", line: `We were on ${f.first}. ${n}`, who: f.first, q: lastQuestionOf(n) }; }
   return { kind: "none", line: `We hadn't started anything yet. ${NEXT_NO_Q}`, who: "", q: NEXT_NO_Q };
 }
+// A plain yes or "save" again within SAVE_ECHO_MS of a save by the officer's words, with no form open (Kip All T7, Dec 18 14:13 and 14:16 UTC: a
+// stray "Save" 1.4 s after the yes cut the app's "Decision recorded..." line and Ara answered it, "It's already saved"): the save answered it.
+// Ara's reply to it is dropped, and the part of the app's save line it talked over is said again, once, in the line's own words.
+// Behind the __echoYes window toggle, "on" (one change, one path first: A/B on All T7).
+const ECHO_YES = () => window.__echoYes === "on", ECHO_DROP_MS = 1500; /* Ara's reply to the officer's words starts within about a second */
+function echoYes(text, cut) {
+  if (!ECHO_YES() || V || !G.savedByWords || Date.now() - G.savedByWords > SAVE_ECHO_MS || turnText(text).split(" ").length > 3 || readTurn(text) !== "yes") return false;
+  const line = G.savedByWordsLine || "", cutLine = !!cut && cut.at > G.savedByWords && lineStart(sameWords(cut.line), sameWords(line)), waiting = !!line && (G.pendingForce === line || (G.forced && G.forced.text === line));
+  if (!line || !(cutLine || waiting)) return false; /* the save line played to its end: a yes now answers its question */
+  if (G.lastHeard && G.lastHeard.repeat) return true;
+  act("step", `"${String(text).slice(0, 30)}" right after the save: the same yes, already answered`);
+  const q = /\?\s*$/.test(line) ? lastQuestionOf(line) : "", again = cutLine && cut.left > 1 && G.echoFor !== G.savedByWords ? [missedPart(line, q, cut.left), q].filter(Boolean).join(". ").replace(/\.\s*\./g, ".") : "";
+  if (again) { G.echoFor = G.savedByWords; act("step", `The repeated yes talked over the save line (${cut.left.toFixed(1)} s left): the app says that part again`); }
+  clearTimeout(G.echoTimer); G.echoAgain = again;
+  if (araIs("generating", "playing") && !G.asked && !appLineAtRisk()) { cancelReply("Ara's reply to the repeated yes: dropped (the save already answered it)"); echoReplay(); }
+  else { G.dropEcho = Date.now(); G.echoTimer = setTimeout(() => { G.dropEcho = 0; echoReplay(); }, ECHO_DROP_MS); } /* her reply to it, if one comes, is dropped first */
+  return true; }
+function echoReplay() { clearTimeout(G.echoTimer); const t = G.echoAgain; G.echoAgain = ""; if (t && G.live) forceSay(t, undefined, undefined, 0, true); }
 const lastQuestionOf = (s) => { const q = (String(s || "").match(/[^.?!]*\?/g) || []).pop(); return (q || String(s || "")).trim(); };
 function formIntro() { if (!V || !ACTIONS[V.action]) return ""; const A = ACTIONS[V.action], who = V.target && V.target.contact ? V.target.contact.first : V.action === "contact" ? (readDraft().first || "") : ""; return `We're on the ${formName(A)}${who ? " for " + who : ""}.`; }
 // "What fields are left?": the app answers with the list itself, in one scripted line (Jacqueline's call, Oct 27: Ara's answer was vague)

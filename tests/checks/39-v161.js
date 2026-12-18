@@ -1,5 +1,5 @@
 // Voice fix plan v1.6.1 (Kip's v1.6 preview test on 1f24a79, Dec 18 2026; commits 1-3 agreed by Kip 9:42 AM ET).
-module.exports = ({ test, ok, signIn, ara }) => {
+module.exports = ({ test, ok, signIn, ara, said }) => {
   const live = (p) => p.waitForFunction(() => window.__ws && G.live && G.status === "Listening", null, { timeout: 8000 }).then(() => p.waitForTimeout(300)).then(() => p.evaluate(() => { window.__quietMic = true; G.audioEver = true; }));
   const readOver = async (p, tool, args, turns) => { await p.evaluate(() => { V = null; G.saveCheck = null; G.hfYesAt = 0; }); await ara(p, tool, args); await p.waitForTimeout(150);
     return p.evaluate((ts) => { if (V && !G.saveCheck) hfSave("t", { confirmed: false }); return ts.map(t => { readTurn.last = null; return readTurn(t) + (nextFormAsk(t) ? "+next" : ""); }); }, turns); };
@@ -15,5 +15,31 @@ module.exports = ({ test, ok, signIn, ara }) => {
     ok(note.every(x => x === "yes+next"), "note read-back: " + note.join());
     const t = await p.evaluate(() => nextFormAsk("Yes, save the note, and yes, please add Mei Ito as a new contact."));
     ok(/please add Mei Ito as a new contact/.test(t), "rest for Ara: " + t);
+  });
+
+  // Commit 2 (Kip All T7 #1/#2, Dec 18 14:13/14:16 UTC), behind the __echoYes toggle: a stray "Save" after the yes is the same yes
+  const LINE = "Decision recorded. Say undo if that's wrong. What would you like to do next?";
+  const echo = async (p, left, word = "Save", wait = 250) => { await p.evaluate(([line, left]) => { window.__noAutoForce = true; V = null; G.saveCheck = null; __sent.length = 0; G.forced = null; G.pendingForce = null; G.cancelAt = 0; G.dropNext = false; G.dropEcho = 0;
+      G.savedByWords = Date.now() - 1400; G.savedByWordsLine = line; G.interrupt = left ? { at: Date.now(), left, line } : null; }, [LINE, left]);
+    await said(p, word); await p.waitForTimeout(wait);
+    return p.evaluate(() => ({ forced: __sent.filter(s => /force_message/.test(s)).map(s => JSON.parse(s).item.content[0].text), dropEcho: !!G.dropEcho })); };
+  test("v1.6.1 commit 2 (Kip All T7, __echoYes on): a repeated \"Save\" that cut the save line gets the cut part again and Ara's reply to it is dropped", async (p) => {
+    await p.evaluate(() => { window.__echoYes = "on"; }).catch(() => {}); await signIn(p); await live(p); await p.evaluate(() => { window.__echoYes = "on"; });
+    const r2 = await echo(p, 5.2, "Save", 1800);
+    ok(r2.forced.length === 1 && /What would you like to do next\?$/.test(r2.forced[0]) && /undo/.test(r2.forced[0]), "cut 5.2 s: " + JSON.stringify(r2) + " | " + (await p.log()).slice(-300));
+    await p.evaluate(() => { G.forced = null; G.pendingForce = null; G.asked = false; G.createAt = 0; G.dropEcho = Date.now(); __sent.length = 0; });
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "It's already saved, Kip." }]);
+    ok(await p.evaluate(() => __sent.some(s => /response\.cancel/.test(s)) && G.dropNext), "Ara's reply to the echo wasn't dropped: " + (await p.log()).slice(-300));
+    await p.fire([{ type: "response.done", response: { status: "cancelled" } }]);
+    const r1 = await echo(p, 0.3, "Yes, save it.");
+    ok(r1.forced.length === 0 && r1.dropEcho && /already answered/.test(await p.log()), "cut 0.3 s: " + JSON.stringify(r1));
+    const rn = await echo(p, 0, "Yes. Now log a call with Ken.");
+    ok(rn.forced.length === 0 && !rn.dropEcho, "a new request after the save was taken as an echo: " + JSON.stringify(rn));
+  });
+
+  test("v1.6.1 commit 2: with __echoYes off, a repeated \"Save\" is left as before", async (p) => {
+    await signIn(p); await live(p);
+    const r = await echo(p, 5.2);
+    ok(r.forced.length === 0 && !r.dropEcho && !/already answered/.test(await p.log()), "toggle off changed the reading: " + JSON.stringify(r));
   });
 };
