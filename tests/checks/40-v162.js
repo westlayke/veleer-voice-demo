@@ -25,4 +25,15 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(await p.evaluate(() => G.goodbye && G.idleEnding) && /officer said yes to ending the call/.test(await p.log()), "\"Yes.\" to her repeat didn't bring the goodbye: " + (await p.log()).slice(-300));
     await p.evaluate(() => { window.__noAutoForce = false; });
   });
+
+  test("v1.6.2 commit 2 (mxt7dvde 16:34): \"Let's take the next step\" is no planned ask date; next Friday, the 23rd, early January still are", async (p) => {
+    await signIn(p); await live(p);
+    const r = await p.evaluate(() => ({ no: ["okay, let's take the next step then.", "this one", "first", "may i ask", "last time we spoke", "read me the first three tasks", "we sat down", "this may take a minute", "he said in may i ask"].filter(t => DATE_WORDS.test(t)),
+      yes: ["next friday", "this week", "early january", "may 5", "the first", "in may", "the 23rd", "december 23rd", "in two weeks", "mid-march", "the first of january"].filter(t => !DATE_WORDS.test(t)) }));
+    ok(!r.no.length && !r.yes.length, "DATE_WORDS: " + JSON.stringify(r));
+    await p.evaluate(() => { window.__noAutoForce = true; }); await said(p, "Okay, let's take the next step then."); await p.waitForTimeout(150);
+    await ara(p, "show_ask_plan_draft", { contact_name: "James Okafor" }); await p.waitForTimeout(300);
+    ok(!/has just said the planned ask date/i.test(await p.log()), "\"next step\" counted as the planned ask date: " + (await p.log()).slice(-300));
+    await p.evaluate(() => { window.__noAutoForce = false; });
+  });
 };

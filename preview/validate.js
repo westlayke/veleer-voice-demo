@@ -76,7 +76,11 @@ function listWordsOut(s) {
 }
 // ---- did the officer say it (the evidence rule) ----
 const COUNT_WORDS = "a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|thirty|sixty|ninety|\\d+";
-const DATE_WORDS = new RegExp(`\\bin (${COUNT_WORDS}|a few|a couple of|several) (day|week|month|year)s?\\b|\\b(${COUNT_WORDS}) (day|week|month|year)s? (from|out|later|ahead|time)\\b|` + String.raw`\b(today|tomorrow|yesterday|tonight|this|next|last|coming|end of|beginning of|mid|early|late|week|weekend|month|year|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thurs|fri|sat|sun|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|first|second|third|fourth|fifth|tenth|fifteenth|twentieth|thirtieth|christmas|thanksgiving|halloween|new year|on the|by the|the \d+(st|nd|rd|th)?|\d+(st|nd|rd|th)|\d+\/\d+|\d{4})\b`);
+const DAY_NAMES = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thurs|fri", MONTH_NAMES = "january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec", ORDINALS = "first|second|third|fourth|fifth|tenth|fifteenth|twentieth|thirtieth";
+/* bare "this / next / last / coming / early / late / mid" are no date (the time word after them is), "may" only with a day or a preposition, an ordinal only after "the": "Let's take the next step" was a planned ask date (Carverhill's 11:29 AM call, Dec 18) */
+const DATE_WORDS = new RegExp(`\\bin (${COUNT_WORDS}|a few|a couple of|several) (day|week|month|year)s?\\b|\\b(${COUNT_WORDS}) (day|week|month|year)s? (from|out|later|ahead|time)\\b|` +
+  `\\bmay (\\d|the \\d|(the )?(${ORDINALS}))|\\b(in|by|until|before|after|since|next|last|coming|early|late|mid)[ -]may\\b(?! (i|we|you|be|have|not|take|help|need|want)\\b)|\\bthe (${ORDINALS})\\b(?! (${COUNT_WORDS}|ones?|time|step|tasks?)\\b)|` +
+  String.raw`\b(today|tomorrow|yesterday|tonight|end of|beginning of|week|weekend|month|year|quarter|${DAY_NAMES}|${MONTH_NAMES}|christmas|thanksgiving|halloween|new year|on the|by the|the \d+(st|nd|rd|th)?|\d+(st|nd|rd|th)|\d+\/\d+|\d{4})\b`);
 // every officer line of this call, lower case
 /* only the officer's words since the last form was saved or closed: words said for that form are no evidence for this one (Carverhill's 8:13 AM call,
    Dec 16: the planned ask's "December 23" became the date the ask was made) */
