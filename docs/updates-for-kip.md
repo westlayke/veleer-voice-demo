@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17 11:38 PM ET: PREVIEW ccbcad4, Phase 3 Alternate
+- Settings > Scripted lines: "Alternate (one call each way: All, then None)". voiceline.js pickArm/armNote; SCRIPTED() reads G.arm under alternate; G.keepArm via Carry on (resumeInfo.arm). Order: window.__scripted > hand-picked > alternate.
+- Rows: "Settings: scripted lines none (alternate, call N on this phone)" / "(chosen)" / "(test setting)"; end row "Conversation ended (...) [scripted lines X, alternate]".
+- docs/alternation-query.sql (tested on D1 against tonight's sessions). Check 37-alternate.js; neighbours 40/40; lines 7641 -> 7651, flags 231 -> 233 (G.arm, G.keepArm).
+- Toggles: cancelV2 dropped by Kip + Claude; sideReplay drop sent to Carverhill (his Dec 17 decision). #103/#104 guards: all but one are "save_form within 8 s of a save by words" = Ara's repeat save after the app saved on the yes; harmless (answered "already saved").
+- Alternate is preview-only and opt-in; default-for-everyone and go-live are Carverhill's.
+
 ## Dec 17 8:41 PM ET: PREVIEW 386f190, v1.5.2 (Kip agreed)
 - turns.js echoesAsked(raw, rest): a yes whose remaining words (pronouns/small words aside) are all in the line being answered (open read-back, else forced/last line, save question cut off) is a plain yes. Not an echo: change words, digits, or a line naming two values (from..to / or).
 - Check 36-v152.js; neighbours 79/79; lines 7631 -> 7641, flags 231. Tracked for v1.6: "Yes, send the deck." over "Send the agenda" still reads as yes (pre-existing).
