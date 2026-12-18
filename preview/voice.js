@@ -754,7 +754,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
-const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer"]; /* a new G timer goes here too */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer", "unansweredT"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
@@ -1159,6 +1159,7 @@ function onEvent(e) {
     if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
     if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
+    if (G.muteAuto) { const due = !req && Date.now() - G.muteAuto < MUTE_AUTO_MS; G.muteAuto = 0; if (due) { muteResp("Ara's own reply to the officer's words is muted on the phone: the app's line goes to her after it"); clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); } } /* __handedKeep (turns.js cutForAppLine): the held request goes at its response.done */
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
       act("step", `Collision: Ara started a reply of her own while the app's line held the floor: her sound is dropped (one voice at a time)`); }
     if (G.heldTurn && !req) dropReply("she started on unfinished words", true); /* turns.js holdUnfinished */
@@ -1272,6 +1273,8 @@ function araRunning() { smSend("ARA_REFUSED"); clearTimeout(G.qTimer); G.qTimer 
 function flushQueued() {
   clearTimeout(G.qTimer); G.qTimer = null;
   if (!G.qInstr && !G.qCreate && !G.qSess) return;
+  if (G.muteAuto && G.live) { const autoLeft = MUTE_AUTO_MS - (Date.now() - G.muteAuto); /* the service's own reply is still to start: the request waits for it (turns.js cutForAppLine) */
+    if (autoLeft > 0) { clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, autoLeft); return; } G.muteAuto = 0; }
   const left = playingLeft();
   if (left > 0 && G.live) { G.qTimer = setTimeout(flushQueued, Math.min(left * 1000 + 60, 1000)); return; }
   if (G.qSess) { G.qSess = false; if (G.live) sessUpdate(sessionCfg()); }

@@ -31,4 +31,23 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(off.mid.includes("response.cancel"), "toggle off: no cancel as before: " + JSON.stringify(off.mid));
     await p.evaluate(() => { window.__scripted = "all"; });
   });
+
+  /* v1.6.5 (Kip's v1.6.4 A/B, Dec 18: 6 of 6 trials): the words come before the service's own reply starts; a request sent then is dropped */
+  test("v1.6.5 (__handedKeep on, None): an undo heard before Ara's own reply starts marks that reply: it is muted, and the handed \"Undone\" request waits for its end; off, the request goes at once", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; }).catch(() => {}); await signIn(p); await live(p);
+    await p.evaluate(() => { window.__scripted = "none"; });
+    const handedSent = () => p.evaluate(() => __sent.some(s => { const e = JSON.parse(s); return e.type === "response.create" && /"Undone: /.test((e.response || {}).instructions || ""); }));
+    const undoBeforeReply = async () => { await p.evaluate(() => { __sent.length = 0; }); await said(p, "Undo that."); await p.waitForTimeout(200); return handedSent(); };
+    ok(await saveTask(p, "Send Ruth the gala invitation"), "task 1 not saved: " + (await p.log()).slice(-400)); /* saved with the toggle off: the test's save line stands in for the handed one */
+    await p.evaluate(() => { window.__handedKeep = "on"; });
+    ok(!(await undoBeforeReply()), "toggle on: the handed request went before the service's own reply: " + (await p.log()).slice(-800));
+    await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Undoing it. The app will take it from here." }, audio, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(900);
+    const log = (await p.log()).slice(-1500);
+    ok(/own reply to the officer's words is muted/.test(log) && !/nudged once/.test(log), "toggle on: the reply wasn't muted, or was taken for her answer: " + log);
+    ok(await handedSent(), "toggle on: the handed Undone request didn't follow the muted reply: " + log);
+    await p.evaluate(() => { window.__handedKeep = ""; });
+    ok(await saveTask(p, "Call Ruth about the gala"), "task 2 not saved");
+    ok(await undoBeforeReply(), "toggle off: the handed request didn't go at once as before");
+    await p.evaluate(() => { window.__scripted = "all"; });
+  });
 };

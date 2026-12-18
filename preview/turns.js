@@ -243,13 +243,21 @@ const KEPT_WHY = { app: "it is the app's line", over: "it may be the app's line 
    running reply: only when one runs, cancelAt set so the next scripted line waits, its sound muted and its words logged as not heard */
 const CANCEL_V2 = () => window.__cancelV2 === "on";
 function cancelReply(why, keepTools, mute) { if (!araIs("generating", "playing")) return false; /* keepTools: a tool call in it still runs (the sites that let it before); mute: only silenced on the phone, the service isn't told */
-  if (!mute) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } G.cancelSeq = G.respSeq; G.cancelToolsSeq = keepTools ? 0 : G.respSeq; stopResp(G.respSeq); if (why) act("step", why); return true; }
+  if (!mute) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } G.cancelToolsSeq = keepTools ? 0 : G.respSeq; muteResp(why); return true; }
+/* the running reply is silenced on the phone and logged as not heard ("Cancelled, not heard"); a tool call in it still runs */
+function muteResp(why) { G.cancelSeq = G.respSeq; stopResp(G.respSeq); if (why) act("step", why); }
 /* the officer's words decided, so the app speaks next: whatever Ara started is cut (a tool call in it still runs) */
 /* window.__handedKeep = "on" (preview A/B, v1.6.4, off by default): with the app's line handed to Ara (scripted none), her running reply is muted on the phone,
    never cancelled at the service: a response.cancel there left the handed reply unanswered (Kip None T7, Dec 18: 12 of 15 undos said "Undoing it. The app
    will take it from here." and never "Undone"; the 3 with no cancel said it). Its words are logged as not heard; no check takes it for her answer (replyCounts) */
 const HANDED_KEEP = () => window.__handedKeep === "on" && SCRIPTED() === "none";
-function cutForAppLine() { if (HANDED_KEEP()) cancelReply("Ara's running reply is muted on the phone, not cancelled: the app's line goes to her after it", true, true); else if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } }
+/* v1.6.5: the officer's final words come 0.1-0.3 s before the service's own reply to them starts, and a reply request sent in that gap is dropped
+   with no error (Kip None T7, Dec 18 on 8903341: 6 of 6). So the reply still to come is marked (G.muteAuto): muted when it starts, and the app's
+   request waits for its end (flushQueued); none in MUTE_AUTO_MS, the request goes anyway */
+const MUTE_AUTO_MS = 2000;
+function cutForAppLine() {
+  if (HANDED_KEEP()) { if (!cancelReply("Ara's running reply is muted on the phone, not cancelled: the app's line goes to her after it", true, true) && G.turnOpen) G.muteAuto = Date.now(); return; }
+  if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } }
 /* the app's own line is coming or playing (forced, waiting, or handed to Ara in None): no cut may land on it (H1, M2) */
 const appLinePending = () => !!(G.forced || G.pendingForce || handedFresh());
 /* a follow-on keeps the running reply when it is the app's line, the answer to a save just made, or the answer to a short word or two ("Yes.") */

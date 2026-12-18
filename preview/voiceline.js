@@ -631,6 +631,7 @@ const PAUSE_FRESH_MS = 30000, PAUSE_ASK_MS = 4000; /* a reply request within 30 
    "Ara's taking a moment" and no second ask follow */
 function dropAsk(line) {
   if (!G.asked) return; clearTimeout(G.askWatch); G.askWatch = null; clearTimeout(G.tickWatch); G.asked = false; act("step", line); }
+const UNANSWERED_MS = 3000;
 function askReply(guidance) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
   if (PROV().serial && replyBusy()) { // one at a time: held until the running reply is done
@@ -639,6 +640,8 @@ function askReply(guidance) {
     vlog("reply request held: one at a time on " + PROV().name); return; }
   G.createAt = Date.now(); smSend("ARA_ASKED"); /* before the request goes: a test line answers it in the same instant */
   send(G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" }); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
+  if (HANDED_KEEP()) { const seq = G.respSeq || 0, at = G.askedAt; clearTimeout(G.unansweredT); /* v1.6.5 log only: a dropped request leaves no error (Kip None T7, Dec 18) */
+    G.unansweredT = setTimeout(() => { if (G.live && (G.respSeq || 0) === seq) act("step", `Reply request got no answer from the voice service in ${UNANSWERED_MS / 1000} s (sent ${new Date(at).toISOString().slice(11, 23)})`); }, UNANSWERED_MS); }
   clearTimeout(G.askWatch); clearTimeout(G.tickWatch);
   G.askWatch = setTimeout(() => { G.askWatch = null; if (!G.live || !G.asked) return; G.asked = false; replyCheck({ status: "never started" }); }, ASK_AGAIN_MS);
   /* right after the phone locked or paused the sound, the voice service's line can be dead while it still looks open (Carverhill's 9:18 PM
