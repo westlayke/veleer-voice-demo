@@ -4,6 +4,9 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~12:15 PM ET: v1.6.2 plan (no build) from Carverhill's 11:29/11:38 AM calls
+Plan: docs/plans/voice-fix-plan-v1.6.2-2026-12-18.md. Agree items 1-3, 5, 6. Item 4: no app line played; overDecide replayed Ara's own repeat of the open question twice (G.lastLine match). 6c: PROMISE_RE lacks \b ('still open' matched "i'?ll open"). Item 1 extra: re-arm G.endAsked when Ara repeats END_Q. Toggles: __toolSay (6a + FAQ fallback), __taskCount (6b). Awaiting Kip's OK.
+
 ## Dec 18 2026, ~11:10 AM ET: v1.6.1 commit 4 on preview [kip-test], CI green (all shards first time)
 
 - 13b022e: polite undo leads ("can you / could you / please undo") and named undo within 5 min (full name, last name or "Daniel's"; undo clause only; no/keep/wait or another record kind -> not undone at once); bare "Undo." after 60 s still asks first (Carverhill, 10:56 AM via Kip). Shared formBase/formKinds in turns.js.
