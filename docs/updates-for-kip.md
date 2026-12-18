@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 17 7:11 PM ET: PREVIEW 3d5a6f0, v1.5.1 (Kip + Claude agreed)
+- Edge 1: cancelIdle(abortGoodbye) in voiceline.js; forceSay (not HANGUP_Q) and toolReply's handed line call it; pointerdown/endCall pass true; a confirmed goodbye stands otherwise. speech_started kept as it was (idleAsked/idleAt must survive so the words after it answer the hang-up question; cancelIdle(true) there broke the quiet hang-up check).
+- Edge 2: rbLineCut(why) in voiceforms.js, called before resetLine in reconnect and lockPause: read-back not heard to its end -> cutAt, replay = whole read-back; formPosition says it was cut.
+- Bug A: same form, saving turn (since 0) needs NEW_ENTRY (another|new|second|also|now log) plus FORM_WORDS. 2#1 tail variant (late words 0.4 s after the save) NOT built: a timing rule also refused a real quick new request (check "undo line once per call"); follow-up.
+- Bug B: a yes to a next-step offer tests FORM_WORDS against lastSaved.nextLine only.
+- Checks 35-v151.js 5/5; neighbours 126/128 then the 2 fixed (8/8). Lines 7613 -> 7631, flags 231 -> 231. Pat #52 All / #53 None dispatched ($0).
+
 ## Dec 17 ~7:05 PM ET: v1.5.1 plan (awaiting Kip's OK)
 - Edge 1: goodbye timer survives a save. Fix: cancelIdle() helper (voiceline.js) called from grokSaved and the app's scripted form lines plus the 4 existing hand-clears. Check: hang-up question then save finishes, call stays up >10 s.
 - Edge 2: only case found = All job 154747130592 conv 1: line dropped 0.4 s into the Interaction read-back, stand-in reconnect said a stale line, Pat's "Yes." saved the unheard read-back. Fix: a drop during a read-back marks the save check cut like rbTalkOver (existing "You missed" replay, no new line). Check: drop 0.4 s into read-back, yes -> replay first, no save.
