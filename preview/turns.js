@@ -27,7 +27,8 @@ const yesRest = (t) => t.replace(YES_LEAD, "").replace(YES_LEAD, ""); /* what fo
 // the project team. I tried to ... (Kip None T9, Dec 18 03:06-03:08 UTC): a plain yes, then a separate request that changes nothing in the open form.
 // The yes saves the form as it is and the rest goes to Ara. Only the yes part is judged for no words: "wrong" or "fix" in the complaint after it
 // closed the read-back as a no. Returns { head, tail } or null.
-const SEP_SPLIT = /(?<=[.!?])\s+|,\s*(?=(?:and\s+)?(?:please|then|also)\b)/, SEP_NOT = /^(and )?(actually|wait|no|nope|nah|but|sorry|change|make it|it should|instead|not|except)\b/;
+const SEP_JOIN = /(?<!\band (?:yes|okay|ok)),\s*(?=(?:and\s+)?(?:(?:yes|okay|ok),?\s+)?(?:please|then|also)\b)|,\s*(?=and\s+(?:yes|okay|ok),?\s+[a-z]+)|\s+(?=and\s+(?:yes|okay|ok),\s+(?:please|then|also)\b)/i; /* ", and please", ", and yes, please add..." (Kip None T9 #2, Dec 18 14:00:44 UTC) */
+const SEP_SPLIT = new RegExp(`(?<=[.!?])\\s+|${SEP_JOIN.source}`, "i"), SEP_NOT = /^(and )?(actually|wait|no|nope|nah|but|sorry|change|make it|it should|instead|not|except)\b/;
 const TEAM_PASS = /\b(pass (it |this |that )?(on |along )?to the (project )?team|project team|(found|report) a bug)\b/, SEP_ASK = /\b(add|log|record|create|make|set|schedule|send|call|move|put|pass|open|start|email|text)\b/;
 const SEP_CHANGE = /\b(instead|rather|not|should|change|wrong)\b/;
 const NAME_PAIR = /(?=\b([A-Z][a-z']+ [A-Z][a-z']+)\b)/g, NAME_STOP = /^(for|the|and|also|please|yes|then|i|it|but|so|just|now|ara)$/;
@@ -68,7 +69,9 @@ function echoesAsked(raw, rest) {
   const have = new Set(turnText(line).split(" ")), own = rest.split(" ").filter(w => w && !ECHO_SKIP.has(w));
   return own.length > 0 && !ECHO_NOT.test(rest) && own.every(w => have.has(w)); }
 function yesChange(raw, t) {
-  const rest = yesRest(t); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest) || nextFormAsk(raw, rest) || echoesAsked(raw, rest)) return false;
+  const rest = yesRest(t); if (!rest || rest.split(" ").length < 2 || YES_TAIL_OK.test(rest)) return false;
+  if (namesOtherValue(raw)) return true; /* before the echo check: "Accept" is in the Decline read-back's title */
+  if (nextFormAsk(raw, rest) || echoesAsked(raw, rest)) return false;
   /* a number counts as a change only when the line asked about doesn't already say it ("Yes, that's 5,000" to "the amount is $5,000" is a yes) */
   const asked = String((G.forced && G.forced.text) || G.lastBot || "").replace(/,/g, ""), nums = String(raw).replace(/^[^,.!]*[,.!]/, "").replace(/,/g, "").match(/\d+/g) || [];
   return CHANGE_LEAD.test(rest) || nums.some(n => !asked.includes(n)) || replacesAsked(rest); }
@@ -82,6 +85,17 @@ function replacesAsked(rest) {
   const lineWords = replaceWords(answeredLine()), [verb, mine] = replaceWords(rest);
   if (!REPLACE_VERBS.has(verb) || !mine || lineWords.includes(mine)) return false; /* the turn starts with a verb and names a word the line doesn't have: "Yes, the report looks good" is no replacement */
   return lineWords.some((w, i) => w === verb && lineWords[i + 1]); } /* ... where the line has a word after that same verb ("Send the agenda") */
+// "Yes. Accept the assignment." over the Decline read-back saved the Decline (Kip All T7 #3, Dec 18 14:18:47 UTC): a yes that names another value
+// of one of the open form's lists than the draft holds (and not the draft's own) is a change. Judged on the words before a separate request
+// (", and please email the team" names no meeting type).
+const VALUE_SKIP = /^(other|none|done|unknown|n a)$/, ASK_LEAD = /^((and|yes|okay|ok|please|then|also|now|next) )*/;
+function namesOtherValue(raw) {
+  const form = V && G.saveCheck && ACTIONS[V.action]; if (!form) return false; /* the read-back's yes only */
+  const said = String(raw).split(SEP_SPLIT).map(turnText).filter(x => { const v = x.replace(ASK_LEAD, "").split(" ")[0]; return !(SEP_ASK.test(v) || NEXT_ASK.test(v)); }); /* not a separate request (", and please email the team", "Now log a phone call") */
+  const t = ` ${said.join(" ")} `, d = readDraft(), has = (o) => t.includes(` ${turnText(o)} `);
+  return form.fields.some(f => { const cur = d[f.k], list = (typeof f.opts === "function" ? f.opts(d) : f.opts) || LISTS()[f.k];
+    const opts = (Array.isArray(list) ? list : []).filter(o => typeof o === "string" && turnText(o).length > 2 && !VALUE_SKIP.test(turnText(o)) && !/\d/.test(o));
+    return !f.fixed && opts.length > 1 && typeof cur === "string" && !!cur && opts.some(o => o !== cur && has(o)) && !has(cur); }); }
 const CORRECT_RE = /^(actually|wait|sorry|no wait|oh wait|hold on|hang on)\b|\b(that'?s (wrong|not right)|it should (be|say)|i meant|change (the|it|that)|make (it|that) )/;
 const SIDE_RE = /^(what|which|how|why|when|where|who|is|are|do|does|did|can|could|would|should|will|have|has)\b/;
 // the short reply (4 words or fewer) that isn't a no, a question or a command: the yes every app question takes (Oct 29 phrase-list review); "You
