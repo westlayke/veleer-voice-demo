@@ -50,4 +50,22 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(await undoBeforeReply(), "toggle off: the handed request didn't go at once as before");
     await p.evaluate(() => { window.__scripted = "all"; });
   });
+
+  /* v1.6.6 (Kip's v1.6.5 A/B, Dec 18: 6 of 6): the service ignores the request sent on the done of a plain reply; asked again later, it answers */
+  test("v1.6.6 (__handedKeep on, None): a reply request no reply follows in 1.5 s goes once more, logged; off, only the 10 s re-ask as before", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; }).catch(() => {}); await signIn(p); await live(p);
+    await p.evaluate(() => { window.__scripted = "none"; });
+    const handedN = () => p.evaluate(() => __sent.filter(s => { const e = JSON.parse(s); return e.type === "response.create" && /"Undone: /.test((e.response || {}).instructions || ""); }).length);
+    const undoIgnored = async () => { await p.evaluate(() => { __sent.length = 0; }); await said(p, "Undo that."); await p.waitForTimeout(100);
+      await p.fire([{ type: "response.created" }, audio, { type: "response.output_audio_transcript.delta", delta: "Undoing it. The app will take it from here." }, { type: "response.done", response: { status: "completed" } }]);
+      await p.waitForTimeout(300); const first = await handedN(); await p.waitForTimeout(1500); return [first, await handedN()]; };
+    ok(await saveTask(p, "Send Ruth the gala invitation"), "task 1 not saved: " + (await p.log()).slice(-400));
+    await p.evaluate(() => { window.__handedKeep = "on"; });
+    const on = await undoIgnored(), log = (await p.log()).slice(-1200);
+    ok(on[0] === 1 && on[1] === 2 && /no answer from the voice service in 1.5 s \(sent [^)]*\): sent again once/.test(log), "toggle on: the request wasn't sent again once at 1.5 s: " + JSON.stringify(on) + log);
+    await p.evaluate(() => { window.__handedKeep = ""; });
+    ok(await saveTask(p, "Call Ruth about the gala"), "task 2 not saved");
+    const off = await undoIgnored(); ok(off[1] === off[0], "toggle off: a resend went: " + JSON.stringify(off));
+    await p.evaluate(() => { window.__scripted = "all"; });
+  });
 };

@@ -1079,6 +1079,7 @@ const noActiveReply = (e) => /no active response|response_cancel_not_active/i.te
 function onEvent(e) {
   const t = e.type || "";
   if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
+  if (t === "response.done") G.doneAt = Date.now(); /* askReply resendIfIgnored */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
   if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; smSend("SPEECH_START");
@@ -1165,7 +1166,7 @@ function onEvent(e) {
     if (G.heldTurn && !req) dropReply("she started on unfinished words", true); /* turns.js holdUnfinished */
     G.respAudio = { itemId: null, t0: null, end: 0 };
     clearTimeout(G.askWatch);
-    clearTimeout(G.tickWatch);
+    clearTimeout(G.tickWatch); clearTimeout(G.unansweredT);
     G.askWatch = null;
     G.respAsked = G.asked;
     G.asked = false;
