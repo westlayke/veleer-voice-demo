@@ -55,4 +55,62 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await p.evaluate(() => { V = null; G.saveCheck = null; G.forced = null; G.lastBot = "Move James to Cultivation? That means you, as the gift officer, believe they're ready to be pursued for a gift. Yes to save, or no to change something?"; readTurn.last = null; });
     ok(await p.evaluate(() => readTurn("Yes, move him to Cultivation.")) === "yes", "AB1 not a yes");
   });
+
+  // Commit 3 (Kip All T7, trace c044c125-mxscva51, Dec 18 02:20:16-17 UTC): the yes saved the Accept form and the app's save line waited for Ara's
+  // "Saving." to end; a reply that started over the floor (fate "over", undecided) was dropped by the officer's follow-on "Save" with
+  // response.cancel and G.dropNext, and the save line was never heard (Ara: "It's already saved." 9 s later)
+  test("v1.6 commit 3 (Kip All T7): a follow-on never drops a reply while the app's line is pending or undecided; the save line then plays", async (p) => {
+    await signIn(p); await live(p);
+    const line = "Decision recorded. You accepted the Reyes opportunity. What's next?";
+    const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) }; /* 0.5 s of sound */
+    const rb = "Accept the Reyes opportunity, assigned by Luis Ortega? Yes to save, or no to change something?";
+    await p.evaluate((rb) => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; __sent.length = 0; G.asked = false; forceSay(rb, undefined, undefined, 0, true); }, rb);
+    await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 });
+    await p.fire([{ type: "response.created" }, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: rb }]); await p.evaluate(() => { G.audioSamples = 30000; G.outPeak = 0.2; });
+    await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+    const r = await p.evaluate((line) => { __sent.length = 0; G.cancelAt = 0; G.dropNext = false; G.pendingForce = line; G.lastFinalAt = Date.now(); G.asked = false; G.createAt = 0; G.respTool = false; G.respAsked = false; return floorHeld(); }, line);
+    ok(r, "the app's line didn't hold the floor");
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "It's" }]);
+    const fate = await p.evaluate(() => replyFate());
+    await p.fire([{ type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(50);
+    const after = await p.evaluate(() => ({ cancel: __sent.some(s => /response\.cancel/.test(s)), dropNext: !!G.dropNext }));
+    ok(fate === "over" && !after.cancel && !after.dropNext, `collision reply in flight (${fate}): ${JSON.stringify(after)} | ` + (await p.log()).slice(-400));
+    await p.fire([{ type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(50);
+    await p.evaluate((line) => { G.pendingForce = null; G.cancelAt = 0; forceSay(line, undefined, undefined, 0, true); }, line);
+    await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 });
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: line }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+    ok(await p.evaluate((line) => !G.dropNext && G.lastForcedText === line && sameWords(G.lastBot) === sameWords(line), line), "the save line wasn't heard: " + (await p.log()).slice(-400));
+    ok(!/already saved/.test(await p.log()), "Ara said it was already saved");
+  });
+
+  test("v1.6 commit 3: with no app line pending, the officer's follow-on still drops Ara's own reply", async (p) => {
+    await signIn(p); await live(p);
+    await p.evaluate(() => { __sent.length = 0; G.forced = null; G.pendingForce = null; G.handed = null; G.savedAt = 0; G.lastFinalAt = Date.now(); G.asked = false; G.createAt = 0; });
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Sure, I can" }, { type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(50);
+    ok(await p.evaluate(() => __sent.some(s => /response\.cancel/.test(s)) && G.dropNext), "Ara's reply wasn't dropped: " + (await p.log()).slice(-300));
+  });
+
+  test("v1.6 commit 3: a kept reply over the floor that turns out to be Ara's own is dropped once its words say so", async (p) => {
+    await signIn(p); await live(p);
+    const audio = { type: "response.output_audio.delta", delta: btoa(String.fromCharCode(...new Uint8Array(24000))) };
+    const rb = "Accept the Reyes opportunity, assigned by Luis Ortega? Yes to save, or no to change something?";
+    await p.evaluate((rb) => { window.__noAutoForce = true; G.audioEver = true; G.cancelAt = 0; __sent.length = 0; G.asked = false; forceSay(rb, undefined, undefined, 0, true); }, rb);
+    await p.waitForFunction(() => G.forced && __sent.some(s => /force_message/.test(s)), null, { timeout: 9000 });
+    await p.fire([{ type: "response.created" }, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: rb }, { type: "response.done", response: { status: "completed" } }]); await p.waitForTimeout(100);
+    await p.evaluate(() => { __sent.length = 0; G.cancelAt = 0; G.dropNext = false; G.pendingForce = "Decision recorded. What's next?"; G.lastFinalAt = Date.now(); G.asked = false; G.createAt = 0; });
+    await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "It's" }, { type: "input_audio_buffer.speech_started" }]); await p.waitForTimeout(50);
+    const kept = await p.evaluate(() => !__sent.some(s => /response\.cancel/.test(s)));
+    await p.fire([{ type: "response.output_audio_transcript.delta", delta: " already saved, nothing else pending." }]); await p.waitForTimeout(50);
+    ok(kept && await p.evaluate(() => __sent.some(s => /response\.cancel/.test(s)) && !G.dropIfAra), "kept then dropped: " + (await p.log()).slice(-300));
+  });
+
+  test("v1.6 commit 3, None: the officer's follow-on keeps the save line handed to Ara; with only a scripted line waiting, Ara's own reply is still dropped", async (p) => {
+    await p.evaluate(() => { window.__scripted = "none"; });
+    await signIn(p); await live(p);
+    const run = (handed) => p.evaluate(async (handed) => { __sent.length = 0; G.forced = null; G.pendingForce = handed ? null : "Decision recorded. What's next?"; G.handed = handed ? { text: "Decision recorded. What's next?", at: Date.now() } : null; G.dropNext = false; G.savedAt = 0; G.lastFinalAt = Date.now(); G.asked = false; G.createAt = 0;
+      [{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: "Decision recorded." }, { type: "input_audio_buffer.speech_started" }].forEach(e => __ws.onmessage({ data: JSON.stringify(e) }));
+      await new Promise(r => setTimeout(r, 50)); const out = __sent.some(s => /response\.cancel/.test(s)); [{ type: "response.done", response: { status: "completed" } }].forEach(e => __ws.onmessage({ data: JSON.stringify(e) })); G.pendingForce = null; return out; }, handed);
+    const kept = !(await run(true)), dropped = await run(false);
+    ok(kept && dropped, `handed kept ${kept}, Ara's own dropped ${dropped}: ` + (await p.log()).slice(-300));
+  });
 };

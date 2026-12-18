@@ -521,7 +521,9 @@ function playPcm(i16) {
 // the floor) or Ara's (its sound dropped); a reply that ends shorter is hers (one voice at a time, Dec 13)
 function overDecide(done) {
   const b = G.overBuf; if (replyFate() !== "over" || !b) return; const said = sameWords(G.bot); if (!done && said.length < 12) return;
-  G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) return;
+  G.overBuf = null; if (![G.lastForcedText, G.pendingForce, G.lastLine && G.lastLine.line].some(l => lineStart(said, sameWords(l || "")))) {
+    if (G.dropIfAra === G.respSeq) { if (!done && araIs("generating", "playing")) send({ type: "response.cancel" }); act("step", "The kept reply was Ara's own: dropped now"); } G.dropIfAra = 0; return; } /* dropReply kept it while undecided; its tools stay ignored */
+  if (G.dropIfAra === G.respSeq && G.cancelToolsSeq === G.respSeq) G.cancelToolsSeq = 0; G.dropIfAra = 0;
   appLine(); smSend("REPLY_HEARD", { seq: G.respSeq }); act("step", "Not a collision after all: the reply is the app's own line, so it plays");
   b.forEach(e => { if (e.pcm) playPcm(e.pcm); else playChunk(e.delta); });
 }

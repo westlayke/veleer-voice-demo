@@ -214,9 +214,16 @@ function heldRelease() {
 function joinHeld(text) {
   const h = G.heldTurn; if (!h) return text;
   G.heldTurn = null; clearTimeout(G.heldTimer); act("step", "The rest of the sentence came: both parts are read as one"); return `${h.text} ${text}`; }
-function dropReply(why, started) { if (!(started || araIs("generating", "playing")) || G.forced) return; /* an open reply ("busy" has none) */
+function dropReply(why, started, spareApp) { if (!(started || araIs("generating", "playing")) || G.forced) return; /* an open reply ("busy" has none) */
   if (CANCEL_V2()) { if (!keepReply()) cancelReply(`Ara's reply dropped (${why})`); return; }
-  send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why})`); }
+  const fate = replyFate(); if (spareApp && appLineAtRisk(fate)) { if (fate === "over") { G.dropIfAra = G.respSeq; G.cancelToolsSeq = G.respSeq; } /* its tools wait on its words, as a dropped reply's would */
+    act("step", `Ara's reply kept (${why}): ${KEPT_WHY[fate] || "it is the app's line handed to Ara"}`); return; }
+  send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why}; reply ${fate || "Ara's"})`); }
+/* Kip All T7 (Dec 18 02:20:17 UTC): the officer's follow-on cancelled and dropped a reply over the floor before its words said whose it was, and
+   the app's save line was never heard. A follow-on never cuts the app's line: a reply that is it, one whose words haven't decided yet (its sound
+   is held anyway), or the line handed to Ara in None. A held reply that turns out to be Ara's is cancelled then (overDecide) */
+const appLineAtRisk = (fate = replyFate()) => fate === "app" || (fate === "over" && !!G.overBuf) || (SCRIPTED() === "none" && handedFresh());
+const KEPT_WHY = { app: "it is the app's line", over: "it may be the app's line (its words decide)" }, handedFresh = () => !!G.handed && Date.now() - G.handed.at < 10000;
 /* Cancel hygiene, behind window.__cancelV2 = "on" (Kip's cancel audit, Dec 17; A/B on All T7 first, then the rest). One way to cut Ara's
    running reply: only when one runs, cancelAt set so the next scripted line waits, its sound muted and its words logged as not heard */
 const CANCEL_V2 = () => window.__cancelV2 === "on";
@@ -225,10 +232,10 @@ function cancelReply(why, keepTools) { if (!araIs("generating", "playing")) retu
 /* the officer's words decided, so the app speaks next: whatever Ara started is cut (a tool call in it still runs) */
 function cutForAppLine() { if (CANCEL_V2()) cancelReply("", true); else if (araBusy()) { send({ type: "response.cancel" }); G.cancelAt = Date.now(); } }
 /* the app's own line is coming or playing (forced, waiting, or handed to Ara in None): no cut may land on it (H1, M2) */
-const appLinePending = () => !!(G.forced || G.pendingForce || (G.handed && Date.now() - G.handed.at < 10000));
+const appLinePending = () => !!(G.forced || G.pendingForce || handedFresh());
 /* a follow-on keeps the running reply when it is the app's line, the answer to a save just made, or the answer to a short word or two ("Yes.") */
 const keepReply = () => appLinePending() || Date.now() - (G.savedAt || 0) < SAVE_ECHO_MS || turnText((G.lastHeard || {}).text || "").split(" ").filter(Boolean).length <= 2;
 // on speech_started: held words wait for these; Ara's unheard reply to the words just before is dropped, and she answers both parts together
 function moreWords() {
   if (G.heldTurn) heldWait(MORE_WORDS_MS);
-  else if (G.lastFinalAt && Date.now() - G.lastFinalAt < FOLLOW_ON_MS && !G.respTool && !G.respAsked && heardResp() !== G.respSeq) dropReply("the officer went on speaking: she answers both parts together"); }
+  else if (G.lastFinalAt && Date.now() - G.lastFinalAt < FOLLOW_ON_MS && !G.respTool && !G.respAsked && heardResp() !== G.respSeq) dropReply("the officer went on speaking: she answers both parts together", false, true); }
