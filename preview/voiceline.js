@@ -459,7 +459,16 @@ const CONTEXT_ASKS = CHECK_RULES.ctxWatch.asks, OPEN_Q = /what (would you like|d
 const RECONNECT_BY = () => window.__reconnectBy || (typeof S !== "undefined" && S.settings && S.settings.reconnectBy) || "ara";
 // which lines the app scripts (Carverhill, Nov 1, the test of the middle path): "all" as before, or "fewer" = only the read-back, the amount check and the
 // save line; every other line goes to Ara as guidance with the say-check (one nudge). Settings on the preview, or window.__scripted in the harnesses.
-const SCRIPTED = () => window.__scripted || (typeof S !== "undefined" && S.settings && S.settings.scripted) || "all";
+const SCRIPTED = () => window.__scripted || (typeof S !== "undefined" && S.settings && (S.settings.scripted === "alternate" ? G.arm || "all" : S.settings.scripted)) || "all";
+/* "Alternate" (Phase 3, Carverhill's go Dec 17 8:08 PM ET): each new conversation on this phone takes the mode the last one didn't use, starting with All;
+   the mode never changes within a conversation (reconnects keep G.arm, Carry on brings it back). A mode picked by hand, or window.__scripted, wins */
+function pickArm(carry) {
+  const kept = G.keepArm; G.keepArm = ""; G.arm = "";
+  if (S.settings.scripted !== "alternate") return;
+  if (carry && kept) { G.arm = kept; return; }
+  G.arm = S.settings.lastArm === "all" ? "none" : "all"; S.settings.lastArm = G.arm; S.settings.armN = (S.settings.armN || 0) + 1; save();
+}
+const armNote = () => window.__scripted ? " (test setting)" : S.settings.scripted === "alternate" ? ` (alternate, call ${S.settings.armN || 1} on this phone)` : " (chosen)";
 function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
 function contextAsk(kind, w, lock) {
   const guide = `${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
@@ -589,7 +598,7 @@ function downEnd(back) { clearTimeout(G.downTimer); G.downTimer = null;
 function voiceUnavailable(why) {
   downEnd();
   netLog(`Voice service unavailable after ${Math.round(NO_LINE_GIVE_UP_MS / 60000)} minutes without a working line, ${G.drops} tries (${why})`);
-  G.resume = { at: Date.now(), lines: (G.recent || []).slice(), draft: draftSummary(), what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "" };
+  G.resume = { at: Date.now(), lines: (G.recent || []).slice(), draft: draftSummary(), what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", arm: G.arm || "" };
   cue("down");
   endCall("voice service unavailable");
   toast("The voice service isn't answering. Your form is still here. Tap the mic to try again.");

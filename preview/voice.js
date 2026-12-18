@@ -743,7 +743,7 @@ async function restartAudio(why, o = {}) {
    Every G.* setting starts unset at each call start, except the ones below that live across calls; a new cross-call setting must be named here */
 const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn", "sources", "playHead", "selfSuspend", "buf", "status", /* audio and the line */
   "session", "visit", "lastRow", "lastAct", "clockSeen", "naOpen", /* the activity log and the screens */
-  "resume", "keepRecent", "keepHands", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
+  "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
 const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer"]; /* a new G timer goes here too */
@@ -756,6 +756,7 @@ async function startCall(opening) {
   vlog("=== conversation started" + (opening ? ": " + opening.slice(0, 80) : ""));
   if (navigator.audioSession) vlog("audio session: " + navigator.audioSession.type);
   G.session = deviceId().slice(0, 8) + "-" + Date.now().toString(36); logReady(); act("start", opening ? opening.replace(/^The officer opened the conversation from the app: /, "Tapped: ") : "Tapped the mic");
+  pickArm(!!G.keepRecent); /* before keepRecent is cleared: Carry on keeps its conversation's mode */
   if (!G.keepRecent) { G.recent = []; G.saves = []; G.convId = null; } G.keepRecent = false;
   G.live = true;
   if (typeof locStart === "function") locStart();
@@ -763,7 +764,7 @@ async function startCall(opening) {
   G.freshStarts = new Set();
   dropResume();
   act("step", G.keepHands ? "hands-free kept on after Carry on" : "hands-free on from the start (the default since Oct 25; \"I've parked\" turns it off)");
-  act("step", `Settings: scripted lines ${SCRIPTED()}, thinking ${quickThinking() ? "quick" : "careful"}`); /* so a test run shows which design it ran (Kip, Dec 16) */
+  act("step", `Settings: scripted lines ${SCRIPTED()}${armNote()}, thinking ${quickThinking() ? "quick" : "careful"}`); /* so a test run shows which design it ran (Kip, Dec 16) */
   G.keepHands = false; /* Carverhill, Oct 25: hands-free is the default for everyone */
   { const vb = document.querySelector("#overlay .vfill");
     if (vb) vb.remove(); }
@@ -818,7 +819,7 @@ function draftSummary() {
   return `The "${A.title}" form${who ? ` for ${who}` : ""} is still open on screen, not saved yet. Filled in so far: ${have.join("; ") || "nothing"}.${need.length ? ` Still needed: ${need.join(", ")}.` : ""}`;
 }
 const RESUME_KEY = "resumeKeep";
-const resumeInfo = (plain, last) => ({ at: Date.now(), session: G.session || "", lines: (G.recent || []).slice(), draft: draftSummary(), where: (typeof formPosition === "function" && formPosition() || {}).where || "", what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", hands: !!G.hands, plain: plain || "", killed: !!last, last: last ? String(last.text).slice(0, 160) : "", lastAt: last ? last.at : 0 });
+const resumeInfo = (plain, last) => ({ at: Date.now(), session: G.session || "", lines: (G.recent || []).slice(), draft: draftSummary(), where: (typeof formPosition === "function" && formPosition() || {}).where || "", what: V && ACTIONS[V.action] ? ACTIONS[V.action].title : "", hands: !!G.hands, arm: G.arm || "", plain: plain || "", killed: !!last, last: last ? String(last.text).slice(0, 160) : "", lastAt: last ? last.at : 0 });
 // the phone closed the page in the middle of a call (iOS, Oct 28, twice right after a reconnect): nothing logs the end, so every log row keeps a copy of the call;
 // the next open logs the silent end against that call and offers Carry on
 const KILLED_PLAIN = "Your phone closed the app in the middle of the conversation.";
@@ -849,7 +850,7 @@ function resumeModal() {
     <p>${r.plain ? esc(r.plain) : "A call, an alarm or the phone locking cut it off."}${r.what ? ` Your “${esc(r.what)}” form is still here, not saved.` : r.lost ? ` Your “${esc(r.lost)}” form went with it and will need filling in again.` : ""} ${esc(botName())} can pick up where you left off.</p>
     <button class="btn blue vc" id="rsmGo">${mic(16)} Carry on</button><button class="btn quiet" id="rsmX">Not now</button></div></div>`;
   document.getElementById("rsmX").onclick = () => { G.resume = null; dropResume(); h.innerHTML = ""; };
-  document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; startCall(resumeLine(r2)); };
+  document.getElementById("rsmGo").onclick = () => { h.innerHTML = ""; const r2 = G.resume; G.resume = null; G.recent = r2.lines.slice(); G.keepRecent = true; G.keepHands = r2.hands; G.keepArm = r2.arm || ""; startCall(resumeLine(r2)); };
 }
 const resumeLine = (r) => `The officer's last conversation with you was cut off (a phone call, an alarm or the phone locking) and they tapped Carry on. ${r.lines.length ? `The last things said were:\n${r.lines.join("\n")}\n` : ""}${r.draft ? r.draft + " Nothing on that open form is saved yet: never say it is saved, marked or done, say it's on the form. " + (r.where ? r.where + " " : "") : ""}${r.hands ? "Hands-free mode is still on: you save with the officer's yes after a read-back, as before. Don't announce it. " : ""}Say "${spookyMode() ? "Welcome back to the haunted CRM" : xmasMode() ? "Welcome back, and Merry Christmas" : "Welcome back"}"${spookyMode() ? " in your haunted-house host voice" : xmasMode() ? " in your warm Christmas host voice" : ""} and, in one short sentence, what you were doing together, then ask the next question needed to finish it. Do not start over or ask for anything already filled in. Anything already done before the cut-off stays done${spookyMode() ? " (spooky mode is already on: don't turn it on again or announce it)" : xmasMode() ? " (Christmas mode is already on: don't turn it on again or announce it)" : ""}; never redo it.`;
 function endCall(why) {
@@ -860,7 +861,7 @@ function endCall(why) {
   try { G.ctx && G.ctx.close(); } catch (e) {}
   vlog("=== conversation ended");
   if (!/^interrupted/.test(why || "")) dropResume();
-  if (G.session) { act("end", "Conversation ended" + (why ? " (" + why + ")" : "") + (typeof locInfo === "function" ? locInfo() : "") + syncSummary());
+  if (G.session) { act("end", "Conversation ended" + (why ? " (" + why + ")" : "") + (typeof locInfo === "function" ? locInfo() : "") + syncSummary() + ` [scripted lines ${SCRIPTED()}${G.arm ? ", alternate" : ""}]`);
     G.session = null; }
   resetCall();
   paintCall(); render();
