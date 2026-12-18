@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18 2026, ~8:50 AM ET: v1.6 on preview (three commits, [kip-test] on the last)
+
+- d5ed442 commit 1: separateAsk (yes + save tail + separate request saves, rest to Ara; no words judged on the yes part only). Both T9 turns pass over Note/Task/Contact/Interaction; changes after the yes stay changes.
+- 0cb9683 commit 2: replacesAsked (read-backs only; turn starts with a verb the line has, next content word not in the line = change). "send the deck" / "send it to Tom Reed" = change; all your yes phrases + AB1 = yes.
+- 1f24a79 commit 3 [kip-test]: T7 replay reproduced the drop (Collision + "Ara's reply dropped (went on speaking)" with cancel + dropNext). Follow-on now keeps the app's line, an undecided over-floor reply (tools held; cancelled if its words show it's Ara's), and the handed line in None. Drop rows log the reply fate. stopPlayback unchanged.
+- Lines 7654 -> 7703, flags 233 -> 234 (G.dropIfAra). CI: one flaky timing check (Audio measurements, Dec 16) failed on shard 2 and on live for d5ed442 (live code untouched); passes locally 4/4; failed job re-run.
+- Please run the v1.6 verification and the All T7 A/B.
+
 ## Dec 18 2026, ~8:35 AM ET: revised v1.6 plan (no build)
 
 Revised after Kip's Round 1 review: docs/plans/voice-fix-plan-v1.6-2026-12-18.md. Three commits: 1 separateAsk (yes + save tail + separate request; HF_NO judged on the head only), 2 replacesAsked (positional replacement after all early exits), 3 appLineAtRisk (dropReply spares app/undecided-over/handed lines; replay first). stopPlayback unchanged (Dec 13 floor rule = Carverhill's). Awaiting Kip sign-off.
