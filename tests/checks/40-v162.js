@@ -60,4 +60,11 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(held && /repeats the line just heard/.test(await p.log()), "the repeat was played as the app's line: " + (await p.log()).slice(-300));
     ok(!/Not a collision after all/.test((await p.log()).slice(-600)), "the repeat was taken for the app's line: " + (await p.log()).slice(-300));
   });
+
+  test("v1.6.2 commit 5 (mxt7prxz 16:42:11): \"still open\" is no promise to open a form", async (p) => {
+    await signIn(p); await live(p);
+    const r = await p.evaluate(() => ({ no: ["Your open tasks. We've been working through it, and there are fifty-six still open.", "Bill'll get it later.", "It will open tomorrow."].filter(t => promised(t)),
+      yes: ["I'll open the form.", "Let's add that.", "Opening the planned ask form.", "We'll fill in the form together as you talk."].filter(t => !promised(t)) }));
+    ok(!r.no.length && !r.yes.length, "promised(): " + JSON.stringify(r));
+  });
 };
