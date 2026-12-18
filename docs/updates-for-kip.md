@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~4:15 PM ET: v1.6.4 on preview (8903341 [kip-test]), CI green
+
+- `window.__handedKeep = "on"` (off by default, None only): when the officer's words hand the app's line to Ara (undo and other voice commands), her running reply is muted on the phone instead of cancelled at the service. The handed line ("Undone: ...") then goes once that reply finishes (whenIdle). The muted reply is logged "Cancelled, not heard", and no check (sayCheck, toolCheck nudge, ARA_DONE) counts it as her answer (replyCounts).
+- One shared place: cutForAppLine in turns.js (cancelReply gets a mute argument). `__undoSay` untouched, off.
+- Check 42-v164.js; 48 affected checks pass; CI green (Test bot, Visual check, Pages). Lines 7778 -> 7782, flags 238.
+- Ready for your None T7 A/B (3 OFF vs 3 ON) + sanity regressions. Live untouched (e1fb928).
+
 ## Dec 18, ~4:10 PM ET: v1.6.4 plan (no build): None undo never says "Undone"
 Plan: docs/plans/voice-fix-plan-v1.6.4-2026-12-18.md. 15 None undos in D1: 12 via voiceCommand fail (cutForAppLine response.cancel on Ara's automatic reply; her reply plays anyway with a gap; the handed reply never comes; sayCheck nudges; 5 s silence); 3 via "Yes. Now undo" (no cancel) all succeed (auto reply, then the handed line 2 s later). Fix behind window.__handedKeep: in None, cutForAppLine mutes the running reply locally (stopResp) instead of response.cancel, sayCheck ignores it, the handed reply follows. Awaiting Kip's OK.
 
