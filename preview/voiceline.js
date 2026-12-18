@@ -247,8 +247,8 @@ function endAnswer(text) {
   act("step", "The officer answered the end-the-call question with other words: the call carries on"); return false;
 }
 /* Ara asked END_Q again in her own words: the officer's next words answer it (Dec 18 call: her repeat after "Hello?" left "Yes." refused) */
-const armEndAsk = () => { G.endAsked = { at: Date.now(), n: G.heardN || 0 }; };
-function endAskSaid(bot) { if (G.live && !G.ending && /\?\s*$/.test(bot) && /\bend (the|this|our) (call|conversation)\b/i.test(lastQuestionOf(bot))) armEndAsk(); } /* her wording may differ; "Do you want to save it now, yes or no?" must not count */
+const armEndAsk = (at = Date.now()) => { G.endAsked = { at, n: G.heardN || 0 }; }; /* her own question: at her line's time, so a repeated "No." after it still answers it */
+function endAskSaid(bot) { if (G.live && !G.ending && /\?\s*$/.test(bot) && /\bend (the|this|our) (call|conversation)\b/i.test(lastQuestionOf(bot))) armEndAsk(G.lastBotAt || Date.now()); } /* her wording may differ; "Do you want to save it now, yes or no?" must not count */
 function idleGoodbye(why) {
   clearTimeout(G.idleTimer); if (!G.live) return;
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
