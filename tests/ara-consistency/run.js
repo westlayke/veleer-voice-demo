@@ -157,7 +157,7 @@ async function converse(browser, base, flow, n) {
           }
           return prevOn.apply(this, arguments); };
       }
-      S.settings.speed = spoken ? 1 : 1.3; S.settings.provider = window.__provider; if (scripted && scripted !== "all") S.settings.scripted = scripted; save(); /* "fewer" or "none" (design 2, Dec 16) */ // typed runs: Ara talks faster (her words are the same) so each conversation costs less line time; spoken runs keep her normal speed, so the clips sound as the officer would hear them (Gemini ignores the setting either way)
+      S.settings.speed = spoken ? 1 : 1.3; S.settings.provider = window.__provider; window.__scripted = scripted || "all"; save(); /* every mode by the test setting: the phone's own default is Alternate (Dec 18) */ // typed runs: Ara talks faster (her words are the same) so each conversation costs less line time; spoken runs keep her normal speed, so the clips sound as the officer would hear them (Gemini ignores the setting either way)
       window.__officer = (text) => {
         send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
         onEvent({ type: "conversation.item.input_audio_transcription.completed", transcript: text }); // what the app sees when speech is transcribed
