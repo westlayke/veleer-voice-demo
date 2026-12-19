@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~12:55 AM ET: v1.6.7 on preview (0ee6029 [kip-test], stamp "Dec 19, 12:26 AM ET"), CI green
+
+- `window.__afterPlay = "on"` (off by default): a reply request made while Ara's last reply is still playing on the phone (nudges, re-asks, every askReply caller, as in the plan) is held until playback ends, then sent. D1 rows: "Reply request held until Ara's reply has finished playing (N s left)"; if the officer speaks first: "the held reply request is dropped". The `__handedKeep` 1.5 s resend counts from the held send.
+- /code-review: a newer request now replaces a held one (no stale second request). /simplify: a held request re-checks playback before sending.
+- Check 43-v167.js; 94 affected checks pass; CI green. Lines 7803 -> 7812, flags 241 -> 242 (playWait). Live untouched (6c70065). Kay pre-approved live after your preview PASS.
+- Next (plan only, after v1.6.7): Kay's 3 bugs from the Jacqueline sessions (capacity E->B dropped, stale read-back after Save task + iOS reconnect, leaked FAQ wording).
+
 ## Dec 18, ~11:40 PM ET: LIVE 6c70065 = v1.6.6 (preview 62edcd8, build stamp "Dec 18, 8:36 PM ET")
 
 - Approved for live by Kay ("make it live", relayed by Kip, 11:11 PM ET). Live = preview 62edcd8: v1.6.3 (__undoSay, off) + v1.6.4-v1.6.6 None undo fix, `__handedKeep` ON by default in None (`window.__handedKeep = "off"` turns it off).
