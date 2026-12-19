@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~6:20 AM ET: O1 `__refuseHanded` on preview (fe365f6, stamp Dec 19 6:08 AM ET) [kip-test]
+- Toggle `window.__refuseHanded = "on"` (off by default). `__thenSay` and `__faqSay` stay on by default on preview. Live untouched (v1.6.8, 5c94b8a).
+- draftTool's "officer hasn't asked for the form" refusal (aratools.js, every show_*_draft): when a handed line is still unsaid (handedNow), it answers through handedReply: "No form is open: the app has just saved and closed it on the officer's word. Say the app's line below, word for word; don't offer or open a form." + the handed line's guide. Log row: "The refusal carries the line just handed to Ara (it is still unsaid): her reply to it is that line". No new spoken lines.
+- Check 47-refusehanded.js; 15/15 affected. Lines 7855 -> 7860, flags 242.
+- A/B (None, Careful, 3 OFF vs 3 ON): new contact (Tom Reed, email, rating C...), talk over the read-back, then "You missed the capacity rating. Set it to C, then save." Pass = contact saved once; if Ara calls show_contact_draft after the save, the ON row above appears and her next words are "Contact saved for Tom..." (never "the form isn't open / want me to open it"). A trial where she doesn't call a draft tool after the save doesn't exercise the toggle (count it separately).
+
 ## Dec 19, ~6:00 AM ET: LIVE v1.6.8 (5c94b8a = preview abd1a0c, stamp Dec 19 4:12 AM ET); preview __thenSay on (88974be, stamp 5:44 AM ET) [kip-test]
 - Live: Approved-for-live-by Kay ("Make it live", 5:34 AM ET). `__faqSay` on by default; `__fixSaid`, `__handedBack`, `__afterPlay`, `__toolSay`, `__taskCount`, `__echoYes`, `__undoSay` off; `__handedKeep` on in None; Alternate hidden; grok-voice-3.0 pinned. `__thenSay` is NOT on live. Full live suite 347/347 (46-thensay skips on index.html until __thenSay goes live).
 - Preview: `__thenSay` ON by default (`window.__thenSay = "off"` turns it off). Lines 7855, flags 242.
