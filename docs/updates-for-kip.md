@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~3:45 AM ET: v1.6.8 commit 2a `__handedBack` fix on preview (fbb72b5, stamp Dec 19 3:30 AM ET) [kip-test]
+- Your diagnosis was right (mxu5csic): the save line was handed at 08:20:43.262, Ara's own reply to "Yes." was muted by __handedKeep, and its words ("Saving it.") made handedBack() think she had started the handed line. Fix: a muted reply (G.cancelSeq === G.respSeq) no longer counts. One condition; check 45-v168b.js now covers the muted "Saving it." case (fails without the fix).
+- Note: in that trial the drop came 2.1 s after the hand-off (close code 1005 at 08:20:45.386), not 52-65 ms; still before Ara said anything.
+- Same A/B scenario as commit 2. In both arms Ara already reaches the save line on her 2nd try ("Saving it." + a refused save_form first), so the measure is: ON says "Task added for ..." on the first line after the sorry, with the "line dropped before Ara said" row; OFF goes through "where we were (last line)".
+- Lines 7848, flags 242 (unchanged).
+
 ## Dec 19, ~3:45 AM ET: v1.6.8 commit 2 `__handedBack` on preview (5e07083, stamp Dec 19 3:14 AM ET) [kip-test]
 - Toggle `window.__handedBack = "on"` (off by default). `__fixSaid` stays off (parked). Live untouched (v1.6.6, 6c70065). Commit 3 (`__faqSay`) next after your go.
 - Rule (voiceline.js `handedBack`, called by reconnect before resetLine; not on a phone lock): in None, a line handed to Ara whose say-check is still open (handedNow, within 10 s) and that she hasn't started becomes the reconnect's pending line, like forceTick does for scripted lines. The new line says "Sorry, I lost you for a moment." + that line (e.g. "Task added for Ruth...") with its own follow-on, instead of the saved task's read-back. Log row: "The line dropped before Ara said the line handed to her: it is said on the new line (...)".
