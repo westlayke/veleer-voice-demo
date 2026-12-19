@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~10:05 AM ET: __recentTail on preview (50ae963 [kip-test], off by default)
+
+- `window.__recentTail="on"`: `recent()` in voice.js keeps the first 120 + last 170 chars of a line over 300 chars (off = first 300, as before). Short lines unchanged. Purely this toggle; PROMISE_RE curly one-liner not included.
+- Check `tests/checks/52-recenttail.js` (on: plain "Yes." after a 430-char FAQ + substantive question counts; off: as before). Full preview suite 358/358.
+- Lines 7891 -> 7893, flags 242 (no new G.*). Hand review (4-line diff); no refactor proposed.
+- Your A/B: Flow 8 (All, save + distraction), 3 OFF vs 3 ON. Pass = no "Left out substantive" after a plain yes and no second substantive question.
+
 ## Dec 19, ~10:10 AM ET: regression failures traced, plan (NOT built)
 
 ### Flow 8, 2afba6e4-mxuj6co7 (All): "Left out substantive" after a plain "Yes."
