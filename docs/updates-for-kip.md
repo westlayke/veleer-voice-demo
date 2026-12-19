@@ -4,6 +4,18 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~8:05 AM ET: __afterPlay + __askNote ON by default on preview 64209ad [kip-test]; next pick: stale G.dropNext
+
+**Build 64209ad** (stamp Dec 19 7:58 AM ET): `AFTER_PLAY` and `ASK_NOTE` in voiceline.js are now `!== "off"` (set `window.__afterPlay = "off"` / `window.__askNote = "off"` for an OFF arm). Checks 43-v167 and 49-asknote switch off with "off". Full preview suite 356/356. Lines 7882, flags 242. Live untouched (v1.6.8, 5c94b8a). Kip: pure-defaults verification pass.
+
+**Next single pick (sketch, not built): a stale `G.dropNext` can eat the next real reply.**
+- What it is: `G.dropNext = true` means "play and log nothing of the reply until its response.done". It is set right after a `response.cancel` (turns.js:236, voice.js:1158/1259/1272, voiceline.js:258) and, on purpose, *before* a reply exists (voice.js:1110: the service's idle timer, to drop the check-in it is about to send).
+- The gap: it is only cleared by a response.done (voice.js:1088) or a line drop. If the cancel hit a reply that had already finished, or the idle check-in never comes, the flag waits, and the NEXT reply (Ara's answer to the officer's next words, or a handed save line) is silently swallowed: no sound, no transcript, and `replyCounts` says it didn't count, so the say-check may nudge or wait. This fits the unexplained "request + resend both ignored" traces (e.g. cb98ee4a-mxu7fx9v) as a possible second cause; I'll check D1 for a `Ara's reply dropped` / idle-timer row shortly before each such silence before building.
+- Fix behind `window.__dropSeq` (off by default), one shared helper in voice.js: `dropReply(kind)` stores `G.dropNext = { seq, at }`. Kind "this" (after a cancel) takes the running reply's `G.respSeq`; it is ignored once a newer response.created arrives (respSeq moved on). Kind "next" (idle timer) matches only the first reply created within 5 s (the same window `G.dropIdle` uses) and expires on the officer's speech. Every reader goes through `dropping()` instead of the bare flag (voice.js:1052/1088/1193, voiceforms.js:343, voiceline.js:494).
+- Log row when a stale drop is let through: "A drop mark from an earlier reply was cleared: this reply plays".
+- A/B target: the flow whose traces show the silence (None T7 undo + distraction), 3 OFF vs 3 ON, plus check 50-dropseq.js (cancel after done, then a new reply plays; idle timer with no check-in, then the officer's reply plays; ON vs OFF).
+- Why this one: it is a silent-gap correctness bug in a shared path used by every mode, low risk, and needs no new spoken lines. Other backlog (fixSaid gaps "No, it's C" / "make it 50,000", conversation.item.delete, promised() curly apostrophes) is smaller or parked.
+
 ## Dec 19, ~7:20 AM ET: __askNote built on preview 5fb540e [kip-test] (off by default)
 
 - `window.__askNote = "on"`: before the say-check nudge and the 13 s re-ask, the app sends a `conversation.item.create` user note (via `appNote`, as `nudgeAra` does; xAI documents no system role there): "(The app, not the officer; the officer didn't speak) Their earlier question is already answered; don't answer it again. Ask only this now: "<question>"", then the `response.create`.
