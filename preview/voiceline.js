@@ -777,7 +777,7 @@ const hiddenLimit = (ms) => document.visibilityState === "hidden" || G.hiddenAt 
 /* __pauseStatus (Kay's choices Dec 19 10:41 AM ET, Kip's go 1:45 PM ET; off by default): while the phone holds the sound nothing can be played, so the
    screen says so at once, and with the app in view and in focus the fresh start comes at 2.5 s, not SOUND_BACK_MS (Jacqueline Dec 18 f9f545d1-mxtfzb2f:
    5.3 s of silent wait right after Carry on, then a fresh start that worked without a tap). The longer wait right after a tap (soundRunning) is kept */
-const PAUSE_STATUS = () => window.__pauseStatus === "on", PAUSE_TEXT = "Your phone paused the sound. Reconnecting…", PAUSE_RESTART_MS = 2500;
+const PAUSE_STATUS = () => window.__pauseStatus !== "off", /* default ON Dec 19 2:09 PM ET (Kip live A/B 2/2 vs 1 OFF) */ PAUSE_TEXT = "Your phone paused the sound. Reconnecting…", PAUSE_RESTART_MS = 2500;
 const pauseInView = () => document.visibilityState === "visible" && !G.hiddenAt && document.hasFocus();
 const pauseStatusBack = () => { if (G.status === PAUSE_TEXT) { G.status = "Listening"; paintCall(); } };
 function soundPaused(ctx, limit = SOUND_BACK_MS) { // limit: how long to wait for the phone (longer right after a tap, see soundRunning)

@@ -8,13 +8,13 @@ module.exports = ({ test, ok, signIn }) => {
   const after = (p) => p.evaluate(() => ({ retry: window.__retryAt ? window.__retryAt - window.__pausedAt : 0, status: G.status }));
   const undo = (p) => p.evaluate(async () => { delete G.ctx.resume; await G.ctx.resume(); G.soundPausedAt = 0; window.__pauseStatus = ""; });
 
-  test("__pauseStatus (on): the screen says the phone paused the sound at once and the fresh start comes at 2.5 s; no focus or off: as before (6 s, no new status)", async (p) => {
+  test("__pauseStatus (default on): the screen says the phone paused the sound at once and the fresh start comes at 2.5 s; no focus or off: as before (6 s, no new status)", async (p) => {
     await signIn(p); await live(p);
-    const s = await pause(p, "on"); await p.waitForTimeout(3600); const a = await after(p);
+    const s = await pause(p, ""); await p.waitForTimeout(3600); const a = await after(p);
     ok(s === "Your phone paused the sound. Reconnecting…" && a.retry >= 2000 && a.retry < 3600, "on: " + JSON.stringify({ s, a }));
     await p.waitForTimeout(1600); ok((await after(p)).status !== "Your phone paused the sound. Reconnecting…", "on: the pause status stayed after the fresh start");
     await undo(p); await p.waitForTimeout(300);
-    const s2 = await pause(p, "on", false); await p.waitForTimeout(3600); const b = await after(p);
+    const s2 = await pause(p, "", false); await p.waitForTimeout(3600); const b = await after(p);
     ok(s2 !== "Your phone paused the sound. Reconnecting…" && !b.retry, "on, no focus: the status or the early start came: " + JSON.stringify({ s2, b }));
     await undo(p); await p.waitForTimeout(300);
     const s3 = await pause(p, "off"); await p.waitForTimeout(3600); const c = await after(p);
