@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~10:55 AM ET: __resumeSaved on preview (b524596 [kip-test], off by default)
+
+- `window.__resumeSaved="on"`: in `lastQuestion()` (voiceline.js, the no-form reconnect path), when no form is open and `G.lastSaved.at > G.lastBotAt` (a save after Ara's last line), the reconnect resumes from `whereWeAre()` kind "saved" (save line + next step). Ara says it herself via contextAsk, with the usual check. A save BEFORE her last line, or the toggle off, changes nothing.
+- Check `tests/checks/53-resumesaved.js`. Full preview suite 359/359. Lines 7893 -> 7898, flags 242 (no new G.*). Hand review (5-line diff); no refactor proposed. Purely client-side; no xAI protocol change.
+- Suggested A/B (None, so the handed save line can be lost): open a task by voice, TAP Save task, then within ~0.5 s close the line (`G.ws.close()`) so the save line isn't said. Pass = Ara's first words after the reconnect name the save/next step, never "Yes to save, or no?". 3 OFF vs 3 ON when balance allows; this is mostly deterministic, so 1 vs 1 may do.
+- Next (after your go): A `__micRecover`, then B `__pauseStatus` (Kay's choices: card + existing "down" tone; "Your phone paused the sound. Reconnecting…"; 2.5 s visible + focus).
+
 ## Dec 19 ~10:45 AM ET: Jacqueline Dec 18 gaps (f9f545d1-mxtfst04 / -mxtfzb2f): trace, view, design sketch (NOT built)
 
 Also: __recentTail ON by default on preview, c9ce7f7 [kip-test] (stamp 10:30 AM ET), full preview 358/358. Live untouched (v1.6.8 5c94b8a).
