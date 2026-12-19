@@ -711,7 +711,7 @@ function micEnded(tr, mine) {
   const atLock = () => !!G.hiddenAt || document.visibilityState === "hidden";
   const asLock = () => { G.micEndedAtLock = true; act("step", "The phone took the mic as it locked: started afresh when the app is back"); };
   if (atLock()) { asLock(); return; }
-  setTimeout(() => { if (!G.live || !mine(tr)) return; if (atLock()) { asLock(); return; } if (micLetGo()) return; interrupted("mic ended", "Your phone took the microphone away (a call, Siri or the recording dialog)."); }, MIC_LOCK_GRACE_MS);
+  setTimeout(() => { if (!G.live || !mine(tr)) return; if (atLock()) { asLock(); return; } if (MIC_RECOVER()) { micRecover("mic ended"); return; } /* supersedes micLetGo when on */ if (micLetGo()) return; interrupted("mic ended", "Your phone took the microphone away (a call, Siri or the recording dialog)."); }, MIC_LOCK_GRACE_MS);
 }
 /* the phone let go of a freshly started mic that nothing was said into (Carverhill's 11:21 and 11:30 PM calls, Nov 1: both times 20.0 s after the app
    started the sound and mic afresh, with no officer words since; when he spoke within 20 s the mic stayed): it is started afresh once more, silently,
@@ -724,6 +724,27 @@ function micLetGo() {
   act("step", `The phone let go of the freshly started mic ${(since / 1000).toFixed(1)} s after the restart, with nothing said into it: started afresh once more`);
   restartAudio("after the phone let go of the fresh mic").then(ok => { if (!ok && G.live) interrupted("mic ended", "Your phone took the microphone away (a call, Siri or the recording dialog)."); });
   return true;
+}
+/* __micRecover (Kay's choices Dec 19 10:41 AM ET, Kip's go 1:13 PM ET; off by default): the phone ended the mic with the app in view and in focus
+   (Jacqueline Dec 18 f9f545d1-mxtfst04: 41.6 s after a fresh start, so micLetGo's 30 s rule sent her straight to the Carry on card, though her phone
+   had restarted the mic without a tap twice that minute). Start it afresh, up to MIC_TRIES times an episode (an episode ends once a fresh mic lives
+   MIC_SETTLE_MS), MIC_EPISODES a call; then the existing "down" tone and the Carry on card. Out of view or focus (the iOS "Stop audio recording?"
+   dialog: their tap is the fix): the tone and the card, as before. No new spoken line: the existing "Mic reconnecting" recording */
+const MIC_RECOVER = () => window.__micRecover === "on", MIC_TRIES = 2, MIC_RETRY_MS = 2000, MIC_SETTLE_MS = 20000, MIC_EPISODES = 2;
+function micRecover(why) {
+  const r = G.micRecover || (G.micRecover = { eps: 0, n: 0, at: 0 });
+  if (!(r.n && Date.now() - r.at < MIC_SETTLE_MS + MIC_RETRY_MS)) { r.eps++; r.n = 0; } /* a fresh mic that lived MIC_SETTLE_MS: a new episode */
+  const stop = !micInView() ? "the app isn't in view or in focus" : r.eps > MIC_EPISODES ? `the phone took the mic ${MIC_EPISODES + 1} times this call` : r.n >= MIC_TRIES ? `${MIC_TRIES} fresh starts didn't hold` : "";
+  if (stop) { act("step", `The phone ended the mic (${why}) and ${stop}: the tone, then the Carry on card`); micStatusBack();
+    if (G.ctx && G.ctx.state === "running") cue("down");
+    setTimeout(() => { if (G.live) interrupted("mic ended (" + stop + ")", "Your phone took the microphone away (a call, Siri or the recording dialog)."); }, 700); return; } /* the tone plays before the call's sound closes */
+  r.n++; r.at = Date.now();
+  act("step", `The phone ended the mic (${why}) with the app in view: starting it afresh without a tap (try ${r.n} of ${MIC_TRIES}, episode ${r.eps} of ${MIC_EPISODES})`);
+  const said = r.n === 1 && (G.status = MIC_STATUS, paintCall(), sayLocal(MIC_LINE, "mic")), wait = said ? Math.max(0, (G.lineEndAt || 0) - Date.now()) : 0;
+  setTimeout(() => { if (!G.live) return;
+    restartAudio(`after the phone ended the mic (try ${r.n})`).then(ok => { if (!G.live) return;
+      if (ok) { micStatusBack(); act("step", `The mic came back without a tap (try ${r.n})`); return; }
+      setTimeout(() => { if (G.live) micRecover("the fresh start failed"); }, MIC_RETRY_MS); }); }, wait); /* the line plays to its end first: a fresh start closes the old sound */
 }
 // After a lock: start the sound and mic afresh (see openAudio); if the phone refuses (no running sound in a moment), the old ones stay
 async function restartAudio(why, o = {}) {
