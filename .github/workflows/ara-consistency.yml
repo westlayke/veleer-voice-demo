@@ -59,7 +59,7 @@ on:
         description: "Grok's thinking: careful (the service's default) or quick"
         default: "careful"
       toggles:
-        description: "Preview toggles turned on for this run, comma separated (e.g. cancelV2 or sideReplay): the B side of an A vs B run"
+        description: "Preview toggles for this run, comma separated (e.g. cancelV2 or sideReplay turns one on; handedKeep=off turns off one that is on by default): the B side of an A vs B run"
         default: ""
 jobs:
   plan:
