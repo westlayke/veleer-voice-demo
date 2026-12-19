@@ -4,6 +4,55 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~10:45 AM ET: Jacqueline Dec 18 gaps (f9f545d1-mxtfst04 / -mxtfzb2f): trace, view, design sketch (NOT built)
+
+Also: __recentTail ON by default on preview, c9ce7f7 [kip-test] (stamp 10:30 AM ET), full preview 358/358. Live untouched (v1.6.8 5c94b8a).
+
+### What D1 shows (UTC; ET = UTC-5)
+- 20:28:43.8 sound paused (interrupted, app visible) + mic muted. 20:28:46.4 "Mic reconnecting" spoken (5 s rule worked); 20:28:50.2 sound+mic restarted with NO tap. 20:28:51.8 she TAPPED Save task (saved).
+- 20:28:51.9 handed save line ("Task added for Kimberly...") never came -> 20:28:55.9 reconnect 1 -> 20:29:00.4 Ara asked "say where we were".
+- 20:29:01.2 "Ara's taking a moment." 20:29:02.0 Ara said the OLD read-back again: "New task for Kimberly... Yes to save, or no?" for a task already saved 10 s earlier.
+- 20:29:03.0 clock stall 1.5 s (10.1 s queued) -> pause/resume. No second stall row, so the clock moved and the read-back played (to about 20:29:12).
+- 20:29:12 to 20:29:31.7: no rows. The app waited for her yes/no to a stale question (waitingOn() is "" in the officer's turn, so the quiet clock stays silent, by design).
+- 20:29:31.7 mic ended (visible) 41.6 s after the 20:28:50 restart -> micLetGo() false (over MIC_FRESH_MS 30 s) -> Carry on card at once, with no restart tried.
+- 20:29:47.8 Carry on tapped (15.9 s on the card). 20:29:50.4 line open. 20:29:51.5 sound paused + mic muted again (app visible, right after the tap). Silent wait to SOUND_BACK_MS 6 s, then restart at 20:29:56.8 (no tap, worked). 20:29:58.4 "Welcome back..." (correct, next-step question).
+
+### My view
+1. **Hands-free auto-recovery: agree.** Her phone restarted the sound and mic WITHOUT a tap twice in these 2 minutes (20:28:50, 20:29:57). The 30 s micLetGo gate (Nov 1, Carverhill) was there to avoid fighting a real phone call or Siri. A restart attempt fails cleanly in that case (getUserMedia rejects or the new track comes back muted), so the card stays the fallback. Trying first costs about 1-2 s.
+2. **Status during phone pauses: partly agree.**
+   - iOS limit: while the phone holds the sound (ctx "interrupted"), the app CAN'T play anything, so no spoken status is possible. A visual one is.
+   - The real fixes: an on-screen status at once, and an earlier restart (6 s -> about 2.5 s when the app is visible and in focus, since restarts work here).
+   - The "Mic reconnecting" once-per-call cap didn't bite here (the second episode was a new call after Carry on). I'd still make it once per episode, spaced 20 s.
+3. **Clock stall follow-up: disagree that one is needed.** If the clock stays stuck, the second judgement 1.5 s later restarts the sound (then the card). Here the pause/resume worked and the audio played.
+4. **Not in Kip's list, and I think it's the bigger cause of the first 30 s.** The reconnect's "say where we were" used the last line (the read-back) although the task had been saved by tap in between. Jacqueline heard "Yes to save, or no?" for a saved task, then silence while the app waited for her answer. This is Kay's Dec 18 bug 2 again (__handedBack was parked after its A/B). The second part of the 30 s was her turn, not a connection gap.
+
+### Design sketch (shared module voiceline.js/voice.js; one toggle each, per one-change-one-path)
+- **A `window.__micRecover` (micEnded in voice.js)**
+  - On "mic ended" with micInView() (visible, focus, sound not paused), always try restartAudio(), regardless of MIC_FRESH_MS or lastHeard.
+  - Up to 2 tries per episode, 2 s apart. If the sound is running, say the existing MIC_LINE first; it's an existing recording, so no new app line.
+  - Card only when both tries fail, or when the page has no focus (the iOS "Stop audio recording?" dialog: her tap is the fix).
+  - Replaces micLetGo; keeps the lock path.
+- **B `window.__pauseStatus` (soundPaused / micMuted)**
+  - Show MIC_STATUS-style screen status at once on a visible sound pause or mic mute ("Phone paused the sound. Reconnecting…"; UX wording for Kay).
+  - audioRetry at 2.5 s, not 6 s, when visible and in focus.
+  - firstTime caps become once per episode, spaced 20 s, max 3 per call.
+  - waitingOn() stays "" during the pause (nothing can play).
+- **C `window.__resumeSaved` (reconnect "where we were", voiceforms/voiceline)**
+  - When a save landed after the last Ara line (G.lastSaved.at > G.lastLine.at), resume from savedLine + next step (as "Welcome back" did on Carry on), never the old read-back.
+
+### UX choices for Kay
+- **(1) When recovery fails in hands-free:**
+  - (a) the card, silent, as now;
+  - (b) the card plus the existing "down" tone if the sound runs;
+  - (c) a new recorded line, e.g. "I lost the mic. Tap Carry on when you can." This is a new app line, so it needs Carverhill's/Kay's yes (Ara-asks rule).
+  - **Rec (b).**
+- **(2) Screen wording during a pause.** Rec "Your phone paused the sound. Reconnecting…".
+- **(3) Restart at 2.5 s vs 6 s:** faster, but a restart cuts any sound still queued. Rec 2.5 s, visible + focus only.
+
+### Testing limits
+- Kip's browser harness can fake track "ended", mute and ctx "interrupted" events (unit checks per toggle). It can't show whether iOS honours a restart without a tap.
+- So each toggle needs a real iPhone call or two (Jacqueline/Carverhill) after the unit checks. Suggested order: C (clear bug, harness-testable), A, then B.
+
 ## Dec 19 ~10:05 AM ET: __recentTail on preview (50ae963 [kip-test], off by default)
 
 - `window.__recentTail="on"`: `recent()` in voice.js keeps the first 120 + last 170 chars of a line over 300 chars (off = first 300, as before). Short lines unchanged. Purely this toggle; PROMISE_RE curly one-liner not included.
