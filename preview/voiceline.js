@@ -395,7 +395,7 @@ function checkEnd(why, kind) { const c = checkNow(); if (!c || (kind && c.kind !
    (handedNow, voiceforms.js) is the line the old line never started (as forceTick does for a scripted one), said on the new line */
 const HANDED_BACK = () => window.__handedBack === "on";
 function handedBack() { /* a drop (not a lock), before LINE_DROP ends the say-check; only a line Ara hasn't started: one she was saying isn't said twice */
-  const h = HANDED_BACK() && !G.pendingForce && typeof handedNow === "function" && handedNow(); if (!h || (G.respSeq > h.seq && String(G.bot || "").trim())) return;
+  const h = HANDED_BACK() && !G.pendingForce && typeof handedNow === "function" && handedNow(); if (!h || (G.respSeq > h.seq && G.cancelSeq !== G.respSeq && String(G.bot || "").trim())) return; /* her own muted reply ("Saving it.", __handedKeep) is not the line */
   G.pendingForce = h.q.replace(BACK_RE, ""); act("step", `The line dropped before Ara said the line handed to her: it is said on the new line ("${G.pendingForce.slice(0, 80)}")`); }
 function resetLine() {
   smSend("LINE_DROP"); resetTurn(); G.retriedAt = 0; G.dropNext = false; G.cutQ = null; /* a cut question is re-put by the reconnect, not by the sound coming back */
