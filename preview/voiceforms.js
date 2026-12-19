@@ -290,7 +290,8 @@ function lateYesNote() {
 // if her first reply after the save doesn't mention it, tell her again, once
 function saveAckCheck(text) {
   const a = G.saveAck; if (!a || Date.now() - a.at < 300) return; if (text === G.lastForcedText) return; /* the app's own scripted line, not Ara's reply */ G.saveAck = null;
-  if (/\b(sav\w*|see|saw|got it|done|recorded|logged|on record|updated|changed|nice|great|congrat\w*|well done)\b/i.test(text) && !/\b(tap|press)\b.*\bsave\b/i.test(text)) return;
+  const own = sameWords(ACTIONS[a.action].saved.split(".")[0]).split(" ").pop(); /* the form's own saved words ("Task added", "Opportunity created"): Kip Dec 19 72f1fc4c-mxunazjj, her "Task added for Daniel Reyes" counted as missing the save */
+  if ((/\b(sav\w*|see|saw|got it|done|recorded|logged|on record|updated|changed|nice|great|congrat\w*|well done)\b/i.test(text) || sameWords(text).split(" ").includes(own)) && !/\b(tap|press)\b.*\bsave\b/i.test(text)) return;
   act("step", "Ara missed the tapped save: told her again"); vlog("Ara missed the tapped save: told her again");
   guide(`Correction: the officer already tapped ${ACTIONS[a.action].saveLabel} and it IS saved (${ACTIONS[a.action].saved.toLowerCase()}${a.who ? " for " + a.who : ""}). Don't ask them to tap it. Say in a few words that you see it's saved, then ${a.next}`);
 }

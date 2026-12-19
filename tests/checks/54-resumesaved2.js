@@ -13,8 +13,10 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await p.tap("[data-act=save]"); await p.waitForTimeout(200);
     await p.evaluate(() => { __sent.length = 0; __ws.onclose({ code: 1005 }); }); await p.waitForTimeout(1800);
     const ask = (await asks(p)).find(a => /where we were/.test(a)) || "";
+    const order = await p.evaluate(() => __sent.map(s => JSON.parse(s)).filter(e => e.type === "response.create" || e.type === "conversation.item.create").map(e => e.type === "response.create" ? ((e.response && e.response.instructions) || "").includes("where we were") ? "ask" : "create" : (((e.item || {}).content || [{}])[0].text || "").includes("tapped Save") ? "note" : "item"));
+    const ack = await p.evaluate(() => G.saveAck);
     await reply(p, RB); await p.waitForTimeout(600);
-    return { rej: await p.evaluate(() => window.__rej || ""), log: await p.log(), ask };
+    return { rej: await p.evaluate(() => window.__rej || ""), log: await p.log(), ask, order, ack };
   };
 
   test("__resumeSaved v2: a drop right after a tap save reconnects at once; on, the ask says it was saved by tap, the old read-back is cut and refused; off, as before", async (p) => {
@@ -23,6 +25,12 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     ok(!on.rej && /Reconnecting \(1\): the voice line dropped/.test(on.log), "the reconnect after a tap save didn't start: " + on.rej + " " + on.log.slice(-300));
     ok(/saved that form \(by tapping Save\)/.test(on.ask) && /Task added/.test(on.ask), "toggle on: the ask isn't the save with the tap clause: " + on.ask.slice(0, 300));
     ok(/started the saved form's read-back again after the reconnect: cut/.test(on.log) && /didn't ask the pending question/.test(on.log) && !/Ara said where we were on try 1/.test(on.log), "toggle on: the old read-back wasn't cut and refused: " + on.log.slice(-500));
+    ok(on.order.indexOf("note") >= 0 && on.order.indexOf("note") < on.order.indexOf("ask") && !on.ack, "v3: no note before the saved ask, or the tapped-save check still armed: " + JSON.stringify({ order: on.order, ack: on.ack }));
+    /* v3 #1 (always on): the form's own saved word counts as seeing the tapped save */
+    await p.evaluate(() => { G.saveAck = { at: Date.now() - 1000, action: "task", who: "Ruth Abernathy", next: "say exactly: \"x\"" }; saveAckCheck("Task added for Ruth Abernathy. Do you want to do that now, yes or no?"); });
+    ok(!/Ara missed the tapped save/.test(await p.log()), "saveAckCheck: 'Task added' counted as missing the save");
+    await p.evaluate(() => { G.saveAck = { at: Date.now() - 1000, action: "task", who: "Ruth Abernathy", next: "say exactly: \"x\"" }; saveAckCheck("Go ahead and tap it."); });
+    ok(/Ara missed the tapped save/.test(await p.log()), "saveAckCheck: a reply that ignores the save no longer gets the correction");
     const qm = await p.evaluate(() => ({ rb: qMatch("Yes to save, or no to change something?", "Do you want to do that now, yes or no?"), same: qMatch("Do you want to add the planned ask now, yes or no?", "Do you want to add the planned ask now, yes or no?"), bare: qMatch("Yes or no?", "Yes or no?") }));
     ok(qm.same && qm.bare, "qMatch: " + JSON.stringify(qm));
     await p.evaluate(() => { checkEnd("", "ctxWatch"); window.__resumeSaved = ""; window.__scripted = "all"; });
