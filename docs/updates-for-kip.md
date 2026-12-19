@@ -4,6 +4,35 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~11:35 AM ET: __resumeSaved A/B fail (0/2 vs 0/2): trace + fix sketch (NOT built)
+
+### What D1 shows (ON 6e32465d-mxum0qkb, 68aacd65-mxum53y1)
+- The toggle fired as designed: "Reconnected: Ara is asked to say where we were herself (saved)". The ask (contextAsk) gave her the save line + next step ("Task added for Daniel. The next step ... accept or decline ... Do you want to do that now, yes or no?"), not the read-back.
+- Her reply, 0.8-0.9 s after the ask, was the old read-back word for word ("New task for Daniel Reyes: Call Daniel Reyes, December 20, tomorrow. Yes to save, or no to change something?"), with NO sorry, in both ON calls. Jacqueline's Dec 18 reconnect did the same.
+- OFF 2e53414c-mxum2xyj, asked for the read-back, answered "Sorry about the line drop. New task for..." (a sorry, as the ask said).
+- Note: G.recent is NOT what Ara sees. She resumes her own xAI conversation (conversation_id), and the app adds only the ask plus Right now.
+
+### (1) Why Ara repeated the read-back (two causes; I can't yet tell which)
+- (a) **Replay.** On a resumed conversation, xAI replays her last, interrupted reply. The read-back's audio was cut by the close about 2 s into 7 s. Third-party xAI docs (Pydantic AI realtime) mention a "replay burst" on native resumption that clients suppress. xAI's own docs say nothing about it, and I couldn't open the Pydantic page from here (host blocked). This fits the verbatim text, the missing sorry, and the identical words in all three cases.
+- (b) **Her conversation wins over our ask.** Her last item in her own conversation is the unanswered read-back (the handed save line was never said, and the tap save isn't a conversation item). Nothing in the ask says the form was saved by a tap or forbids asking to save again.
+
+### (2) Why the check accepted it
+`contextCheck` passes a reply when it names the person and its last question shares 50% or more of words with the needed question. "Yes to save, or no to change something?" vs "Do you want to do that now, yes or no?" shares yes/or/no/to = 4/7 = 0.57. The bare yes/no words carry the match. The person check passed too (Daniel is in both).
+
+### Fix sketch (still `window.__resumeSaved`, v2; shared voiceline.js)
+1. **Check (shared, every kind):** compare questions on content words only. Drop yes/no/or/to/do/you/want/that/now/the/a/it and the like before `wordOverlap`. For kind "saved", also refuse a reply whose question is the read-back's ("Yes to save, or no..."). The refusal goes to the existing retry ("didn't ask the pending question"), whose words already say "don't repeat yourself".
+2. **Stale read-back cut (ON only):** on a reconnect of kind "saved", a reply whose first words match the pre-save read-back (`lineStart(sameWords)`, as `lateForced` does) is cut at once (cancelReply, mute). The officer then doesn't hear 7 s of a stale "Yes to save?", and the retry follows. This covers cause (a) and cause (b) alike.
+3. **Ask wording (kind "saved" only):** add one clause: "The officer saved the <form> form (by tapping Save) after your read-back: it is saved. Never read it back or ask to save it again." No new app-spoken line.
+4. **Diagnostic (log only):** log whether a reply started on the new line before the app's ask (response.created before askReply). That tells (a) from (b) next run.
+
+### Side note (separate, not part of this fix)
+- In all four calls the `G.ws.close()` close (code 1005) logged "Voice line closed" but no "Reconnecting (1)". The first reconnect row is "Reconnecting (2): the line stalled" about 18 s later. So the reconnect after a client-side close didn't start or wasn't logged.
+- Real drops (1006) have reconnected at once in earlier traces. I'll trace this before the next A/B, since it adds about 20 s and a "Still waiting on Ara" to every run. It may be harness-only.
+
+### A/B for v2
+- Same script, but check the reconnect first (or use `__ws.onclose({code:1006})` as check 09 does).
+- Pass = no "Yes to save" heard after the reconnect (cut within about 0.5 s if replayed), and her line names the save/next step. 1 OFF vs 2 ON while the balance is low.
+
 ## Dec 19 ~10:55 AM ET: __resumeSaved on preview (b524596 [kip-test], off by default)
 
 - `window.__resumeSaved="on"`: in `lastQuestion()` (voiceline.js, the no-form reconnect path), when no form is open and `G.lastSaved.at > G.lastBotAt` (a save after Ara's last line), the reconnect resumes from `whereWeAre()` kind "saved" (save line + next step). Ara says it herself via contextAsk, with the usual check. A save BEFORE her last line, or the toggle off, changes nothing.
