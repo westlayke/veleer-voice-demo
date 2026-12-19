@@ -4,9 +4,9 @@
 /* window.__taskCount = "on" (preview A/B, v1.6.2 item 6b, off by default): "tell me what the first three tasks are" reads that many, no menu first (Carverhill's 11:38 AM call, Dec 18) */
 const TASK_COUNT = () => window.__taskCount === "on";
 const tasksAsked = (t) => { const m = String(t).toLowerCase().match(/\b(?:first|oldest|next|top|earliest)\s+(\d{1,2}|[a-z]+)\b(?!\s+(days?|weeks?|months?|people|persons?)\b)/); return m && !/^an?$/.test(m[1]) ? +m[1] || (Object.hasOwn(NUM_WORDS, m[1]) ? NUM_WORDS[m[1]] : 0) : 0; };
-/* window.__faqSay = "on" (v1.6.8 commit 3, off by default): the FAQ half of 6a on its own toggle (Kay, Jacqueline Dec 18 mxtfzb2f 20:30:50Z: Ara read
+/* window.__faqSay (v1.6.8 commit 3; ON by default since Kip's A/B PASS Dec 19 4:02 AM ET, 0/6 vs 2/6 leaks; "off" turns it off): the FAQ half of 6a on its own toggle (Kay, Jacqueline Dec 18 mxtfzb2f 20:30:50Z: Ara read
    "...and offer to pass it to team" aloud); __toolSay keeps only the show_list half */
-const TOOL_SAY = () => window.__toolSay === "on", FAQ_SAY = () => window.__faqSay === "on", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
+const TOOL_SAY = () => window.__toolSay === "on", FAQ_SAY = () => window.__faqSay !== "off", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
 // the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
 function takeNextConfirm(action) { const nc = V && V.action === action && V.nextConfirm; if (!nc || (G.heardN || 0) <= nc.heardN) return null;

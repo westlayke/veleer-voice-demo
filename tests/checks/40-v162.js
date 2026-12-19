@@ -69,7 +69,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
 
   test("v1.6.2 commit 6 (__toolSay, 6a): with the toggle on, a Cultivation \"ready\" list and an uncovered FAQ question give Ara spoken guidance, no note to read out; off, as before", async (p) => {
     await signIn(p); await live(p);
-    const run = async (on, fq) => { await p.evaluate(([on, fq]) => { window.__toolSay = on ? "on" : ""; window.__faqSay = fq ? "on" : ""; }, [on, fq]);
+    const run = async (on, fq) => { await p.evaluate(([on, fq]) => { window.__toolSay = on ? "on" : ""; window.__faqSay = fq ? "" : "off"; }, [on, fq]);
       const list = await ara(p, "show_list", { list: "opportunities", view: "open", stage: "Cultivation", ready: true });
       const faq = await ara(p, "get_process_faq", { question: "Does recording a gift close the swipe-the-card task automatically?" });
       return { list, faq }; };

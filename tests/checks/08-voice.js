@@ -746,7 +746,7 @@ test("Ara's instructions stay short and the Process FAQ is looked up with get_pr
   r = await ara(p, "get_process_faq", { question: "What are the status choices for a task?" });
   ok(r.ok && /status choices for a Task/.test(r.answers[0].q) && /To do, In progress, Waiting/.test(r.answers[0].a), "the task status FAQ entry is missing: " + JSON.stringify(r.answers && r.answers[0]));
   r = await ara(p, "get_process_faq", { question: "zebra xylophone" });
-  ok(r.ok && !r.answers.length && /isn't covered/.test(r.say), "an unmatched question returned answers");
+  ok(r.ok && !r.answers.length && /isn't covered|doesn't cover it/.test(r.say), "an unmatched question returned answers");
 });
 test("During a call, a save or a rule change refreshes Ara's instructions (a session update), never a message in the conversation", async (p) => {
   await signIn(p);
