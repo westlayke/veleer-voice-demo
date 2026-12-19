@@ -210,7 +210,8 @@ function formReask(since) {
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
   const heardQ = lastQuestionOf(String(G.lastBot || "")), herOwn = /\?\s*$/.test(heardQ) && heardQ.split(/\s+/).length >= 4 && (G.lastBotAt || 0) > ((G.lastHeard && G.lastHeard.at) || 0) && wordOverlap(sameWords(heardQ), sameWords(reaskQ(fp.ask))) < 0.6;
   if (herOwn) act("step", `The last question said was Ara's own ("${heardQ.slice(0, 80)}"), not the form's: that one is asked again`); /* Kip's None run, 9:06 PM: the answered substantive question came back */
-  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${herOwn ? heardQ : reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
+  const q = herOwn ? heardQ : reaskQ(fp.ask);
+  askWithNote(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${q}" and nothing before or after it.`, q); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
 }
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls
@@ -254,7 +255,7 @@ function idleGoodbye(why) {
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
   const form = typeof V !== "undefined" && V && ACTIONS[V.action], text = form ? GOODBYE_FORM_TEXT : GOODBYE_TEXT, standIn = form ? HANGUP_FORM_TEXT : HANGUP_TEXT;
   act("step", `Hanging up (${why}): Ara says goodbye first`); vlog("goodbye: " + why);
-  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
+  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); markDrop(); } /* her own answer to the yes gives way to the goodbye line */
   forceSay(text, undefined, undefined, 0, true);
   // her line not started in time: the phone's recording stands in (Oct 28 4:16 PM the forced line never came), then the hang-up
   G.idleTimer = setTimeout(() => { if (!G.live) return;
@@ -437,7 +438,7 @@ async function openAgain(lock) {
   if (G.spokeInGap) act("step", "The officer talked while the line was down: Ara will ask them to repeat it");
   G.heardAt = G.lastMsg || G.heardAt || Date.now(); G.lastMsg = 0;
   // the app says where the form stands and, when a question is pending, asks it again itself as a scripted line; the context goes in Ara's instructions (Right now)
-  openSocket(token, () => { const fp = typeof formPosition === "function" ? formPosition() : null;
+  openSocket(token, () => { G.reopenAt = Date.now(); const fp = typeof formPosition === "function" ? formPosition() : null;
     const pf = G.pendingForce; G.pendingForce = null; /* a scripted line the old line never started (forceTick), or a handed one Ara never said (__handedBack): said again on this one unless the form question covers it */
     const back = lock ? "Line reopened" : "Reconnected", say = (line, why, then) => { G.justNow = { text: reconnectLine(lock, line) + (fp ? " " + fp.where : ""), at: Date.now() };
       act("step", `${back}: ${why}`);
@@ -483,20 +484,24 @@ function pickArm(carry) {
   G.arm = S.settings.lastArm === "all" ? "none" : "all"; S.settings.lastArm = G.arm; S.settings.armN = (S.settings.armN || 0) + 1; save();
 }
 const armNote = () => window.__scripted ? " (test setting)" : scriptedPick() === "alternate" ? ` (alternate, call ${S.settings.armN || 1} on this phone)` : " (chosen)";
-function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
+function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q, saved: w.kind === "saved", rb: w.rb || "" }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
 function contextAsk(kind, w, lock) {
-  const guide = `${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
+  const byWords = G.savedByWords && G.lastSaved && G.savedByWords >= G.lastSaved.at - 1000, tapSaved = RESUME_SAVED() && w.kind === "saved" ? `The officer saved that form (${byWords ? "with their yes" : "by tapping Save"}) after your read-back: it is saved. Never read it back or ask to save it again. ` : "";
+  if (tapSaved) { G.saveAck = null; /* v3: this ask tells her it's saved; the tapped-save correction would be a second telling */
+    appNote(`(The app, not the officer; the officer didn't speak) ${byWords ? "The officer said yes and the app saved it" : "The officer tapped Save"}: ${G.savedLine || "the form"} is saved. Your read-back is answered; don't read it back again.`); act("step", `A note went into Ara's conversation: the form was saved ${byWords ? "by the officer's yes" : "by tap"}, her read-back is answered`); } /* v3: her own conversation ended in the open read-back (Kip Dec 19, 75135fcc-mxun9ax7, 72f1fc4c-mxunazjj) */
+  const guide = `${tapSaved}${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
   contextWatch(kind, Object.assign({ guide }, w)); act("step", `Ara is asked to say where we were herself (${kind}, 1 of ${CONTEXT_ASKS})`); askReply(guide);
 }
 function contextCheck(r) {
   const c = checkNow("ctxWatch"); if (!c || !G.live) return;
-  if (r.status === "cancelled" || G.respForcedSeq === G.respSeq || G.dropNext || G.respSeq === c.seq) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
+  const stale = RESUME_SAVED() && c.need.saved && G.staleCut === G.respSeq; /* her reply repeated the saved form's read-back and was cut: judged (refused) below, then the retry */
+  if (!stale && (r.status === "cancelled" || G.respForcedSeq === G.respSeq || dropping() || G.respSeq === c.seq)) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
   // Carverhill's 2:52 PM call (Oct 30): the service replayed save_form after the pickup, the guard refused it, and clearing the watch here let her "Tommy
   // Toyota is saved. What next?" through unchecked
   if (!G.bot) { if (G.respTool) { if (G.toolRefusedSeq === G.respSeq) act("step", "A tool call a guard refused while Ara was asked where we were: her words are still awaited"); else checkEnd("", "ctxWatch"); }
     return; } /* she opened something instead: not a context line, but she acted */
   const bot = G.bot.trim(), q = lastQuestionOf(bot), named = !c.need.who || new RegExp("\\b" + c.need.who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(bot);
-  const asked = /\?\s*$/.test(bot) && wordOverlap(sameWords(q), sameWords(c.need.q)) >= 0.5, open = OPEN_Q.test(bot) && !OPEN_Q.test(c.need.q);
+  const asked = /\?\s*$/.test(bot) && (RESUME_SAVED() ? qMatch(q, c.need.q) && !(c.need.saved && (stale || RB_Q.test(bot))) : wordOverlap(sameWords(q), sameWords(c.need.q)) >= 0.5), open = OPEN_Q.test(bot) && !OPEN_Q.test(c.need.q);
   const secs = Math.round((Date.now() - c.at) / 100) / 10;
   if (named && asked && !open) { act("step", `Ara said where we were on try ${c.tries} (${secs} s after the first ask): "${bot.slice(0, 80)}"`); checkEnd("", "ctxWatch"); return; }
   const why = open ? "asked an open question" : !named ? `didn't name ${c.need.who}` : "didn't ask the pending question";
@@ -511,6 +516,16 @@ function contextCheck(r) {
 // the last line before the drop (Ara's question, or the app's save line) as something for Ara to say herself: the person it names, and its question word for word
 function lastLineContext(line) { const w = typeof whereWeAre === "function" ? whereWeAre() : null, who = w && w.who && new RegExp("\\b" + w.who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(line) ? w.who : ""; return { kind: "last line", line, who, q: typeof lastQuestionOf === "function" ? lastQuestionOf(line) : line }; }
 // what the app asks after a drop with no form open: the question Ara had just asked and the officer hadn't answered, "say that again" when the officer had spoken last, else the open question
+/* __resumeSaved (Kay's OK via Kip, Dec 19 10:41 AM ET; off by default): Jacqueline Dec 18 f9f545d1-mxtfst04 tapped Save task, the line dropped before the
+   save line was said, and the reconnect had Ara say her old read-back "Yes to save, or no?" for a saved task. A save after Ara's last line resumes from it */
+const RESUME_SAVED = () => window.__resumeSaved !== "off"; /* default ON Dec 19 12:22 PM ET (Kip v3 A/B 2/2 vs 0/1) */
+/* v2 (Kip's go Dec 19 11:18 AM ET, after the 0/2 vs 0/2 A/B: 6e32465d-mxum0qkb, 68aacd65-mxum53y1): her pending question is matched on content words
+   ("Yes to save, or no...?" passed "Do you want to do that now, yes or no?" on yes/or/no/to); a question with no content words falls back to all its words */
+function qMatch(q, need) { const a = contentWords(q).join(" "), b = contentWords(need).join(" "); /* contentWords (voiceforms.js): words over 3 letters, fillers out */ return a && b ? wordOverlap(a, b) >= 0.5 : wordOverlap(sameWords(q), sameWords(need)) >= 0.5; }
+/* on a reconnect after a save, a reply that starts with the saved form's read-back is cut at once (the officer would hear 7 s of a stale "Yes to save?") */
+function staleRbCheck() { const c = RESUME_SAVED() && checkNow("ctxWatch"); if (!c || !c.need.saved || !c.need.rb || G.staleCut === G.respSeq || G.respSeq === c.seq) return;
+  const said = sameWords(G.bot || ""); if (said.length < 25 || !lineStart(said, sameWords(c.need.rb))) return;
+  G.staleCut = G.respSeq; cancelReply("Ara started the saved form's read-back again after the reconnect: cut (the form is saved)"); }
 function lastQuestion() {
   // her last line may itself be the app's reconnect line: a second drop with no word from the officer must not stack the sorry (Patient Pat on the real
   // line, Oct 29: five in a row)
@@ -519,6 +534,8 @@ function lastQuestion() {
   // Carverhill, 4:15 PM Oct 29: "Could you say that again?" after a statement sounded like a request to repeat the statement
   const statement = !asked && bot.length > 3 && bot.length <= 220 ? { line: `${bot} Then you started to say something. Can you repeat what you said?`, why: "the app says Ara's last line (a statement) again and asks for what the officer had started to say" } : { line: "Could you say that again?", why: "the app asks the officer to repeat what they said" };
   const cut = G.cutMidSpeech; G.cutMidSpeech = false;
+  if (RESUME_SAVED() && (typeof V === "undefined" || !V) && G.lastSaved && G.lastSaved.at > (G.lastBotAt || 0) && !lineStart(sameWords(bot), sameWords(G.savedLine || "")) && typeof whereWeAre === "function") { /* her last line already the save line: nothing stale */ const w = whereWeAre();
+    if (w.kind === "saved") return { line: w.line, why: "a save landed after Ara's last line: where we were is the save and its next step, never her old line", where: Object.assign({ rb: bot }, w) }; }
   if ((typeof V === "undefined" || !V) && G.staleRbAt && G.staleRbAt >= (G.lastBotAt || 0) - 60000 && /Yes to save, or no to change something\?\s*$/.test(bot)) return { line: G.savedByWordsLine || `It's saved. ${typeof NEXT_NO_Q === "string" ? NEXT_NO_Q : "What would you like to do?"}`, why: "that read-back's form was saved: the app says so instead of asking it again" }; /* 6:23 PM call, Oct 29 */
   if (G.spokeInGap || cut) return asked ? { line: `${bot} I didn't catch your answer.`, why: `the app says Ara's whole last line again and that the officer's answer was lost ${cut ? "(the line went while they were still talking)" : "while the line was down"}` } : statement;
   if (answered) { const heard = String(G.lastHeard.text || "").trim().replace(/[.!?]+$/, "");
@@ -648,11 +665,20 @@ function resendIfIgnored(req, held) { const at = G.askedAt; clearTimeout(G.unans
 /* v1.6.7, window.__afterPlay = "on" (preview A/B, off by default): the service ignores a reply request while its last reply is still playing (Real Ara #106,
    Dec 18: a nudge sent on a read-back's done, its 1.5 s resend and the 10 s re-ask all unanswered; xAI docs: wait for playback to finish before the next
    response.create). A request made while Ara's reply still plays on the phone waits for its end; the officer speaking in that time drops it */
-const AFTER_PLAY = () => window.__afterPlay === "on";
+const AFTER_PLAY = () => window.__afterPlay !== "off"; /* on by default (Kip pair A/B with __askNote, Dec 19 7:48 AM ET: 3/3 vs 0/3); "off" escape */
 function askAfterPlay(guidance) { const left = playingLeft(); if (!AFTER_PLAY() || !G.live || left <= 0) return false;
   const n = G.heardN || 0, t0 = Date.now(); clearTimeout(G.playWait); act("step", `Reply request held until Ara's reply has finished playing (${left.toFixed(1)} s left)`);
   G.playWait = setTimeout(() => { if (!G.live) return; if ((G.heardN || 0) !== n || speechAt() > t0) { act("step", "The officer spoke before Ara's reply finished playing: the held reply request is dropped"); return; }
     if (playingLeft() > 0) { askAfterPlay(guidance); return; } askReply(guidance, true); }, left * 1000 + 60); return true; } /* still playing (more sound came): wait again */
+/* window.__askNote = "on" (off by default; Kip's __nudgeAsk A/B with __afterPlay, Dec 19 7:13 AM ET: a bare response.create left "What is Ask Planning?" as
+   the newest user item, so Ara answered it again): the say-check nudge and the 13 s re-ask first add a note to the conversation (appNote, user role: the
+   only message role xAI documents) that closes the earlier turn. The note goes in the same instant as its own request, never with another (a held request
+   the officer's words dropped leaves none) */
+const ASK_NOTE = () => window.__askNote !== "off"; /* on by default (same pair A/B); "off" escape */
+let askNote = null; /* { note, guide }: sent just before the request whose guidance it came with */
+function askWithNote(guidance, q) {
+  if (ASK_NOTE()) askNote = { note: `(The app, not the officer; the officer didn't speak) Their earlier question is already answered; don't answer it again. Ask only this now: "${q}"`, guide: guidance };
+  askReply(guidance); }
 function askReply(guidance, held) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
   if (!held) { clearTimeout(G.playWait); if (askAfterPlay(guidance)) return; } /* a newer request replaces a held one */
@@ -662,6 +688,7 @@ function askReply(guidance, held) {
     vlog("reply request held: one at a time on " + PROV().name); return; }
   G.createAt = Date.now(); smSend("ARA_ASKED"); /* before the request goes: a test line answers it in the same instant */
   const req = G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" };
+  if (askNote) { if (askNote.guide === G.askGuide) appNote(askNote.note); askNote = null; }
   send(req); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
   if (HANDED_KEEP()) resendIfIgnored(req, held);
   clearTimeout(G.askWatch); clearTimeout(G.tickWatch);
@@ -747,17 +774,24 @@ async function lockResume() { // the app is back: reopen the line on the same co
   await openAgain(true);
 }
 const hiddenLimit = (ms) => document.visibilityState === "hidden" || G.hiddenAt ? Math.max(ms, LOCK_MAX_MS) : ms; // while the page is hidden, the hidden wait decides (the sound and mic are the phone's doing)
+/* __pauseStatus (Kay's choices Dec 19 10:41 AM ET, Kip's go 1:45 PM ET; off by default): while the phone holds the sound nothing can be played, so the
+   screen says so at once, and with the app in view and in focus the fresh start comes at 2.5 s, not SOUND_BACK_MS (Jacqueline Dec 18 f9f545d1-mxtfzb2f:
+   5.3 s of silent wait right after Carry on, then a fresh start that worked without a tap). The longer wait right after a tap (soundRunning) is kept */
+const PAUSE_STATUS = () => window.__pauseStatus !== "off", /* default ON Dec 19 2:09 PM ET (Kip live A/B 2/2 vs 1 OFF) */ PAUSE_TEXT = "Your phone paused the sound. Reconnecting…", PAUSE_RESTART_MS = 2500;
+const pauseInView = () => document.visibilityState === "visible" && !G.hiddenAt && document.hasFocus();
+const pauseStatusBack = () => { if (G.status === PAUSE_TEXT) { G.status = "Listening"; paintCall(); } };
 function soundPaused(ctx, limit = SOUND_BACK_MS) { // limit: how long to wait for the phone (longer right after a tap, see soundRunning)
   if (G.soundPausedAt) return; G.soundPausedAt = Date.now(); if (typeof cutLineAt === "function") cutLineAt();
+  if (PAUSE_STATUS() && pauseInView()) { G.status = PAUSE_TEXT; paintCall(); act("step", `The screen says "${PAUSE_TEXT}"`); if (limit === SOUND_BACK_MS) limit = PAUSE_RESTART_MS; }
   const why = `Sound paused by the phone (${ctx.state}; app ${document.visibilityState}${document.hasFocus && !document.hasFocus() ? ", not in focus" : ""})`;
   vlog(why); netLog(why);
   const tick = setInterval(() => {
-    if (!G.live || G.ctx !== ctx) { clearInterval(tick); G.soundPausedAt = 0; return; }
+    if (!G.live || G.ctx !== ctx) { clearInterval(tick); G.soundPausedAt = 0; pauseStatusBack(); return; }
     if (!G.soundPausedAt) { clearInterval(tick); return; }
-    if (ctx.state === "running") { clearInterval(tick); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(1); G.soundPausedAt = 0; G.pauseBackAt = Date.now(); vlog("sound back after " + s + " s"); act("step", "Sound paused by the phone for " + s + " s, then came back"); if (typeof soundBack === "function") soundBack(); return; }
+    if (ctx.state === "running") { clearInterval(tick); pauseStatusBack(); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(1); G.soundPausedAt = 0; G.pauseBackAt = Date.now(); vlog("sound back after " + s + " s"); act("step", "Sound paused by the phone for " + s + " s, then came back"); if (typeof soundBack === "function") soundBack(); return; }
     if (document.visibilityState === "visible") ctx.resume().catch(() => {});
     if (Date.now() - G.soundPausedAt > hiddenLimit(limit)) { clearInterval(tick); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(0); G.soundPausedAt = 0;
-      if (audioRetry(`after the sound stayed paused for ${s} s`)) return; /* one fresh start before giving up (Oct 28: the card came up after the unlock wait) */
+      if (audioRetry(`after the sound stayed paused for ${s} s`)) { setTimeout(pauseStatusBack, 1500); return; } /* one fresh start before giving up (Oct 28: the card came up after the unlock wait) */
       interrupted("audio " + ctx.state + ", sound didn't come back", "Your phone kept the sound paused after it came back."); }
   }, 500);
 }

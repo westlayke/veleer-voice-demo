@@ -290,7 +290,8 @@ function lateYesNote() {
 // if her first reply after the save doesn't mention it, tell her again, once
 function saveAckCheck(text) {
   const a = G.saveAck; if (!a || Date.now() - a.at < 300) return; if (text === G.lastForcedText) return; /* the app's own scripted line, not Ara's reply */ G.saveAck = null;
-  if (/\b(sav\w*|see|saw|got it|done|recorded|logged|on record|updated|changed|nice|great|congrat\w*|well done)\b/i.test(text) && !/\b(tap|press)\b.*\bsave\b/i.test(text)) return;
+  const own = sameWords(ACTIONS[a.action].saved.split(".")[0]).split(" ").pop(); /* the form's own saved words ("Task added", "Opportunity created"): Kip Dec 19 72f1fc4c-mxunazjj, her "Task added for Daniel Reyes" counted as missing the save */
+  if ((/\b(sav\w*|see|saw|got it|done|recorded|logged|on record|updated|changed|nice|great|congrat\w*|well done)\b/i.test(text) || sameWords(text).split(" ").includes(own)) && !/\b(tap|press)\b.*\bsave\b/i.test(text)) return;
   act("step", "Ara missed the tapped save: told her again"); vlog("Ara missed the tapped save: told her again");
   guide(`Correction: the officer already tapped ${ACTIONS[a.action].saveLabel} and it IS saved (${ACTIONS[a.action].saved.toLowerCase()}${a.who ? " for " + a.who : ""}). Don't ask them to tap it. Say in a few words that you see it's saved, then ${a.next}`);
 }
@@ -340,7 +341,7 @@ function yesNoHeard(text) { checkEnd("", "ynWatch"); if (V || (G.lastSaved && Da
 function ynCheck(r) {
   const w = checkNow("ynWatch"); if (!w || !G.live) return;
   if ((G.heardN || 0) > w.heardN) { checkEnd("", "ynWatch"); return; } /* the officer has spoken again (a stale check the machine ends by itself, CHECK_RULES maxMs) */
-  if (r.status === "cancelled" || G.dropNext) return;
+  if (r.status === "cancelled" || dropping()) return;
   if (G.respForcedSeq === G.respSeq) { checkEnd("the app's own line", "ynWatch"); return; } /* the app's own line (another check can't be waiting: one at a time) */
   const bot = String(G.bot || "").trim(); if (!bot && !G.respTool) return;
   let why = ""; const asksNext = /next step/i.test(bot) && /\?\s*$/.test(bot);
@@ -361,6 +362,16 @@ function nudgeAra(g, why) {
   askReply(g); }
 // guidance with a check (Oct 31, the test of the middle path): the app tells Ara what to ask; if her reply doesn't ask it, one nudge, then the app waits
 // for the officer (formReask's 13 s backstop still stands). Cleared when the officer speaks again, or by the machine after its time limit (CHECK_RULES).
+/* window.__nudgeAsk = "on" (off by default; Kip's v1.6.7 distraction A/B, Dec 19: d_on4 9432a272-mxu1tm7z, d_on6 4406c2e3-mxu20ded, d_on7, d_off3): the nudge
+   asks only the question, never quoting her last reply; and a single question also counts as asked when her reply ends in a question in her own words
+   that names the same person and shares most of its content words */
+const NUDGE_ASK = () => window.__nudgeAsk === "on", NUDGE_STOP = /^(what|which|would|could|should|there|their|that|this|them|they|with|want|like|your|have|just|then|first|next)$/;
+const contentWords = (s) => sameWords(s).split(" ").filter(x => x.length > 3 && !NUDGE_STOP.test(x));
+function askedInOwnWords(bot, q) {
+  const b = new Set(contentWords(lastQuestionOf(bot))), k = contentWords(q), names = (String(q).match(/(?<=[a-z0-9,'’] )[A-Z][a-z]{2,}\b/g) || []).map(n => n.toLowerCase()); /* mid-sentence capitals: the person's name */
+  const shared = k.filter(x => b.has(x)).length;
+  const said = new Set(sameWords(lastQuestionOf(bot)).split(" "));
+  return names.every(n => said.has(n)) && shared >= 2 && shared / Math.min(k.length, b.size || 1) >= 0.5; }
 function sayWatch(q, guideText) { checkStart("sayWatch", { q, guide: guideText, heardN: G.heardN || 0, seq: G.respSeq || 0 }); }
 function sayCheck(r) {
   const w = checkNow("sayWatch"); if (!w || !G.live) return;
@@ -370,11 +381,12 @@ function sayCheck(r) {
      the tool's answer (Grant, Dec 3: "Capturing his excitement." with the draft call was nudged, the question came 2 s later and the
      unanswered nudge brought "Ara's taking a moment" and a second ask) */
   const asksQ = /\?\s*$/.test(w.q), single = asksQ && lastQuestionOf(w.q) === w.q.trim(); /* a single question is judged on the reply's last sentence; a line handed to Ara (the middle path: a statement, or sentences ending in a question) on the whole reply, as a scripted line said in her own words is (saidLine) */
-  if (single ? wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); if (w.tries > 1) dropAsk("Ara asked the question before the nudge's reply came: that request is dropped (no second ask)"); checkEnd("", "sayWatch"); return; }
+  if (single ? (wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 || (NUDGE_ASK() && askedInOwnWords(bot, w.q))) && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); if (w.tries > 1) dropAsk("Ara asked the question before the nudge's reply came: that request is dropped (no second ask)"); checkEnd("", "sayWatch"); return; }
   if ((G.respSeq || 0) <= w.seq || G.respTool) return;
   if (w.tries >= CHECK_RULES.sayWatch.asks) { act("step", `Ara's reply still didn't ask "${w.q}" after one nudge ("${bot.slice(0, 80)}"): waiting for the officer`); guardFired("Ara didn't ask the question after a nudge", `"${bot.slice(0, 80)}"`); checkEnd("", "sayWatch"); return; }
   w.tries++; smSend("CHECK_NUDGED"); G.retriedAt = Date.now(); G.heardSinceRetry = false; /* if Ara asks before the nudge's reply starts, that reply is cut as a doubled answer */ act("step", `Ara's reply didn't ask "${w.q}" ("${bot.slice(0, 80)}"): nudged once`); guardFired("Ara didn't ask the question she was given", `"${bot.slice(0, 80)}"`);
-  const g = `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askReply(g); }, 0);
+  const g = NUDGE_ASK() ? `Don't repeat, summarise or answer your last reply again. Ask only this, word for word, and nothing else: "${asksQ ? lastQuestionOf(w.q) : w.q}"` /* her reply quoted back made her answer it again (Kip, v1.6.7 A/B: d_on6 32 s repeat) */
+    : `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askWithNote(g, asksQ ? lastQuestionOf(w.q) : w.q); }, 0);
 }
 // the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,
 // which only took a yes after its own question, asked again)
@@ -671,7 +683,7 @@ function rbTalkOver() {
 /* the line dropped or the phone locked before the read-back played to its end (v1.5.1, Pat #50 1#1, 2#1: "Yes." saved an Interaction report whose
    read-back was cut 0.4 s in): as a talk-over, no yes counts until it is heard again; the whole read-back is said again, as how much was heard is unknown */
 function rbLineCut(why) {
-  const c = G.saveCheck; if (!c || !G.hands || c.cutAt) return;
+  const c = G.saveCheck; if (!c || !G.hands || c.cutAt || !V) return; /* the form was saved (a tap on Save) or closed: no read-back left to cut (Kip Dec 19 6e32465d-mxum0qkb: hfReadback threw on V null and the reconnect stopped before it began; the stall check reopened the line 18 s later) */
   const r = G.lastLine; if (r && RB_Q.test(r.line || r.text || "") && (r.heardN || 0) >= (c.n || 0) && !(playingLeft() > 0.25)) return; /* heard to its end */
   c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; c.overQ = 0; c.replay = readbackLine();
   act("step", `The read-back was cut off (${why}): nothing counts as a yes until it is heard again`);
@@ -751,7 +763,7 @@ function hfYesHeard(text) {
   staleReadback(); /* 6:23 PM call, Oct 29: the read-back played 12 s after the save, and a fresh line repeated it */
   /* "Yes, now undo that decline." (Kip, Dec 16 8:42 PM): the yes saves, then the undo in the same breath takes it back, named */
   if (/\b(now|then|and)? ?undo (that|it|the)\b/i.test(String(head)) && voiceSave(G.lastSave)) { act("step", "The officer asked to undo it in the same breath as the yes"); G.lastSave.confirmed = true; const u = undoLastSave(G.lastSave); forceSay(u.force, u.then, undefined, 0, true); return true; }
-  let then; if (next) { then = `Then do what the officer asked next, in their words: "${next}"`; act("step", `The rest of the officer's yes asks for another form: passed to Ara ("${next.slice(0, 60)}")`); }
+  let then; if (next) { then = nextAsked(next); act("step", `The rest of the officer's yes asks for another form: passed to Ara ("${next.slice(0, 60)}")`); }
   if (r.force) forceSay(r.force, then, undefined, 0, true); else guide(then ? `Say in a few words that it's saved. ${then}` : r.say || `Say in a few words that it's saved, then ask "What's next?"`);
   return true;
 }
