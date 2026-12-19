@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~12:10 PM ET: __resumeSaved v3 on preview (f73efa9 [kip-test], off by default)
+
+- **Always on:** saveAckCheck (voiceforms.js) also accepts the form's own saved verb, the last word of `ACTIONS[a.action].saved`'s first sentence: added, created, recorded, saved. So "Task added for Daniel Reyes..." counts as seeing the tapped save. A reply that ignores the save ("Go ahead and tap it.") still gets the correction.
+- **Toggle on (`window.__resumeSaved="on"`):** contextAsk for kind "saved" clears G.saveAck and first sends an appNote (conversation.item.create, user role): "(The app, not the officer; the officer didn't speak) The officer tapped Save: <saved line> is saved. Your read-back is answered; don't read it back again." Log row: "A note went into Ara's conversation: the form was saved by tap, her read-back is answered".
+- v2 floor kept (content-word check, read-back refusal, stale cut, ask clause, reply-before-ask log).
+- Check 54 extended (note before the saved ask, saveAck cleared, saveAckCheck both ways). Full preview 360/360. Lines 7908 -> 7911, flags 244. Hand review; no refactor proposed.
+- **A/B:** 1 OFF vs 2 ON, same script. Pass = no stale read-back heard (0 cuts ideally), no "missed the tapped save" row, one "Task added ... yes or no?", then quiet until the officer speaks.
+
 ## Dec 19 ~12:05 PM ET: __resumeSaved v2 A/B (f769e41): trace + v3 sketch (NOT built)
 
 ### What D1 shows (ON 72f1fc4c-mxunazjj; 75135fcc-mxun9ax7 the same)
