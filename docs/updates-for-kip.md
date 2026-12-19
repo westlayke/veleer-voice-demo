@@ -4,6 +4,25 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~12:05 PM ET: __resumeSaved v2 A/B (f769e41): trace + v3 sketch (NOT built)
+
+### What D1 shows (ON 72f1fc4c-mxunazjj; 75135fcc-mxun9ax7 the same)
+- 16:43:17.08 ask 1 -> 17.58 she starts the read-back -> cut. Retry 2 ("missing part only") -> 18.16 she starts it again -> cut. Retry 3 (the sentence word for word) -> 19.16 "Task added for Daniel Reyes. ... yes or no?" -> passed.
+- **Same instant, 19.164: "Ara missed the tapped save: told her again".** That is saveAckCheck (voiceforms.js:291): G.saveAck was set at the tap save (16:43:13) and survived the drop. Its "she acknowledged it" words are sav*/done/recorded/logged/updated..., with no "added" or "created". So her correct "Task added for Daniel Reyes..." counted as missing the save, and `guide("Correction: the officer already tapped Save task and it IS saved...")` went out.
+- __afterPlay held that request until her 8.9 s line finished (19.2 + 8.9 is about 28.1). At 28.4 she answered it with the full old read-back. So it wasn't unprompted: the app asked, 9 s late, with a false correction.
+- The "reply started before the app asked" row never appeared (3/3), so it's not a replay. Cause (b): her own xAI conversation still ends in her unanswered read-back. The tap save is only in Right now/instructions, not in her conversation, so a looser ask pulls her back to it.
+- D1 since Dec 12: "missed the tapped save" fired only in these two calls, so the false positive needs a reconnect wording like this to show up.
+
+### v3 sketch
+1. **saveAckCheck words (bug fix, shared):** also accept the form's own saved words, taken from `ACTIONS[a.action].saved` (added, created, recorded; covers Task/Note/Participant added, Opportunity created). Optionally a toggle, but it is a false-positive guard fix. Rec: always on, like the reconnect crash fix.
+2. **saveAck stands down on the saved reconnect (toggle on):** when contextAsk sends the kind "saved" ask (which already tells her it's saved), clear G.saveAck. One telling, not two.
+3. **Put the save into her conversation (toggle on):** just before the saved ask, appNote (conversation.item.create, user role, the same pattern as __askNote, which passed): "(The app, not the officer; the officer didn't speak) The officer tapped Save task: it is saved. Your read-back is answered; don't read it back again." Her conversation then no longer ends in an open read-back, which should stop the two starts. The v2 cut stays as the floor.
+4. Keep v2 (content-word check, read-back refusal, stale cut, ask clause).
+
+### A/B
+- Same script, 1 OFF vs 2 ON.
+- Pass = no stale read-back heard at all (cuts allowed only as the floor; ideally 0 cuts), no "missed the tapped save" row, one clean "Task added ... yes or no?", and silence after it until the officer speaks.
+
 ## Dec 19 ~11:40 AM ET: __resumeSaved v2 on preview (f769e41 [kip-test], off by default) + reconnect crash fixed
 
 - **v2 (toggle on):**
