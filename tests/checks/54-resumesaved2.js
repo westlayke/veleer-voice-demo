@@ -19,9 +19,9 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     return { rej: await p.evaluate(() => window.__rej || ""), log: await p.log(), ask, order, ack };
   };
 
-  test("__resumeSaved v2: a drop right after a tap save reconnects at once; on, the ask says it was saved by tap, the old read-back is cut and refused; off, as before", async (p) => {
+  test("__resumeSaved v2-v3 (default on): a drop right after a tap save reconnects at once; on, the ask says it was saved by tap, the old read-back is cut and refused; off, as before", async (p) => {
     await signIn(p); await live(p);
-    const on = await run(p, "on");
+    const on = await run(p, "");
     ok(!on.rej && /Reconnecting \(1\): the voice line dropped/.test(on.log), "the reconnect after a tap save didn't start: " + on.rej + " " + on.log.slice(-300));
     ok(/saved that form \(by tapping Save\)/.test(on.ask) && /Task added/.test(on.ask), "toggle on: the ask isn't the save with the tap clause: " + on.ask.slice(0, 300));
     ok(/started the saved form's read-back again after the reconnect: cut/.test(on.log) && /didn't ask the pending question/.test(on.log) && !/Ara said where we were on try 1/.test(on.log), "toggle on: the old read-back wasn't cut and refused: " + on.log.slice(-500));

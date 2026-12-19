@@ -785,7 +785,7 @@ test("Carverhill's 10:36 AM call (Oct 30): after a drop with no form open Ara sa
   // 5. app mode: the scripted line carries where we were after the drop, and after a late yes
   await p.evaluate(() => { window.__reconnectBy = "app"; });
   n0 = (await asks()).length; f0 = (await forcedAll()).length; await p.evaluate(() => { G.lastSaved.at = Date.now(); }); await drop(); await p.waitForTimeout(1800);
-  f = await forcedAll(); ok(f.length === f0 + 1 && f[f0] === `Sorry, I lost you for a moment. ${saved.line}. ${saved.next}` && /Reconnected: no question was waiting: where we were \(saved\)/.test(await p.log()), "app mode didn't say where we were: " + JSON.stringify({ f: f.slice(f0), tail: (await p.log()).slice(-200) }));
+  f = await forcedAll(); ok(f.length === f0 + 1 && f[f0] === `Sorry, I lost you for a moment. ${saved.line}. ${saved.next}` && /Reconnected: (no question was waiting: where we were \(saved\)|a save landed after Ara's last line)/.test(await p.log()) /* __resumeSaved default on (Dec 19): the same line, its own reason */, "app mode didn't say where we were: " + JSON.stringify({ f: f.slice(f0), tail: (await p.log()).slice(-200) }));
   ok(!/What would you like to do\?$/.test(f[f0]), "the app's line ended in the open question");
   await p.evaluate(() => { G.lastBot = ""; G.savedAt = Date.now() - 20000; G.lastSaved.at = Date.now() - 20000; });
   await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: true }); await p.waitForTimeout(300);

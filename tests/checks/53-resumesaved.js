@@ -7,11 +7,11 @@ module.exports = ({ test, ok, signIn }) => {
     G.lastBot = rb; G.lastBotAt = Date.now() - 10000; G.lastHeard = { text: "Call Kimberly on Christmas Day.", at: Date.now() - 30000 }; G.staleRbAt = 0; G.spokeInGap = false; G.cutMidSpeech = false;
     const q = lastQuestion(); window.__resumeSaved = ""; G.lastSaved = null; return q; }, [flag, RB, savedAfter]);
 
-  test("__resumeSaved (on): a save after Ara's last line resumes from the save and its next step, never the old read-back; off, or a save before her line, as before", async (p) => {
+  test("__resumeSaved (default on, off escape): a save after Ara's last line resumes from the save and its next step, never the old read-back; off, or a save before her line, as before", async (p) => {
     await signIn(p);
-    const on = await run(p, "on", true);
+    const on = await run(p, "", true);
     ok(on.where && on.where.kind === "saved" && /^Task added for Kimberly Florence\. The next step/.test(on.line) && !/Yes to save/.test(on.line), "toggle on: the reconnect didn't resume from the save: " + JSON.stringify(on));
-    const before = await run(p, "on", false);
+    const before = await run(p, "", false);
     ok(before.line === RB, "toggle on: a save before Ara's last line changed the resume: " + JSON.stringify(before));
     const off = await run(p, "off", true);
     ok(off.line === RB, "toggle off changed: the old read-back isn't the resume line: " + JSON.stringify(off));
