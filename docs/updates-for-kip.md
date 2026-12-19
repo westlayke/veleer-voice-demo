@@ -8,7 +8,7 @@ Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2
 
 **D1 (officer lines since Nov 15):**
 - "No, it's C" and "make it 50,000": **0** real occurrences. Both are my own edge notes from the c916158 build.
-- Corrections that do occur: "No, I meant B as in boy." (your harness, 14x, already handled); "Change it to C." / "change it to five annual installments..." (harness flows, Ara routes these herself); and one real-world-shaped amount correction: **"The counter amount should be 20,000 dollars, not 30,000. Please fix that."** (Dec 1x, Kay's/Jacqueline's sessions). Digits do appear in the officer's transcripts: 67 lines since Dec 10 carry an amount in digits ("25,000 dollars", "$30,000").
+- Corrections that do occur: "No, I meant B as in boy." (your harness, 14x, already handled); "Change it to C." / "change it to five annual installments..." (harness flows, Ara routes these herself); and one real-world-shaped amount correction: **"The counter amount should be 20,000 dollars, not 30,000. Please fix that."** (Dec 17 02:19Z, bfcd05c2-mxqx0bap, a harness flow, not a customer call). Digits do appear in the officer's transcripts: 67 lines since Dec 10 carry an amount in digits ("25,000 dollars", "$30,000").
 
 **Why the gaps miss today (voiceforms.js:167 fixSaid, turns.js:100 CORRECT_RE):**
 1. The gate tests CORRECT_RE on `turnText(line)`, which deletes digits and trims. So "make it 50,000" becomes "make it", and `make (it|that) ` needs a trailing space: no match. Any digit amount after the lead dies the same way.
@@ -22,7 +22,7 @@ Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2
 - d. Scope stays where fixSaid runs: the optional-fields step and the save-or-optional question. Note: the counter amount example came on the ask result form. If agreedAmount isn't an optional-field step there, this fix wouldn't reach it, and widening fixSaid's scope is a separate change.
 - Unit lines added to check 44-v168: "No, it's C" -> capacity C; "make it 50,000" -> the one money field 50000; "should be 20,000 dollars, not 30,000" -> 20000; "No, it's fine" -> nothing changed; "make it" alone -> nothing; OFF -> as before.
 
-**Honest value check:** the two original phrasings never occurred, and both earlier `__fixSaid` A/Bs were inconclusive because Ara routed the correction herself in the OFF arm. A third A/B would likely end the same way. **Recommendation:** build it as a no-A/B hardening of the parked toggle (unit check only, `__fixSaid` stays off), or skip it. A better next target is the real counter-amount correction above: trace that session in D1 to see whether Ara fixed 30,000 -> 20,000 herself, and only plan a fix if she didn't.
+**Honest value check:** the two original phrasings never occurred, and both earlier `__fixSaid` A/Bs were inconclusive because Ara routed the correction herself in the OFF arm. A third A/B would likely end the same way. **Recommendation:** build it as a no-A/B hardening of the parked toggle (unit check only, `__fixSaid` stays off), or skip it. A better next target is the counter-amount correction above: trace that session in D1 to see whether Ara fixed 30,000 -> 20,000 herself, and only plan a fix if she didn't.
 
 ## Dec 19, ~9:15 AM ET: promised() curly apostrophes: checked, recommend NOT building a toggle
 
