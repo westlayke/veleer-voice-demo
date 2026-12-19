@@ -255,7 +255,7 @@ function idleGoodbye(why) {
   G.idleEnding = true; G.idleAt = Date.now(); G.goodbye = true; G.idleAsked = 0; G.endAsked = 0;
   const form = typeof V !== "undefined" && V && ACTIONS[V.action], text = form ? GOODBYE_FORM_TEXT : GOODBYE_TEXT, standIn = form ? HANGUP_FORM_TEXT : HANGUP_TEXT;
   act("step", `Hanging up (${why}): Ara says goodbye first`); vlog("goodbye: " + why);
-  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); G.dropNext = true; } /* her own answer to the yes gives way to the goodbye line */
+  if (CANCEL_V2()) { if (!G.forced) cancelReply(); } else if (araBusy() && !G.forced) { send({ type: "response.cancel" }); markDrop(); } /* her own answer to the yes gives way to the goodbye line */
   forceSay(text, undefined, undefined, 0, true);
   // her line not started in time: the phone's recording stands in (Oct 28 4:16 PM the forced line never came), then the hang-up
   G.idleTimer = setTimeout(() => { if (!G.live) return;
@@ -491,7 +491,7 @@ function contextAsk(kind, w, lock) {
 }
 function contextCheck(r) {
   const c = checkNow("ctxWatch"); if (!c || !G.live) return;
-  if (r.status === "cancelled" || G.respForcedSeq === G.respSeq || G.dropNext || G.respSeq === c.seq) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
+  if (r.status === "cancelled" || G.respForcedSeq === G.respSeq || dropping() || G.respSeq === c.seq) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
   // Carverhill's 2:52 PM call (Oct 30): the service replayed save_form after the pickup, the guard refused it, and clearing the watch here let her "Tommy
   // Toyota is saved. What next?" through unchecked
   if (!G.bot) { if (G.respTool) { if (G.toolRefusedSeq === G.respSeq) act("step", "A tool call a guard refused while Ara was asked where we were: her words are still awaited"); else checkEnd("", "ctxWatch"); }

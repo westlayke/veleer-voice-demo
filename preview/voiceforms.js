@@ -340,7 +340,7 @@ function yesNoHeard(text) { checkEnd("", "ynWatch"); if (V || (G.lastSaved && Da
 function ynCheck(r) {
   const w = checkNow("ynWatch"); if (!w || !G.live) return;
   if ((G.heardN || 0) > w.heardN) { checkEnd("", "ynWatch"); return; } /* the officer has spoken again (a stale check the machine ends by itself, CHECK_RULES maxMs) */
-  if (r.status === "cancelled" || G.dropNext) return;
+  if (r.status === "cancelled" || dropping()) return;
   if (G.respForcedSeq === G.respSeq) { checkEnd("the app's own line", "ynWatch"); return; } /* the app's own line (another check can't be waiting: one at a time) */
   const bot = String(G.bot || "").trim(); if (!bot && !G.respTool) return;
   let why = ""; const asksNext = /next step/i.test(bot) && /\?\s*$/.test(bot);

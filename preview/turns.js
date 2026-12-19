@@ -233,7 +233,7 @@ function dropReply(why, started, spareApp) { if (!(started || araIs("generating"
   if (CANCEL_V2()) { if (!keepReply()) cancelReply(`Ara's reply dropped (${why})`); return; }
   const fate = replyFate(); if (spareApp && appLineAtRisk(fate)) { if (fate === "over") { G.dropIfAra = G.respSeq; G.cancelToolsSeq = G.respSeq; } /* its tools wait on its words, as a dropped reply's would */
     act("step", `Ara's reply kept (${why}): ${KEPT_WHY[fate] || "it is the app's line handed to Ara"}`); return; }
-  send({ type: "response.cancel" }); G.dropNext = true; act("step", `Ara's reply dropped (${why}; reply ${fate || "Ara's"})`); }
+  send({ type: "response.cancel" }); markDrop(); act("step", `Ara's reply dropped (${why}; reply ${fate || "Ara's"})`); }
 /* Kip All T7 (Dec 18 02:20:17 UTC): the officer's follow-on cancelled and dropped a reply over the floor before its words said whose it was, and
    the app's save line was never heard. A follow-on never cuts the app's line: a reply that is it, one whose words haven't decided yet (its sound
    is held anyway), or the line handed to Ara in None. A held reply that turns out to be Ara's is cancelled then (overDecide) */

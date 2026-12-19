@@ -1049,7 +1049,15 @@ function ask(request) {
   if (request) notice(`The officer tapped: ${request}`);
 }
 // does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double, a cancelled reply or (__handedKeep) a muted one
-const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled" && !(HANDED_KEEP() && G.cancelSeq === G.respSeq);
+/* window.__dropSeq = "on" (off by default; Kip's OK Dec 19 8:05 AM ET): a drop mark belongs to one reply. A cancel that hits a reply whose response.done
+   already came (still playing on the phone) gets no second response.done, so the bare flag waited and ate the NEXT reply (All T7 a7706a6c-mxrcv5nc and
+   c044c125-mxscva51: "Save" after the save line, then 9 s of silence). Marked to a reply number, it is cleared when a newer reply starts. "next" (the
+   idle timer's check-in to come) binds to the first reply started within DROP_NEXT_MS and ends on the officer's speech */
+const DROP_SEQ = () => window.__dropSeq === "on", DROP_NEXT_MS = 5000;
+function markDrop(seq) { G.dropNext = !DROP_SEQ() ? true : seq === "next" ? { next: true, at: Date.now() } : { seq: seq === undefined ? G.respSeq : seq }; }
+function dropping() { const d = G.dropNext; if (!d || d === true) return !!d; if (d.next || d.seq === G.respSeq) return !d.next;
+  G.dropNext = false; act("step", "A drop mark from an earlier reply was cleared: this reply plays"); return false; }
+const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !dropping() && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled" && !(HANDED_KEEP() && G.cancelSeq === G.respSeq);
 // the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
 // a command or answer of the app's took them.
 // A known person's first name heard with a different spelling ("Mae Ito" for Mei Ito, Kip round 3: the key terms don't change the service's spelling):
@@ -1085,9 +1093,9 @@ function onEvent(e) {
   const t = e.type || "";
   if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
   if (t === "response.done") G.doneAt = Date.now(); /* askReply resendIfIgnored */
-  if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
+  if (dropping()) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
-  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; smSend("SPEECH_START");
+  if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; if (G.dropNext && G.dropNext.next) G.dropNext = false; smSend("SPEECH_START");
     // the officer answered just as the quiet hang-up started (seen Oct 24: Ara said goodbye over "October 24th"): call it off quietly
     if (G.idleAt && Date.now() - G.idleAt < 30000) { G.idleAt = 0;
       clearTimeout(G.idleTimer);
@@ -1107,7 +1115,7 @@ function onEvent(e) {
     const muted = G.live && !!(G.micMutedAt || G.soundPausedAt || G.hiddenAt); /* the phone has the mic (or the sound) at the moment: the officer can't be heard, so quiet isn't theirs (6:22 PM call, Oct 29: the mic was muted at the start and the idle timer hung up) */
     act("step", "The voice service heard no speech for a while (its idle timer)" + (early ? ": ignored, a form is open and the phone allows " + idleMs() / 1000 + " s" : muted ? ": ignored, the phone has the microphone muted; waiting for it to come back" : "")); if (muted) toast("Your phone has the microphone muted. Waiting for it to come back.");
     if (G.live && CANCEL_V2() && appLinePending()) act("step", "The idle timer came while the app's own line was due: no check-in drop, no hang-up"); /* M2 */
-    else if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { if (CANCEL_V2()) { if (!cancelReply()) G.dropNext = true; } else { send({ type: "response.cancel" }); G.dropNext = true; } idleStart(); } /* V2: a running reply is cut as one; none running, the check-in to come is dropped as before */ else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
+    else if (G.live && !G.idleEnding && !G.idleAt && !early && !muted) { if (CANCEL_V2()) { if (!cancelReply()) markDrop("next"); } else { send({ type: "response.cancel" }); markDrop(araIs("generating") ? undefined : "next"); } idleStart(); } /* V2: a running reply is cut as one; none running, the check-in to come is dropped as before */ else if (early || muted) G.dropIdle = Date.now(); } /* the service still answers its own timer with a check-in ("The candles flicker in approval", Oct 28 4:41 PM call): a reply it starts in the next 5 s is dropped, with no hang-up */
   if (t === "error" && e.error && e.error.code !== "conversation_already_has_active_response" && !noActiveReply(e)) act("step", `${RATE_LIMITED.test(e.error.code || "") ? RATE_TAG : ""}Voice service error ${e.error.code || ""}: ${String(e.error.message || "").slice(0, 160)} (a refused session.update keeps the previous settings)`);
   else if (!/transcript\.delta$|^response\.(content_part|output_item\.added|function_call_arguments\.delta)/.test(t)) {
     if (t === "response.done" && G.idleEnding && G.goodbye) { clearTimeout(G.idleTimer); const left = G.ctx ? Math.max(0, G.playHead - G.ctx.currentTime) : 0; G.idleTimer = setTimeout(idleHangUp, left * 1000 + 500); }
@@ -1155,16 +1163,17 @@ function onEvent(e) {
     paintCall(); } /* a reply already running (the app's save line on a quick "yes") answers this turn: real-line runs Oct 29 said "Ara's taking a moment" 3 s after every save line */ /* the transcript of this turn is still to come: a tool call before it waits (onTool) */
   else if (t === "response.created" && G.retriedAt && !G.asked && G.spokeSince > G.retriedAt && Date.now() - G.retriedAt < 30000 && !G.heardSinceRetry && !(CANCEL_V2() && appLinePending())) { /* H1: never the app's own line */
     // the late answer to the first ask arrived after the app asked again: one of the two is extra (seen Oct 24: "Just to be sure..." said twice)
-    G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now(); return; }
+    G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); markDrop(); if (CANCEL_V2()) G.cancelAt = Date.now(); return; } /* returns before respSeq moves on: this reply keeps the number */
   else if (t === "response.created") { const req = G.asked || G.createAt; G.createAt = 0;
     G.slowSaid = false;
-    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending())) { G.dropNext = true; /* M2: never the app's own line */
+    if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending())) { markDrop((G.respSeq || 0) + 1); /* this reply's number, set below; M2: never the app's own line */
         send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
         act("step", "The voice service's own check-in after its idle timer: dropped"); }
       G.dropIdle = 0; }
-    if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
-    if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
+    if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { markDrop((G.respSeq || 0) + 1); send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
+    if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { markDrop((G.respSeq || 0) + 1); send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
+    if (G.dropNext && G.dropNext.next) G.dropNext = Date.now() - G.dropNext.at < DROP_NEXT_MS ? { seq: G.respSeq } : false; /* __dropSeq: the idle check-in is this reply, or never came */
     if (G.muteAuto) { const due = !req && Date.now() - G.muteAuto < MUTE_AUTO_MS; G.muteAuto = 0; if (due) { muteResp("Ara's own reply to the officer's words is muted on the phone: the app's line goes to her after it"); clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); } } /* __handedKeep (turns.js cutForAppLine): the held request goes at its response.done */
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
       act("step", `Collision: Ara started a reply of her own while the app's line held the floor: her sound is dropped (one voice at a time)`); }
@@ -1190,7 +1199,7 @@ function onEvent(e) {
     if (!paused) G.noSoundSaid = false; } }
   else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
-  else if (t === "response.function_call_arguments.done" && (G.dropNext || (G.cancelToolsSeq && G.cancelToolsSeq === G.respSeq)) && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
+  else if (t === "response.function_call_arguments.done" && (dropping() || (G.cancelToolsSeq && G.cancelToolsSeq === G.respSeq)) && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
   else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }
   else if (t === "response.output_item.done" && e.item && e.item.type === "function_call") onTool(e.item.call_id, e.item.name, e.item.arguments);
   else if (t === "conversation.created" && e.conversation && e.conversation.id) { if (G.convId !== e.conversation.id) vlog("conversation " + e.conversation.id); G.convId = e.conversation.id; }
@@ -1256,7 +1265,7 @@ function lateForcedCheck() {
   if (lf.resp === G.respSeq) return;
   if (!(lf.firstAudio > 12000)) { G.lateForced = null; vlog("scripted line played late, but the first telling had no sound: let it play"); return; } // the officer may not have heard the first one (Oct 25)
   G.lateForced = null; vlog("scripted line played late: duplicate cut"); act("step", "Scripted line played late after Ara said it: cut the repeat");
-  send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now();
+  send({ type: "response.cancel" }); stopResp(G.respSeq); markDrop(); if (CANCEL_V2()) G.cancelAt = Date.now();
 }
 // after the phone asked for a soundless line again, two tellings can arrive (the late sound of the first, and the answer to the ask): the first one heard
 // with sound plays, the other is cut before it plays (Carverhill's 12:45 PM call, Oct 30: two save lines heard twice, 6 and 4 s apart)
@@ -1269,7 +1278,7 @@ function resendCheck() {
   if (!r.resp) { r.resp = G.respSeq; return; } /* the first telling after the ask plays, whichever it is */
   if (r.resp === G.respSeq) return;
   if (!(r.firstAudio / 24000 >= AUDIO_MIN_S)) { G.resend = null; vlog("the line came again, but the first telling had no sound: let it play"); return; }
-  G.resend = null; act("step", "Late copy cut: the line was already heard with sound after the phone asked for it again"); send({ type: "response.cancel" }); stopResp(G.respSeq); G.dropNext = true; if (CANCEL_V2()) G.cancelAt = Date.now();
+  G.resend = null; act("step", "Late copy cut: the line was already heard with sound after the phone asked for it again"); send({ type: "response.cancel" }); stopResp(G.respSeq); markDrop(); if (CANCEL_V2()) G.cancelAt = Date.now();
 }
 function sentInstructions() { G.sentRules = rulesKey(); G.sentCtx = ctxNow(); return grokInstructions(); }
 const playingRaw = () => G.ctx && G.playHead > G.ctx.currentTime + 0.05 ? G.playHead - G.ctx.currentTime : 0; /* audio scheduled past the clock */
