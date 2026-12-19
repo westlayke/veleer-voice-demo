@@ -815,7 +815,7 @@ function helloLine(name) {
 }
 /* ---------- interrupted conversations: a phone call, timer, Siri or locking the phone cuts the mic and speaker ---------- */
 // keep the last few lines said, so a new conversation can pick up where the old one stopped
-const RECENT_TAIL = () => window.__recentTail === "on"; /* Kip Dec 19 Flow 8 2afba6e4-mxuj6co7: a 430-char FAQ + substantive question lost its question to the 300-char cut */
+const RECENT_TAIL = () => window.__recentTail !== "off"; /* default ON Dec 19 10:21 AM ET (Kip A/B ON 3/3 vs OFF 2/3) */ /* Kip Dec 19 Flow 8 2afba6e4-mxuj6co7: a 430-char FAQ + substantive question lost its question to the 300-char cut */
 function recent(who, text) { const s = String(text), kept = RECENT_TAIL() && s.length > 300 ? `${s.slice(0, 120)} … ${s.slice(-170)}` : s.slice(0, 300);
   const r = (G.recent = G.recent || []), line = `${who}: ${kept}`, last = r[r.length - 1] || "";
   const grow = (a, b) => { const x = a.toLowerCase().replace(/[^a-z0-9@$ ]/g, " ").replace(/\s+/g, " ").trim(), y = b.toLowerCase().replace(/[^a-z0-9@$ ]/g, " ").replace(/\s+/g, " ").trim(); return y.startsWith(x) || x.startsWith(y); };
