@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~2:35 AM ET: v1.6.8 commit 1 `__fixSaid` on preview (c916158) [kip-test]
+- Toggle `window.__fixSaid = "on"` (off by default). Live untouched (v1.6.6, 6c70065). Commits 2 (`__handedBack`) and 3 (`__faqSay`) held until this clears A/B.
+- Rule (shared, voiceforms.js `fixSaid`, every form): at "Save it, or add the optional details first?" (and during an optional question when Ara's value doesn't answer it, or the question is free text), a correction (turns.js CORRECT_RE: "I meant", "change the X to", "make it"...) whose value fits exactly one filled field (capacity, entity, select, money, date) puts it on the form and the open question is asked again ("Rating B is on the form. That's everything... Save it, or add the optional details first?"). No new app lines.
+- Edge cases (check 44-v168.js): "No, just save it" saves; "I meant E" with E on the form changes nothing and asks again; "No, I meant 4." on a pledge (amount and installments both fit) changes nothing and asks again, "No, I meant 4 installments." changes installments only; "a quick question" is not rating A; a phone number is not a rating; "B, as in boy" works; the same officer line is never taken twice.
+- Off: as before (the correction starts the details, E stays).
+- Lines 7812 -> 7841, flags 242 -> 242.
+- A/B: contact flow, "No, I meant B as in boy." at the save-or-details question, 3 OFF vs 3 ON. Pass = capacity B on the saved contact, question asked again, no extra lines.
+
 ## Dec 19, ~12:55 AM ET: v1.6.7 on preview (0ee6029 [kip-test], stamp "Dec 19, 12:26 AM ET"), CI green
 
 - `window.__afterPlay = "on"` (off by default): a reply request made while Ara's last reply is still playing on the phone (nudges, re-asks, every askReply caller, as in the plan) is held until playback ends, then sent. D1 rows: "Reply request held until Ara's reply has finished playing (N s left)"; if the officer speaks first: "the held reply request is dropped". The `__handedKeep` 1.5 s resend counts from the held send.
