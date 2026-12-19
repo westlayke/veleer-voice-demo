@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~9:15 AM ET: promised() curly apostrophes: checked, recommend NOT building a toggle
+
+- **D1 since Dec 10:** 8,931 of Ara's lines and 5,774 of the officer's, **0** with a curly apostrophe (’); 2,714 and 1,479 with a straight one. xAI's transcripts are always straight, and there is no typed-text path into these matchers. So a toggle A/B would show no difference: there is nothing to measure.
+- **Code:** PROMISE_RE (voice.js:1337) has only `'?`, so "I’ll open" would miss. But 10 other places already map ’‘ to ' one by one (lists.js listText, validate.js turnText, turns.js END_WORDS x2, voice.js x4...).
+- **Options:** (a) one-line defensive fix, PROMISE_RE `'?` -> `['’]?`, with a unit line in check 40-v162; no toggle, because it is a no-op on every transcript seen. (b) The real cleanup, which is a refactor and so needs Carverhill's yes: normalise ’‘ once where words arrive (Ara's transcript deltas and the officer's transcript in voice.js) and delete the 10 scattered replaces. That is -10 replaces, +2 lines, and no behaviour change on real data.
+- **Recommendation:** (a) now with the next build (it ships with no A/B), (b) offered to Carverhill, and pick the fixSaid gaps ("No, it's C", "make it 50,000") as the next real bug.
+
 ## Dec 19, ~9:05 AM ET: plan (NOT built) for the None "request + resend both ignored" stalls: window.__ghostWait
 
 **D1, every "sent again once" row from Dec 18 22:00Z on (40 rows), by what came before:**
