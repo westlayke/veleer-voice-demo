@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~2:35 PM ET: __pauseStatus ON by default on preview ([kip-test], "off" escape)
+
+- `PAUSE_STATUS = () => window.__pauseStatus !== "off"`. Check 56 tests the default and the off escape. Full preview 365/365 (two halves). Lines 7939, flags 245. Live untouched (v1.6.8 5c94b8a).
+- All three of Jacqueline's fixes are now on by default on preview: C `__resumeSaved` (00a9343, verified), A `__micRecover` (887689d, verified), B `__pauseStatus` (this build, awaiting your 1-call verify). The reconnect-after-tap-save crash fix (f769e41) is always on.
+- Other preview-only default-ON toggles not yet on live, for Kay's scorecard: `__thenSay`, `__refuseHanded`, `__afterPlay`, `__askNote`, `__recentTail`, plus the saveAckCheck saved-word fix (f73efa9, always on).
+
 ## Dec 19 ~2:05 PM ET: __micRecover default ON (887689d) + B __pauseStatus on preview (2698482 [kip-test], off by default)
 
 - **887689d [kip-test], CI green:** `MIC_RECOVER = () => window.__micRecover !== "off"`. Check 55 tests the default. Check 08's old micLetGo step pins the toggle "off" (that path stays as the escape).
