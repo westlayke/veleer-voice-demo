@@ -4,6 +4,26 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~9:30 AM ET: plan (NOT built) for the fixSaid gaps, under the existing window.__fixSaid (still off)
+
+**D1 (officer lines since Nov 15):**
+- "No, it's C" and "make it 50,000": **0** real occurrences. Both are my own edge notes from the c916158 build.
+- Corrections that do occur: "No, I meant B as in boy." (your harness, 14x, already handled); "Change it to C." / "change it to five annual installments..." (harness flows, Ara routes these herself); and one real-world-shaped amount correction: **"The counter amount should be 20,000 dollars, not 30,000. Please fix that."** (Dec 1x, Kay's/Jacqueline's sessions). Digits do appear in the officer's transcripts: 67 lines since Dec 10 carry an amount in digits ("25,000 dollars", "$30,000").
+
+**Why the gaps miss today (voiceforms.js:167 fixSaid, turns.js:100 CORRECT_RE):**
+1. The gate tests CORRECT_RE on `turnText(line)`, which deletes digits and trims. So "make it 50,000" becomes "make it", and `make (it|that) ` needs a trailing space: no match. Any digit amount after the lead dies the same way.
+2. CORRECT_RE has no "no, it's ..." lead, and only "it should be", not "<field> should be". So "No, it's C" and "The counter amount should be 20,000" both fail the gate.
+3. The value step turns "20,000" into "20 000" (commas become spaces), and it keeps a trailing "not 30,000", so the amount could parse wrong or as two amounts.
+
+**Fix sketch (shared, both in voiceforms.js beside fixSaid; still only behind `__fixSaid`):**
+- a. `fixText(line)`: lower case, ’ to ', punctuation to spaces EXCEPT a comma or period between digits. The gate and the value step both use it; turnText is untouched (other readers rely on it).
+- b. CORRECT_RE gets: `make (it|that)\b` (no trailing space); a lead `^no,? (it'?s|it is)\b`; and `\bshould be\b`. All of them are still safe by construction: fixSaid only changes a field when the value parses for exactly one filled field (or the named one). "No, it's fine", "it should be fun" and the like fit no field and fall through to the old rules.
+- c. Value: cut a trailing contrast clause, `[,\s]+(not|instead of|rather than)\s.*$`, so "20,000 dollars, not 30,000" reads 20,000.
+- d. Scope stays where fixSaid runs: the optional-fields step and the save-or-optional question. Note: the counter amount example came on the ask result form. If agreedAmount isn't an optional-field step there, this fix wouldn't reach it, and widening fixSaid's scope is a separate change.
+- Unit lines added to check 44-v168: "No, it's C" -> capacity C; "make it 50,000" -> the one money field 50000; "should be 20,000 dollars, not 30,000" -> 20000; "No, it's fine" -> nothing changed; "make it" alone -> nothing; OFF -> as before.
+
+**Honest value check:** the two original phrasings never occurred, and both earlier `__fixSaid` A/Bs were inconclusive because Ara routed the correction herself in the OFF arm. A third A/B would likely end the same way. **Recommendation:** build it as a no-A/B hardening of the parked toggle (unit check only, `__fixSaid` stays off), or skip it. A better next target is the real counter-amount correction above: trace that session in D1 to see whether Ara fixed 30,000 -> 20,000 herself, and only plan a fix if she didn't.
+
 ## Dec 19, ~9:15 AM ET: promised() curly apostrophes: checked, recommend NOT building a toggle
 
 - **D1 since Dec 10:** 8,931 of Ara's lines and 5,774 of the officer's, **0** with a curly apostrophe (’); 2,714 and 1,479 with a straight one. xAI's transcripts are always straight, and there is no typed-text path into these matchers. So a toggle A/B would show no difference: there is nothing to measure.
