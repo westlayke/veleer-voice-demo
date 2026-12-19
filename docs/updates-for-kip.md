@@ -4,6 +4,21 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~11:40 AM ET: __resumeSaved v2 on preview (f769e41 [kip-test], off by default) + reconnect crash fixed
+
+- **v2 (toggle on):**
+  - contextCheck matches her question on content words (qMatch, reusing voiceforms `contentWords`; falls back to all words when either side has none, your guard).
+  - For kind "saved" it refuses any reply ending in the read-back's "Yes to save, or no...". Note: "Do you want to do that now, yes or no?" has no content words, so the fallback (0.57) would still pass the read-back; the refusal is what stops it.
+  - staleRbCheck (voiceline.js, on each transcript delta) cuts a reply that starts with the pre-save read-back (cancelReply), and the retry follows.
+  - The saved ask starts "The officer saved that form (by tapping Save) after your read-back: it is saved. Never read it back or ask to save it again."
+- **Diagnostic (always, log only):** "A reply started on the new line N s after it opened, before the app asked anything" when the first reply on a reopened line wasn't requested. This tells replay (a) from her answer to the ask (b).
+- **The 18 s stall was a real-app bug, not harness-only.**
+  - After a tap on Save, any drop (1005 or 1006 alike) crashed reconnect(): rbLineCut -> readbackLine -> hfReadback read V.action with V null. The async reconnect rejected silently after G.drops++, before "Reconnecting (1)", so nothing reopened until the stall check (about 18 s, "Reconnecting (2)").
+  - Fixed always-on (null guard, rbLineCut returns when no form is open), since it is a crash and not a behaviour change. The OFF arm gets it too.
+  - It affects real officers whenever the line drops within the read-back check after a tap save. `G.ws.close()` is fine for the A/B now; no need for onclose 1006.
+- Check 54-resumesaved2.js (reconnect after tap save starts at once; ON ask clause, cut + refusal; qMatch). Full preview 360/360. Lines 7898 -> 7908, flags 242 -> 244 (G.staleCut, G.reopenAt). Hand review; no refactor proposed.
+- **A/B:** 1 OFF vs 2 ON, same script. Pass = no full "Yes to save" heard after the reconnect (cut within about 0.5 s if she starts it), then her line names the save/next step. Also note whether the "reply started ... before the app asked" row appears.
+
 ## Dec 19 ~11:35 AM ET: __resumeSaved A/B fail (0/2 vs 0/2): trace + fix sketch (NOT built)
 
 ### What D1 shows (ON 6e32465d-mxum0qkb, 68aacd65-mxum53y1)
