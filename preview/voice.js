@@ -730,7 +730,7 @@ function micLetGo() {
    had restarted the mic without a tap twice that minute). Start it afresh, up to MIC_TRIES times an episode (an episode ends once a fresh mic lives
    MIC_SETTLE_MS), MIC_EPISODES a call; then the existing "down" tone and the Carry on card. Out of view or focus (the iOS "Stop audio recording?"
    dialog: their tap is the fix): the tone and the card, as before. No new spoken line: the existing "Mic reconnecting" recording */
-const MIC_RECOVER = () => window.__micRecover === "on", MIC_TRIES = 2, MIC_RETRY_MS = 2000, MIC_SETTLE_MS = 20000, MIC_EPISODES = 2;
+const MIC_RECOVER = () => window.__micRecover !== "off", /* default ON Dec 19 1:45 PM ET (Kip live A/B 3/3 vs 0/1) */ MIC_TRIES = 2, MIC_RETRY_MS = 2000, MIC_SETTLE_MS = 20000, MIC_EPISODES = 2;
 function micRecover(why) {
   const r = G.micRecover || (G.micRecover = { eps: 0, n: 0, at: 0 });
   if (!(r.n && Date.now() - r.at < MIC_SETTLE_MS + MIC_RETRY_MS)) { r.eps++; r.n = 0; } /* a fresh mic that lived MIC_SETTLE_MS: a new episode */
