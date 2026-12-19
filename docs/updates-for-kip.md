@@ -4,6 +4,18 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~9:45 AM ET: D1 readiness check: counter-amount trace + every preview call since 64209ad
+
+**bfcd05c2-mxqx0bap (Dec 17 02:19Z, build of that night, None):** Ara fixed the amount at once: "should be 20,000 dollars, not 30,000" -> show_ask_response_draft agreedAmount 20000 and a correct read-back within 3 s. So no fixSaid work is needed. What went wrong was the yes, not the amount. The officer's "That's right. Save it." came over the read-back, the "You missed: ..." replay was handed to Ara, she said "Saving." instead of it, and the next "Yes. Save it." was refused ("the app is still saying the part that was talked over"). It took 65 s and two more turns to save. That blocked-yes row occurred 8x on Dec 17 and 1x on Dec 18 (01:24Z, 3ff9f0e0-mxsaxc0h), and **0 times since** (the v1.5.x replay escape and the handed-line fixes landed after it). Fixed.
+
+**Every call since 64209ad (12:58Z to 13:35Z, 16 calls, 7 saves; mostly your All T7 `__dropSeq` runs + the 1 None pure-defaults verification):**
+- 0 resends, 0 reconnects, 0 "No reply" rows, 0 voice-service errors, 0 blocked yeses.
+- The only guard rows are the expected, harmless ones: 7x "save_form within 8 s of a save by words" (Ara's extra save call refused; the save had already happened by the officer's yes), 6x collision mute of Ara's own reply under the app's line, 1x sayCheck nudge (Ask Planning), which `__afterPlay` held 13.8 s and which was answered with only the question.
+- 8x "Screen wake lock refused" is the harness browser (no user gesture), not the app.
+
+**Conclusion:** no real, unfixed failure in the preview traces since 64209ad, and the counter-amount case was handled. The open items are all parked or deferred with a sketch ready: `__ghostWait` (1-in-10 long muted reply), `__dropSeq` (off, check 50), `__fixSaid` gaps, `__handedBack`, curly (a) rides the next build, (b) waits on Kay.
+**Caveat for the summary to Kay:** the post-64209ad sample is small (16 calls, only 1 in None). Before any go-live of the preview toggles (`__thenSay`, `__refuseHanded`, `__afterPlay`, `__askNote`, all ON on preview, not live), I'd want one broader regression on preview: your 18 flows in Alternate (both arms) + the None Careful set, toggles at defaults, then the full live/preview suites. Live is still v1.6.8 (5c94b8a).
+
 ## Dec 19, ~9:30 AM ET: plan (NOT built) for the fixSaid gaps, under the existing window.__fixSaid (still off)
 
 **D1 (officer lines since Nov 15):**
