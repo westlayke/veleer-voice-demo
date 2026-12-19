@@ -14,7 +14,8 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await signIn(p); await live(p);
     const run = async (mode, on, text, words) => { await p.evaluate(([mode, on]) => { window.__scripted = mode; window.__undoSay = on ? "on" : ""; window.__noAutoForce = true; }, [mode, on]);
       ok(await saveTask(p, text), `${mode}: task not saved: ` + (await p.log()).slice(-300));
-      await p.evaluate(() => { __sent.length = 0; G.forced = null; G.pendingForce = null; }); await said(p, words); await p.waitForTimeout(400);
+      await p.evaluate(() => { __sent.length = 0; G.forced = null; G.pendingForce = null; }); await said(p, words); await p.waitForTimeout(400); /* __handedKeep (None, on by default): up to 2 s hold for the service's own reply, which this stand-in never sends */
+      await p.waitForFunction(() => __sent.some(s => /The app has already undone it/.test(s)) || !!(G.forced && /The app has already undone it/.test(G.forced.then || "")), null, { timeout: 3000 }).catch(() => {});
       const gone = await p.evaluate((text) => !window.__demo.state.tasks.some(t => t.text === text), text);
       return { gone, told: await told(p) }; };
     const noneOn = await run("none", true, "Send Ruth the gala invitation", "Undo that.");

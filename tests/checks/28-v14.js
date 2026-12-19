@@ -30,8 +30,9 @@ module.exports = ({ test, ok, signIn, ara, said, state }) => {
     await p.says(r.read_back); await p.waitForTimeout(200);
     await p.evaluate(() => { G.hfYesAt = 0; }); await said(p, "Yes."); await p.waitForTimeout(500);
     const before = await p.evaluate(() => __sent.length);
-    r = await ara(p, "save_form", { confirmed: true }); await p.waitForTimeout(300);
-    const asked = await p.evaluate((n) => __sent.slice(n).filter(s => /response\.create/.test(s) && /Say this now, word for word/.test(s) && /Contact saved for Pat/.test(s)).length, before);
+    r = await ara(p, "save_form", { confirmed: true }); /* __handedKeep (None, on by default here): the request waits up to 2 s for the service's own reply, which this stand-in never sends */
+    const handedAsk = (n) => __sent.slice(n).filter(s => /response\.create/.test(s) && /Say this now, word for word/.test(s) && /Contact saved for Pat/.test(s)).length;
+    await p.waitForFunction(handedAsk, before, { timeout: 3000 }).catch(() => {}); const asked = await p.evaluate(handedAsk, before);
     ok(asked >= 1, "no reply was requested with the handed save line after the refused save_form: " + JSON.stringify(r).slice(0, 200));
     await p.says(await p.evaluate(() => G.handed.text)); await p.waitForTimeout(300);
     const n2 = await p.evaluate(() => __sent.length); r = await ara(p, "save_form", { confirmed: true }); await p.waitForTimeout(300);

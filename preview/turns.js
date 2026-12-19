@@ -247,10 +247,10 @@ function cancelReply(why, keepTools, mute) { if (!araIs("generating", "playing")
 /* the running reply is silenced on the phone and logged as not heard ("Cancelled, not heard"); a tool call in it still runs */
 function muteResp(why) { G.cancelSeq = G.respSeq; stopResp(G.respSeq); if (why) act("step", why); }
 /* the officer's words decided, so the app speaks next: whatever Ara started is cut (a tool call in it still runs) */
-/* window.__handedKeep = "on" (preview A/B, v1.6.4, off by default): with the app's line handed to Ara (scripted none), her running reply is muted on the phone,
+/* __handedKeep (v1.6.4-v1.6.6; on by default since Step 3; window.__handedKeep = "off" turns it off): with the app's line handed to Ara (scripted none), her running reply is muted on the phone,
    never cancelled at the service: a response.cancel there left the handed reply unanswered (Kip None T7, Dec 18: 12 of 15 undos said "Undoing it. The app
    will take it from here." and never "Undone"; the 3 with no cancel said it). Its words are logged as not heard; no check takes it for her answer (replyCounts) */
-const HANDED_KEEP = () => window.__handedKeep === "on" && SCRIPTED() === "none";
+const HANDED_KEEP = () => window.__handedKeep !== "off" && SCRIPTED() === "none";
 /* v1.6.5: the officer's final words come 0.1-0.3 s before the service's own reply to them starts, and a reply request sent in that gap is dropped
    with no error (Kip None T7, Dec 18 on 8903341: 6 of 6). So the reply still to come is marked (G.muteAuto): muted when it starts, and the app's
    request waits for its end (flushQueued); none in MUTE_AUTO_MS, the request goes anyway */
