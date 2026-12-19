@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~5:25 AM ET: `__thenSay` on preview (88beb17, stamp Dec 19 5:12 AM ET) [kip-test]
+- Toggle `window.__thenSay = "on"` (off by default). `__faqSay` stays on by default; the others as before. Live untouched (v1.6.6, 6c70065).
+- One helper `nextAsked(rest)` (voice.js) for both paths: the yes+request save (voiceforms.js) and undo+request (voice.js voiceCommand). ON: "After that line, act on the officer's next request at once (call the tool it needs); never say this instruction aloud. Their request: \"...\"". OFF: "Then do what the officer asked next, in their words: \"...\"".
+- Check 46-thensay.js; 93/93 affected checks. Lines 7850 -> 7855, flags 242.
+- A/B (None, Careful, 3 OFF vs 3 ON): T2 = an edit-report (or any) read-back, then "Yes. Now record that the ask was made today, December 16th." Pass = form saved, nothing of the instruction said aloud ("in their words", "act on", "never say"), and Ara goes straight on to the next form (tool call) without asking what to do. Optional 2nd per call: right after a save, "Undo that. Then add a note for <contact>: the gala went well."
+
 ## Dec 19, ~4:20 AM ET: v1.6.8 candidate on preview (abd1a0c, stamp Dec 19 4:12 AM ET) [kip-test]
 - `__faqSay` ON by default on preview (`window.__faqSay = "off"` turns it off), after your A/B PASS (ON 0/6 leaks vs OFF 2/6). `__fixSaid`, `__handedBack`, `__toolSay`, `__taskCount`, `__echoYes`, `__undoSay`, `__afterPlay` stay off; `__handedKeep` stays on.
 - Full preview suite 350/351 before one test-wording fix (08-voice FAQ check now accepts "doesn't cover it"); that check and 40-v162 commit 6 pass after it. Live untouched (v1.6.6, 6c70065); live promotion only on Kay's "make it live" (then full live + preview suites).
