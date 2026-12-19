@@ -774,17 +774,24 @@ async function lockResume() { // the app is back: reopen the line on the same co
   await openAgain(true);
 }
 const hiddenLimit = (ms) => document.visibilityState === "hidden" || G.hiddenAt ? Math.max(ms, LOCK_MAX_MS) : ms; // while the page is hidden, the hidden wait decides (the sound and mic are the phone's doing)
+/* __pauseStatus (Kay's choices Dec 19 10:41 AM ET, Kip's go 1:45 PM ET; off by default): while the phone holds the sound nothing can be played, so the
+   screen says so at once, and with the app in view and in focus the fresh start comes at 2.5 s, not SOUND_BACK_MS (Jacqueline Dec 18 f9f545d1-mxtfzb2f:
+   5.3 s of silent wait right after Carry on, then a fresh start that worked without a tap). The longer wait right after a tap (soundRunning) is kept */
+const PAUSE_STATUS = () => window.__pauseStatus === "on", PAUSE_TEXT = "Your phone paused the sound. Reconnecting…", PAUSE_RESTART_MS = 2500;
+const pauseInView = () => document.visibilityState === "visible" && !G.hiddenAt && document.hasFocus();
+const pauseStatusBack = () => { if (G.status === PAUSE_TEXT) { G.status = "Listening"; paintCall(); } };
 function soundPaused(ctx, limit = SOUND_BACK_MS) { // limit: how long to wait for the phone (longer right after a tap, see soundRunning)
   if (G.soundPausedAt) return; G.soundPausedAt = Date.now(); if (typeof cutLineAt === "function") cutLineAt();
+  if (PAUSE_STATUS() && pauseInView()) { G.status = PAUSE_TEXT; paintCall(); act("step", `The screen says "${PAUSE_TEXT}"`); if (limit === SOUND_BACK_MS) limit = PAUSE_RESTART_MS; }
   const why = `Sound paused by the phone (${ctx.state}; app ${document.visibilityState}${document.hasFocus && !document.hasFocus() ? ", not in focus" : ""})`;
   vlog(why); netLog(why);
   const tick = setInterval(() => {
-    if (!G.live || G.ctx !== ctx) { clearInterval(tick); G.soundPausedAt = 0; return; }
+    if (!G.live || G.ctx !== ctx) { clearInterval(tick); G.soundPausedAt = 0; pauseStatusBack(); return; }
     if (!G.soundPausedAt) { clearInterval(tick); return; }
-    if (ctx.state === "running") { clearInterval(tick); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(1); G.soundPausedAt = 0; G.pauseBackAt = Date.now(); vlog("sound back after " + s + " s"); act("step", "Sound paused by the phone for " + s + " s, then came back"); if (typeof soundBack === "function") soundBack(); return; }
+    if (ctx.state === "running") { clearInterval(tick); pauseStatusBack(); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(1); G.soundPausedAt = 0; G.pauseBackAt = Date.now(); vlog("sound back after " + s + " s"); act("step", "Sound paused by the phone for " + s + " s, then came back"); if (typeof soundBack === "function") soundBack(); return; }
     if (document.visibilityState === "visible") ctx.resume().catch(() => {});
     if (Date.now() - G.soundPausedAt > hiddenLimit(limit)) { clearInterval(tick); const s = ((Date.now() - G.soundPausedAt) / 1000).toFixed(0); G.soundPausedAt = 0;
-      if (audioRetry(`after the sound stayed paused for ${s} s`)) return; /* one fresh start before giving up (Oct 28: the card came up after the unlock wait) */
+      if (audioRetry(`after the sound stayed paused for ${s} s`)) { setTimeout(pauseStatusBack, 1500); return; } /* one fresh start before giving up (Oct 28: the card came up after the unlock wait) */
       interrupted("audio " + ctx.state + ", sound didn't come back", "Your phone kept the sound paused after it came back."); }
   }, 500);
 }
