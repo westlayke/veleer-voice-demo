@@ -4,6 +4,15 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~3:45 AM ET: v1.6.8 commit 2 `__handedBack` on preview (5e07083, stamp Dec 19 3:14 AM ET) [kip-test]
+- Toggle `window.__handedBack = "on"` (off by default). `__fixSaid` stays off (parked). Live untouched (v1.6.6, 6c70065). Commit 3 (`__faqSay`) next after your go.
+- Rule (voiceline.js `handedBack`, called by reconnect before resetLine; not on a phone lock): in None, a line handed to Ara whose say-check is still open (handedNow, within 10 s) and that she hasn't started becomes the reconnect's pending line, like forceTick does for scripted lines. The new line says "Sorry, I lost you for a moment." + that line (e.g. "Task added for Ruth...") with its own follow-on, instead of the saved task's read-back. Log row: "The line dropped before Ara said the line handed to her: it is said on the new line (...)".
+- Review fixes: not on a lock; a line she had started isn't said twice; the follow-on is kept; no double "Sorry".
+- Check 45-v168b.js; 78/78 affected checks. Lines 7841 -> 7848, flags 242 -> 242.
+- A/B scenario (None, Careful, 3 OFF vs 3 ON): add a task for any contact, let the read-back play, and right before saying "Yes." run in the console:
+  `const t = setInterval(() => { if (G.handed && Date.now() - G.handed.at < 400 && !/Yes to save/.test(G.handed.text)) { clearInterval(t); G.ws.close(); } }, 20);`
+  It closes the line within 0.4 s of the save line being handed, before Ara starts it. Pass = task saved once; after "Sorry, I lost you for a moment." Ara says the save line ("Task added for ..."), never "Yes to save, or no to change something?". A trial where Ara had already started the save line (no "line dropped before Ara said" row with the toggle on) is invalid.
+
 ## Dec 19, ~2:35 AM ET: v1.6.8 commit 1 `__fixSaid` on preview (c916158) [kip-test]
 - Toggle `window.__fixSaid = "on"` (off by default). Live untouched (v1.6.6, 6c70065). Commits 2 (`__handedBack`) and 3 (`__faqSay`) held until this clears A/B.
 - Rule (shared, voiceforms.js `fixSaid`, every form): at "Save it, or add the optional details first?" (and during an optional question when Ara's value doesn't answer it, or the question is free text), a correction (turns.js CORRECT_RE: "I meant", "change the X to", "make it"...) whose value fits exactly one filled field (capacity, entity, select, money, date) puts it on the form and the open question is asked again ("Rating B is on the form. That's everything... Save it, or add the optional details first?"). No new app lines.
