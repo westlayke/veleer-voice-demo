@@ -4,6 +4,47 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~12:35 PM ET: A `__micRecover` design sketch (NOT built; Kay's choices of 10:41 AM applied)
+
+### Today (voice.js:704-725, micEnded / micLetGo)
+- iOS fires `track.onended` -> micEnded. If the page hides within 1.5 s (MIC_LOCK_GRACE_MS) it counts as a lock (restarted at the unlock).
+- Otherwise micLetGo() restarts once, but only when the mic was started afresh under 30 s ago (MIC_FRESH_MS) and the officer hasn't spoken since. Every other "mic ended" goes straight to `interrupted("mic ended")`: the call ends and the Carry on card shows, silent, with no try.
+- Jacqueline 20:29:31.7 Dec 18 was 41.6 s after the restart -> card at once. Her phone restarted sound+mic without a tap twice in those 2 minutes.
+
+### Design (shared, voice.js micEnded + voiceline.js; one toggle `window.__micRecover`, off by default)
+1. **micEnded, toggle on, not a lock:** if `micInView()` (visible, focused, sound not paused), call `micRecover("mic ended")`, whatever MIC_FRESH_MS or lastHeard say. micLetGo stays for the toggle off.
+2. **micRecover(why), one episode = until a fresh mic has lived 20 s:**
+   - try 1 at once: screen status MIC_STATUS ("Mic reconnecting…") + the existing MIC_LINE recording when the sound runs (no new line); then `restartAudio(why)`.
+   - ok -> log "The mic came back without a tap (try n)", status back to Listening; the fresh track keeps the usual onended/onmute watch.
+   - not ok, or the fresh track ends again within 20 s -> try 2 after 2 s.
+   - After 2 failed tries -> fallback.
+3. **Fallback (Kay's choice 1):** `cue("down")` (the existing three-note tone, played on the call's sound before it closes, as voiceUnavailable does), then `interrupted("mic ended, 2 fresh starts failed", ...)` -> the usual Carry on card.
+4. **Not in view or no focus** (the iOS "Stop audio recording?" dialog, where her tap is the fix; another app over it): no restart. The tone if the sound runs, then the card, as today.
+5. **A real phone call or Siri holding the mic:** getUserMedia rejects or the new track comes back muted/ended -> counts as a failed try. Two tries cost about 2-4 s before the card. The existing 45 s muted rule still covers a track that stays muted.
+6. **Counts:** at most 2 episodes per call (a third "mic ended" goes to the card), so a phone that keeps taking the mic can't loop.
+- New G flags: G.micRecover {n, at} (1, reset per call). No new spoken lines. Kay's choice 2 (pause wording) and 3 (2.5 s restart) belong to B `__pauseStatus`.
+
+### Checks (54/55 pattern)
+- Fake `track.onended` with the page visible + focused and the mic restarted 41 s earlier (Jacqueline's case).
+  - On: a restart is tried, no card.
+  - Off: the card at once, as before.
+- restartAudio stubbed to fail twice: 2 tries, then the tone + the card.
+- Page without focus: no restart, card.
+- A lock within 1.5 s: still the lock path.
+
+### Testing limit
+- Kip's browser harness can fake the events, but only a real iPhone shows whether iOS gives the mic back without a tap. Her trace says it does.
+- So: unit checks + harness smoke (free, no xAI spend), then 1-2 real iPhone calls with `__micRecover=on` when the balance is topped up (a Siri press mid-call is the easiest real "mic ended").
+
+## Dec 19 ~1:15 PM ET: __resumeSaved ON by default on preview (00a9343 [kip-test], "off" escape)
+
+- `RESUME_SAVED = () => window.__resumeSaved !== "off"`. Live untouched (v1.6.8).
+- The full suite flagged one older reconnect check (09, the 10:36 AM Oct 30 call), which led to two small guards:
+  - the saved resume stands down when Ara's last line already IS the save line (nothing stale);
+  - when the save came from the officer's yes (G.savedByWords), the ask and the note say "with their yes" / "The officer said yes and the app saved it". The tap wording you A/B'd is unchanged.
+- Check 09's reconnect-reason regex accepts the new reason; checks 53/54 test the default. Full preview in two halves: 180/180 + 179/180, and the one miss ("a slow reply gets a soft tick", timing on a loaded runner) passed alone. Lines 7911, flags 244.
+- Suggested verify when the balance allows: 1 call, pure defaults, the same tap-save + close script.
+
 ## Dec 19 ~12:10 PM ET: __resumeSaved v3 on preview (f73efa9 [kip-test], off by default)
 
 - **Always on:** saveAckCheck (voiceforms.js) also accepts the form's own saved verb, the last word of `ACTIONS[a.action].saved`'s first sentence: added, created, recorded, saved. So "Task added for Daniel Reyes..." counts as seeing the tapped save. A reply that ignores the save ("Go ahead and tap it.") still gets the correction.
