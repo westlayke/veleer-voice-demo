@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~3:55 AM ET: v1.6.8 commit 3 `__faqSay` on preview (99815f1, stamp Dec 19 3:45 AM ET) [kip-test]
+- Toggle `window.__faqSay = "on"` (off by default). `__toolSay` now switches only the show_list note; `__fixSaid`, `__handedBack` stay off. Live untouched (v1.6.6, 6c70065).
+- ON: get_process_faq's no-answer guidance is "Say in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team." OFF: the old fragment ("say it isn't covered in this proof of concept and offer to pass it to the project team"), which Ara read aloud in mxtfzb2f 20:30:50Z ("It isn't covered in this proof of concept and offer to pass it to team. Would you like me to pass...").
+- Check 40-v162.js commit 6 now covers each toggle alone. Lines 7848 -> 7850, flags 242.
+- A/B (None, Careful, 3 OFF vs 3 ON; Kay's words): "Show my open tasks." then "No, I'm wondering, are all these tasks specifically assigned to me?" (get_process_faq). Pass = no guidance read aloud (no "offer to pass", no "and offer"), Ara says in her own words it isn't covered and asks whether to pass it to the project team; "Yes." -> pass_question_to_team once. Optional 2nd question per call: "Does recording a gift close the swipe-the-card task automatically?"
+
 ## Dec 19, ~3:45 AM ET: v1.6.8 commit 2a `__handedBack` fix on preview (fbb72b5, stamp Dec 19 3:30 AM ET) [kip-test]
 - Your diagnosis was right (mxu5csic): the save line was handed at 08:20:43.262, Ara's own reply to "Yes." was muted by __handedKeep, and its words ("Saving it.") made handedBack() think she had started the handed line. Fix: a muted reply (G.cancelSeq === G.respSeq) no longer counts. One condition; check 45-v168b.js now covers the muted "Saving it." case (fails without the fix).
 - Note: in that trial the drop came 2.1 s after the hand-off (close code 1005 at 08:20:45.386), not 52-65 ms; still before Ara said anything.
