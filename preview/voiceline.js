@@ -512,6 +512,9 @@ function contextCheck(r) {
 // the last line before the drop (Ara's question, or the app's save line) as something for Ara to say herself: the person it names, and its question word for word
 function lastLineContext(line) { const w = typeof whereWeAre === "function" ? whereWeAre() : null, who = w && w.who && new RegExp("\\b" + w.who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(line) ? w.who : ""; return { kind: "last line", line, who, q: typeof lastQuestionOf === "function" ? lastQuestionOf(line) : line }; }
 // what the app asks after a drop with no form open: the question Ara had just asked and the officer hadn't answered, "say that again" when the officer had spoken last, else the open question
+/* __resumeSaved (Kay's OK via Kip, Dec 19 10:41 AM ET; off by default): Jacqueline Dec 18 f9f545d1-mxtfst04 tapped Save task, the line dropped before the
+   save line was said, and the reconnect had Ara say her old read-back "Yes to save, or no?" for a saved task. A save after Ara's last line resumes from it */
+const RESUME_SAVED = () => window.__resumeSaved === "on";
 function lastQuestion() {
   // her last line may itself be the app's reconnect line: a second drop with no word from the officer must not stack the sorry (Patient Pat on the real
   // line, Oct 29: five in a row)
@@ -520,6 +523,8 @@ function lastQuestion() {
   // Carverhill, 4:15 PM Oct 29: "Could you say that again?" after a statement sounded like a request to repeat the statement
   const statement = !asked && bot.length > 3 && bot.length <= 220 ? { line: `${bot} Then you started to say something. Can you repeat what you said?`, why: "the app says Ara's last line (a statement) again and asks for what the officer had started to say" } : { line: "Could you say that again?", why: "the app asks the officer to repeat what they said" };
   const cut = G.cutMidSpeech; G.cutMidSpeech = false;
+  if (RESUME_SAVED() && (typeof V === "undefined" || !V) && G.lastSaved && G.lastSaved.at > (G.lastBotAt || 0) && typeof whereWeAre === "function") { const w = whereWeAre();
+    if (w.kind === "saved") return { line: w.line, why: "a save landed after Ara's last line: where we were is the save and its next step, never her old line", where: w }; }
   if ((typeof V === "undefined" || !V) && G.staleRbAt && G.staleRbAt >= (G.lastBotAt || 0) - 60000 && /Yes to save, or no to change something\?\s*$/.test(bot)) return { line: G.savedByWordsLine || `It's saved. ${typeof NEXT_NO_Q === "string" ? NEXT_NO_Q : "What would you like to do?"}`, why: "that read-back's form was saved: the app says so instead of asking it again" }; /* 6:23 PM call, Oct 29 */
   if (G.spokeInGap || cut) return asked ? { line: `${bot} I didn't catch your answer.`, why: `the app says Ara's whole last line again and that the officer's answer was lost ${cut ? "(the line went while they were still talking)" : "while the line was down"}` } : statement;
   if (answered) { const heard = String(G.lastHeard.text || "").trim().replace(/[.!?]+$/, "");
