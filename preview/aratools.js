@@ -6,6 +6,9 @@ const TASK_COUNT = () => window.__taskCount === "on";
 const tasksAsked = (t) => { const m = String(t).toLowerCase().match(/\b(?:first|oldest|next|top|earliest)\s+(\d{1,2}|[a-z]+)\b(?!\s+(days?|weeks?|months?|people|persons?)\b)/); return m && !/^an?$/.test(m[1]) ? +m[1] || (Object.hasOwn(NUM_WORDS, m[1]) ? NUM_WORDS[m[1]] : 0) : 0; };
 /* window.__faqSay (v1.6.8 commit 3; ON by default since Kip's A/B PASS Dec 19 4:02 AM ET, 0/6 vs 2/6 leaks; "off" turns it off): the FAQ half of 6a on its own toggle (Kay, Jacqueline Dec 18 mxtfzb2f 20:30:50Z: Ara read
    "...and offer to pass it to team" aloud); __toolSay keeps only the show_list half */
+/* window.__refuseHanded = "on" (O1, off by default; Kip None Step 1, 361310a9-mxtojblw): a draft call on the old picture right after a save by words is
+   refused with the line just handed to Ara (handedReply, voiceforms.js), not "offer the form", so her reply is the save line, not "the form isn't open" */
+const REFUSE_HANDED = () => window.__refuseHanded === "on";
 const TOOL_SAY = () => window.__toolSay === "on", FAQ_SAY = () => window.__faqSay !== "off", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
 // the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
@@ -427,6 +430,8 @@ function draftTool(callId, name, data) {
   // a new form opens only when the officer asked for it, or said yes to Ara offering it (Carverhill, Oct 25: "always prompt me to go to the next step")
   if ((!V || V.action !== tool.action) && typeof formAskedFor === "function" && !formAskedFor(tool.action)) { const A0 = ACTIONS[tool.action];
     act("step", `${name} refused: the officer hasn't asked for the ${A0.title} form`);
+    if (REFUSE_HANDED() && typeof handedNow === "function" && handedNow()) { act("step", "The refusal carries the line just handed to Ara (it is still unsaid): her reply to it is that line");
+      handedReply(callId, { ok: false, opened: false, error: `No form is open: the app has just saved and closed it on the officer's word.`, next: "Say the app's line below, word for word; don't offer or open a form." }, "The form was just saved; don't offer or open a form. Wait for the officer."); return; }
     toolReply(callId, { ok: false, opened: false, error: `The officer hasn't asked for the ${A0.title} form, and a form opens only on their word. Offer it in one short question, for example "Next could be ${A0.title.toLowerCase()}. Want to do that now?", and call this tool only after they say yes. If they asked for something else, do that instead.` }); return; }
   if (data.contact_name && target.contact && unnamed(target.contact)) { act("step", `${name} refused: the officer hasn't named ${nameOf(target.contact)}`); toolReply(callId, { ok: false, error: unnamedError(target.contact) }); return; } // the name evidence guard, after the form-asked guard
   if (V && V.action === tool.action && ((V.target.contact || null) !== (target.contact || null) || (V.target.item || null) !== (target.item || null)) && settle()) return;
