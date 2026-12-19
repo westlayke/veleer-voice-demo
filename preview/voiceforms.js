@@ -361,6 +361,16 @@ function nudgeAra(g, why) {
   askReply(g); }
 // guidance with a check (Oct 31, the test of the middle path): the app tells Ara what to ask; if her reply doesn't ask it, one nudge, then the app waits
 // for the officer (formReask's 13 s backstop still stands). Cleared when the officer speaks again, or by the machine after its time limit (CHECK_RULES).
+/* window.__nudgeAsk = "on" (off by default; Kip's v1.6.7 distraction A/B, Dec 19: d_on4 9432a272-mxu1tm7z, d_on6 4406c2e3-mxu20ded, d_on7, d_off3): the nudge
+   asks only the question, never quoting her last reply; and a single question also counts as asked when her reply ends in a question in her own words
+   that names the same person and shares most of its content words */
+const NUDGE_ASK = () => window.__nudgeAsk === "on", NUDGE_STOP = /^(what|which|would|could|should|there|their|that|this|them|they|with|want|like|your|have|just|then|first|next)$/;
+const contentWords = (s) => sameWords(s).split(" ").filter(x => x.length > 3 && !NUDGE_STOP.test(x));
+function askedInOwnWords(bot, q) {
+  const b = new Set(contentWords(lastQuestionOf(bot))), k = contentWords(q), names = (String(q).match(/(?<=[a-z0-9,'’] )[A-Z][a-z]{2,}\b/g) || []).map(n => n.toLowerCase()); /* mid-sentence capitals: the person's name */
+  const shared = k.filter(x => b.has(x)).length;
+  const said = new Set(sameWords(lastQuestionOf(bot)).split(" "));
+  return names.every(n => said.has(n)) && shared >= 2 && shared / Math.min(k.length, b.size || 1) >= 0.5; }
 function sayWatch(q, guideText) { checkStart("sayWatch", { q, guide: guideText, heardN: G.heardN || 0, seq: G.respSeq || 0 }); }
 function sayCheck(r) {
   const w = checkNow("sayWatch"); if (!w || !G.live) return;
@@ -370,11 +380,12 @@ function sayCheck(r) {
      the tool's answer (Grant, Dec 3: "Capturing his excitement." with the draft call was nudged, the question came 2 s later and the
      unanswered nudge brought "Ara's taking a moment" and a second ask) */
   const asksQ = /\?\s*$/.test(w.q), single = asksQ && lastQuestionOf(w.q) === w.q.trim(); /* a single question is judged on the reply's last sentence; a line handed to Ara (the middle path: a statement, or sentences ending in a question) on the whole reply, as a scripted line said in her own words is (saidLine) */
-  if (single ? wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); if (w.tries > 1) dropAsk("Ara asked the question before the nudge's reply came: that request is dropped (no second ask)"); checkEnd("", "sayWatch"); return; }
+  if (single ? (wordOverlap(sameWords(lastQuestionOf(bot)), sameWords(w.q)) >= 0.6 || (NUDGE_ASK() && askedInOwnWords(bot, w.q))) && /\?\s*$/.test(bot) : saidLine(sameWords(bot), sameWords(w.q), w.q) && (!asksQ || /\?\s*$/.test(bot))) { act("step", `Ara asked the question herself${w.tries > 1 ? " after one nudge" : ""}: "${w.q}"`); if (w.tries > 1) dropAsk("Ara asked the question before the nudge's reply came: that request is dropped (no second ask)"); checkEnd("", "sayWatch"); return; }
   if ((G.respSeq || 0) <= w.seq || G.respTool) return;
   if (w.tries >= CHECK_RULES.sayWatch.asks) { act("step", `Ara's reply still didn't ask "${w.q}" after one nudge ("${bot.slice(0, 80)}"): waiting for the officer`); guardFired("Ara didn't ask the question after a nudge", `"${bot.slice(0, 80)}"`); checkEnd("", "sayWatch"); return; }
   w.tries++; smSend("CHECK_NUDGED"); G.retriedAt = Date.now(); G.heardSinceRetry = false; /* if Ara asks before the nudge's reply starts, that reply is cut as a doubled answer */ act("step", `Ara's reply didn't ask "${w.q}" ("${bot.slice(0, 80)}"): nudged once`); guardFired("Ara didn't ask the question she was given", `"${bot.slice(0, 80)}"`);
-  const g = `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askReply(g); }, 0);
+  const g = NUDGE_ASK() ? `Don't repeat, summarise or answer your last reply again. Ask only this, word for word, and nothing else: "${asksQ ? lastQuestionOf(w.q) : w.q}"` /* her reply quoted back made her answer it again (Kip, v1.6.7 A/B: d_on6 32 s repeat) */
+    : `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askReply(g); }, 0);
 }
 // the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,
 // which only took a yes after its own question, asked again)
