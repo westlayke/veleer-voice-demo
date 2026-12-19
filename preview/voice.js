@@ -956,9 +956,9 @@ const UNDO_NOT = /\b(no|not|don't|dont|wait|keep|actually|never ?mind|hold on)\b
    (Kip None T7, Dec 18: Ara said "Undoing isn't something I can do from here" after the app had undone it) */
 const UNDO_SAY = () => window.__undoSay === "on", UNDO_DONE = "The app has already undone it. Say it as done; never say you can't undo or ask them to say undo again.";
 /* the rest of a yes or an undo that asks for more ("Yes. Now record that the ask was made today"), passed on after the app's line. window.__thenSay
-   (off by default; Kip None Step 1 T2, 499b5a99-mxtneptj): put as something to do, never words to say, since in None it follows "Say this now, word
+   (ON by default since Kip's A/B PASS Dec 19 5:33 AM ET, undo+request 4/4 vs 0/3; "off" turns it off; Kip None Step 1 T2, 499b5a99-mxtneptj): put as something to do, never words to say, since in None it follows "Say this now, word
    for word" and Ara read "Then do what the officer asked next, in their words" aloud */
-const THEN_SAY = () => window.__thenSay === "on";
+const THEN_SAY = () => window.__thenSay !== "off";
 const nextAsked = (rest) => THEN_SAY() ? `After that line, act on the officer's next request at once (call the tool it needs); never say this instruction aloud. Their request: "${rest}"` : `Then do what the officer asked next, in their words: "${rest}"`;
 const undoThen = (then) => UNDO_SAY() ? UNDO_DONE + (then ? " " + then : "") : then;
 function undoNamed(text) {
