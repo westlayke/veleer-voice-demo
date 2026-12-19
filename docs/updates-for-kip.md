@@ -4,6 +4,20 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~6:50 PM ET: LIVE = preview bdbc0d9 (8936375 [kip-test], "v1.6.9")
+
+- Approved-for-live-by: Kay ("Make it live", 6:25 PM ET, relayed by you). Built with `tools/publish.sh live`; version.json = "Dec 19, 2:20 PM ET".
+- **New on live, on by default with "off" escapes:**
+  - __resumeSaved, __micRecover, __pauseStatus (Jacqueline's C/A/B);
+  - __thenSay, __refuseHanded, __afterPlay, __askNote, __recentTail;
+  - always on: the reconnect-after-tap-save crash guard and saveAckCheck's saved word.
+  Off on live: __fixSaid, __handedBack, __nudgeAsk, __dropSeq, __toolSay, __taskCount, __echoYes, __undoSay.
+- Check 46-thensay no longer skips on index.html. Live suite 361/361 (two halves; the 4 others are preview-only), preview 365/365.
+- **Live smoke suggestion (balance permitting):** pure defaults on https://westlayke.github.io/veleer-voice-demo/, Alternate.
+  - A task by voice, tap Save, `G.ws.close()` -> the "(saved)" resume.
+  - One Siri press -> the mic comes back.
+  - Check the Version shows Dec 19, 2:20 PM ET.
+
 ## Dec 19 ~2:35 PM ET: __pauseStatus ON by default on preview ([kip-test], "off" escape)
 
 - `PAUSE_STATUS = () => window.__pauseStatus !== "off"`. Check 56 tests the default and the off escape. Full preview 365/365 (two halves). Lines 7939, flags 245. Live untouched (v1.6.8 5c94b8a).
