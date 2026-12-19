@@ -4,6 +4,27 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~9:05 AM ET: plan (NOT built) for the None "request + resend both ignored" stalls: window.__ghostWait
+
+**D1, every "sent again once" row from Dec 18 22:00Z on (40 rows), by what came before:**
+- **sayCheck nudges (substantive question, hang-up question, "Contact saved..." line): 29 rows.** In all of them the nudge and its resend were ignored and the next words came 10-25 s later (the 13 s re-ask) or never (the call ended). All 29 are BEFORE 64209ad. Since 64209ad (12:58Z, `__afterPlay` + `__askNote` on by default) there have been **0** resend rows. So this group is the "request during playback" case `__afterPlay` already fixes. Nothing new to build for it; watch D1.
+- **None undo, after a collision-muted reply of Ara's own ("Undoing it. ..."): 10 rows (+1 kept-reply case).** The resend WORKED in 9 of 10 (her reply came 0.8-1.0 s after it). The one failure is cb98ee4a-mxu7fx9v, and it is the only one where her muted reply was long: "Undoing it. The app will take care of that and let us know what it did." (~77 characters, ~5 s of audio). All 9 successes had the short "...take care of that." / "...take it from here." (~45 characters, ~3 s). The request went 1.7 s after her reply started and the resend at 3.2 s, both before ~5 s of her audio would have ended. Her next words only came when the officer spoke, 9 s later.
+- **2 others** (f1f2768f talk-over, 47c96d6f kept reply) recovered within 2.1 s.
+
+**Cause (hypothesis, consistent with the Real Ara #106 finding):** the service ignores a `response.create` until the audio of its previous reply would have finished playing, even when the phone never played it. The app mutes or drops that reply (collision over the app's line, `muteResp`, `respDropped`), so `playingLeft()` is 0 and `__afterPlay` doesn't hold the request. The service still counts it.
+
+**Fix sketch behind `window.__ghostWait` (off by default), one shared place in voice.js and voiceline.js:**
+1. In voice.js's audio delta branch, a reply whose audio is dropped or muted (`respDropped()`, and the "over" buffer when overDecide drops it) adds its audio length to `G.ghostEnd` = that reply's `response.created` time + seconds of audio received (bytes / 48000 for 24 kHz 16-bit). This is a running total, nothing played.
+2. `ghostLeft() = max(0, G.ghostEnd - now)`. `askAfterPlay` holds on `max(playingLeft(), ghostLeft())` instead of `playingLeft()` alone. It uses the same hold, the same "officer spoke, drop it" rule, and the same log row with "(her muted reply's audio)" added.
+3. `resendIfIgnored` waits `max(RESEND_MS, ghostLeft() + 0.3 s)` instead of a fixed 1.5 s, so a resend never goes while the unplayed audio still runs.
+- Cleared on a new reply's `response.created` and on line drop / reconnect.
+- No new spoken lines, and no change for played replies.
+- Check 51-ghostwait.js: a muted reply with 5 s of audio, then a request at its done, is held about 5 s (ON) or sent at once (OFF); the resend timing follows the same rule; the officer speaking drops the held request.
+
+**A/B:** None T7 undo, 3 OFF vs 3 ON. Pass = no request + resend both ignored, and the undo line is heard within 2 s of her muted reply's audio ending. Note: only the long "...and let us know what it did." wording reproduces it (1 in 10 undos), so a trial counts only if the collision row shows a muted reply of more than ~4 s. If you'd rather not spend calls on a 1-in-10 case, the fallback picks are `promised()` curly apostrophes or the fixSaid gaps, as you said.
+
+**xAI docs to check:** whether `response.create` during an earlier response's audio is documented as ignored or queued, and whether `response.cancel` on a finished response shortens that window. If cancel does shorten it, the muted reply could be cancelled at once instead of waited out. That would be a different fix: the mute path today deliberately doesn't cancel (v1.6.4).
+
 ## Dec 19, ~8:35 AM ET: __dropSeq built on preview f8c58c6 [kip-test] (off by default)
 
 **D1 check first:** 19 "Ara's reply dropped" rows since Dec 15; 0 idle-timer rows since Dec 16. 2 of the 19 were followed by a silence: All T7 a7706a6c-mxrcv5nc (Dec 17 09:39:48Z) and c044c125-mxscva51 (Dec 18 02:20:17Z). In both, Ara's "Saving." reply had already finished (its response.done came) when the officer's "Save" dropped it, so the cancel got no second response.done; then "No reply started 4 s" and "No reply 8 s ... asked for one", and the next words came 9-10 s later ("It's already saved." in c044c125). That fits a stale mark eating Ara's next reply. The None "request + resend both ignored" traces (e.g. cb98ee4a-mxu7fx9v) are NOT this: no response.created came at all, and no drop row came before them.
