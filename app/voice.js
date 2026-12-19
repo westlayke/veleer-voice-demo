@@ -754,7 +754,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
   "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
-const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer"]; /* a new G timer goes here too */
+const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer", "unansweredT"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
 async function startCall(opening) {
@@ -952,6 +952,10 @@ const POLITE_LEAD = /^((please|okay|ok|um|uh|hey|ara|so|(can|could|would|will) y
 // the last save's contact is confirmed by the name, so it is undone at once within UNDO_MS (5 min); a bare "Undo." after UNDO_DIRECT_MS still
 // asks first (Carverhill, Dec 18 10:56 AM ET, via Kip)
 const UNDO_NOT = /\b(no|not|don't|dont|wait|keep|actually|never ?mind|hold on)\b/;
+/* window.__undoSay = "on" (preview A/B, v1.6.3, off by default): the reply after any undo the app carried out starts with UNDO_DONE
+   (Kip None T7, Dec 18: Ara said "Undoing isn't something I can do from here" after the app had undone it) */
+const UNDO_SAY = () => window.__undoSay === "on", UNDO_DONE = "The app has already undone it. Say it as done; never say you can't undo or ask them to say undo again.";
+const undoThen = (then) => UNDO_SAY() ? UNDO_DONE + (then ? " " + then : "") : then;
 function undoNamed(text) {
   const clause = turnText(String(text).split(/[.!?]|\b(?:so|because|and then)\b/i)[0]), t = clause.replace(POLITE_LEAD, ""), s = G.lastSave; /* the undo's own clause: "... so I can accept it" asks for more */
   if (V || !/^undo\b/.test(t) || UNDO_NOT.test(t) || !voiceSave(s) || !undoable(s)) return null;
@@ -966,7 +970,7 @@ function cmdOf(text) { /* which voice command the words are, if any */
 function undoThenRest(text) { const m = String(text).match(/^\s*([^.!?]+)[.!?]\s+(\S.*)$/); return m && cmdOf(m[1]) === "undo" ? m[2].trim() : ""; }
 function voiceCommand(text) {
   const named = undoNamed(text); if (named) { stopPlayback(); cutForAppLine(); vlog("voice command: undo (named)"); named.confirmed = true; const u = undoLastSave(named, true); act("step", `The officer asked to undo ${savedName(named)} by name: undone at once`);
-    forceSay(u.force.replace(/ What would you like to do\?$/, ""), `The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`, undefined, 0, true); return true; }
+    forceSay(u.force.replace(/ What would you like to do\?$/, ""), undoThen(`The undo is done. If the officer's words ask for more ("${String(text).trim()}"), do that now; otherwise ask what they'd like to do next. Never undo again.`), undefined, 0, true); return true; }
   const rest = undoThenRest(text), cmd = rest ? "undo" : cmdOf(text); if (!cmd) return false;
   const who = botName() + ": "; let say;
   if (cmd === "repeat") { const last = (G.recent || []).filter(l => l.startsWith(who)).slice(-1)[0]; if (!last) return false; watchOff("the officer asked for the line again"); say = { force: last.slice(who.length) }; }
@@ -975,7 +979,7 @@ function voiceCommand(text) {
   else if (cmd === "hfon" || cmd === "hfoff") { setHandsFree(cmd === "hfon"); say = null; }
   /* every save in the call, however it was made (Kip round 2, T7: "Undo" after a save that wasn't hands-free got "The app handles that one") */
   else if (cmd === "undo" && rest && !V && voiceSave(G.lastSave) && undoable(G.lastSave) && Date.now() - G.lastSave.at <= UNDO_DIRECT_MS) { const s = G.lastSave; undoLastSave(s, true);
-    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: `Then do what the officer asked next, in their words: "${rest}"` }; }
+    say = { force: `Undone: ${savedName(s)}. It's not saved.`, then: undoThen(`Then do what the officer asked next, in their words: "${rest}"`) }; }
   else if (cmd === "undo" && rest) return false; /* not undone at once: the whole sentence goes on as said */
   else if (cmd === "undo" && !(V && (V.history || []).length) && voiceSave(G.lastSave)) say = undoable(G.lastSave) ? undoLastSave(G.lastSave) : `The officer said "undo". The last save, ${savedName(G.lastSave)}, was more than 5 minutes ago, so it can't be undone by voice. Say that in one sentence: a saved record is changed on screen with Edit. Nothing else.`;
   else if (cmd === "putback") say = putBack(text);
@@ -1039,8 +1043,8 @@ function ask(request) {
   if (!G.live) { startCall(request ? `The officer opened the conversation from the app: ${request}` : null); return; }
   if (request) notice(`The officer tapped: ${request}`);
 }
-// does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double or a cancelled reply
-const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled";
+// does this reply of Ara's count for a check? Not a silent tool call, the app's own forced line, a dropped double, a cancelled reply or (__handedKeep) a muted one
+const replyCounts = (r) => !!(G.bot && G.bot.trim()) && !G.dropNext && replyFate() !== "over" && G.respForcedSeq !== G.respSeq && (r || {}).status !== "cancelled" && !(HANDED_KEEP() && G.cancelSeq === G.respSeq);
 // the officer's final words (turns.js decides which words are final): one log row and one pass of the turn chain per utterance. Returns whether
 // a command or answer of the app's took them.
 // A known person's first name heard with a different spelling ("Mae Ito" for Mei Ito, Kip round 3: the key terms don't change the service's spelling):
@@ -1075,6 +1079,7 @@ const noActiveReply = (e) => /no active response|response_cancel_not_active/i.te
 function onEvent(e) {
   const t = e.type || "";
   if (t === "response.created") { statReplyStart(); smSend("ARA_STARTED"); } else if (/audio\.delta$/.test(t)) { if (!araSounding()) smSend("ARA_SOUND"); } else if (t === "response.done") { statReplyDone(); smSend("ARA_DONE", { words: replyCounts(e.response) }); } /* words: replyCounts, as the app's own checks judge it */; /* the machine hears every reply, dropped ones too */
+  if (t === "response.done") G.doneAt = Date.now(); /* askReply resendIfIgnored */
   if (G.dropNext) { if (t === "response.done") { G.dropNext = false; G.bot = ""; flushQueued(); } if (/delta$/.test(t) || t === "response.done") return; } // the cut-off doubled reply: nothing of it is played or logged
   if (/audio\.delta$/.test(t)) G.spokeSince = Date.now();
   if (t === "input_audio_buffer.speech_started") { G.heardSinceRetry = true; G.speechSince = 0; G.dropIdle = 0; G.dropAuto = 0; G.dropEcho = 0; smSend("SPEECH_START");
@@ -1155,12 +1160,13 @@ function onEvent(e) {
     if (G.dropEcho) { const fresh = !req && !G.forced && Date.now() - G.dropEcho < ECHO_DROP_MS; G.dropEcho = 0; if (fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's reply to the repeated yes: dropped (the save already answered it)"); } echoReplay(); } /* echoYes (voiceforms.js): the cut part of the save line goes after it */
     if (G.dropAuto) { const fresh = Date.now() - G.dropAuto < SIDE_AUTO_DROP_MS; if (!req && fresh) { G.dropNext = true; send({ type: "response.cancel" }); G.cancelAt = Date.now(); act("step", "Ara's own reply to the side question: dropped, one guided reply answers it"); } if (!req || !fresh) G.dropAuto = 0; } /* M1 (sideThenReplay, None): an unrequested reply only */
     G.respSeq = (G.respSeq || 0) + 1;
+    if (G.muteAuto) { const due = !req && Date.now() - G.muteAuto < MUTE_AUTO_MS; G.muteAuto = 0; if (due) { muteResp("Ara's own reply to the officer's words is muted on the phone: the app's line goes to her after it"); clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, 6000); } } /* __handedKeep (turns.js cutForAppLine): the held request goes at its response.done */
     if (!req && !G.forced && typeof floorHeld === "function" && floorHeld()) { smSend("REPLY_FATE", { seq: G.respSeq, fate: "over" }); G.overBuf = []; /* held until its words decide: the app's own line (a late or sounded copy) plays from the start */ /* unasked, over the app's line: its sound is dropped; a tool call in it still gets its answer */
       act("step", `Collision: Ara started a reply of her own while the app's line held the floor: her sound is dropped (one voice at a time)`); }
     if (G.heldTurn && !req) dropReply("she started on unfinished words", true); /* turns.js holdUnfinished */
     G.respAudio = { itemId: null, t0: null, end: 0 };
     clearTimeout(G.askWatch);
-    clearTimeout(G.tickWatch);
+    clearTimeout(G.tickWatch); clearTimeout(G.unansweredT);
     G.askWatch = null;
     G.respAsked = G.asked;
     G.asked = false;
@@ -1268,6 +1274,8 @@ function araRunning() { smSend("ARA_REFUSED"); clearTimeout(G.qTimer); G.qTimer 
 function flushQueued() {
   clearTimeout(G.qTimer); G.qTimer = null;
   if (!G.qInstr && !G.qCreate && !G.qSess) return;
+  if (G.muteAuto && G.live) { const autoLeft = MUTE_AUTO_MS - (Date.now() - G.muteAuto); /* the service's own reply is still to start: the request waits for it (turns.js cutForAppLine) */
+    if (autoLeft > 0) { clearTimeout(G.qTimer); G.qTimer = setTimeout(flushQueued, autoLeft); return; } G.muteAuto = 0; }
   const left = playingLeft();
   if (left > 0 && G.live) { G.qTimer = setTimeout(flushQueued, Math.min(left * 1000 + 60, 1000)); return; }
   if (G.qSess) { G.qSess = false; if (G.live) sessUpdate(sessionCfg()); }

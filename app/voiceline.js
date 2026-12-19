@@ -631,6 +631,13 @@ const PAUSE_FRESH_MS = 30000, PAUSE_ASK_MS = 4000; /* a reply request within 30 
    "Ara's taking a moment" and no second ask follow */
 function dropAsk(line) {
   if (!G.asked) return; clearTimeout(G.askWatch); G.askWatch = null; clearTimeout(G.tickWatch); G.asked = false; act("step", line); }
+/* v1.6.6 (__handedKeep): the service ignores, with no error, a reply request that lands on the response.done of a plain reply of Ara's (Kip's v1.6.5
+   A/B, Dec 18: 6 of 6; the same request asked again later was answered): no reply started RESEND_MS after it, the same request goes once more */
+const RESEND_MS = 1500, ON_DONE_MS = 100;
+function resendIfIgnored(req) { const at = G.askedAt; clearTimeout(G.unansweredT); /* a reply starting or a new ask ends the wait (voice.js response.created, askReply) */
+  if (at - (G.doneAt || 0) > ON_DONE_MS || G.respTool) return; /* only a request sent on the done of a plain reply (no tool call): a slow start elsewhere is the 10 s re-ask's */
+  G.unansweredT = setTimeout(() => { if (!G.live || !G.asked || araBusy()) return; send(req);
+    act("step", `Reply request got no answer from the voice service in ${RESEND_MS / 1000} s (sent ${new Date(at).toISOString().slice(11, 23)}): sent again once`); }, RESEND_MS); }
 function askReply(guidance) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
   if (PROV().serial && replyBusy()) { // one at a time: held until the running reply is done
@@ -638,7 +645,9 @@ function askReply(guidance) {
     const again = () => { if (!G.live || !G.qCreate) return; if (replyBusy()) { G.qTimer = setTimeout(again, 200); return; } flushQueued(); }; G.qTimer = setTimeout(again, 200); /* waits for the first request to report started (or CREATE_WAIT_MS); zeroing G.createAt after 500 ms sent the second too soon and OpenAI refused it (Oct 27, 7:03 PM run) */
     vlog("reply request held: one at a time on " + PROV().name); return; }
   G.createAt = Date.now(); smSend("ARA_ASKED"); /* before the request goes: a test line answers it in the same instant */
-  send(G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" }); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
+  const req = G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" };
+  send(req); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
+  if (HANDED_KEEP()) resendIfIgnored(req);
   clearTimeout(G.askWatch); clearTimeout(G.tickWatch);
   G.askWatch = setTimeout(() => { G.askWatch = null; if (!G.live || !G.asked) return; G.asked = false; replyCheck({ status: "never started" }); }, ASK_AGAIN_MS);
   /* right after the phone locked or paused the sound, the voice service's line can be dead while it still looks open (Carverhill's 9:18 PM
