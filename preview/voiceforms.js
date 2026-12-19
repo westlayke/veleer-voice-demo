@@ -385,7 +385,7 @@ function sayCheck(r) {
   if (w.tries >= CHECK_RULES.sayWatch.asks) { act("step", `Ara's reply still didn't ask "${w.q}" after one nudge ("${bot.slice(0, 80)}"): waiting for the officer`); guardFired("Ara didn't ask the question after a nudge", `"${bot.slice(0, 80)}"`); checkEnd("", "sayWatch"); return; }
   w.tries++; smSend("CHECK_NUDGED"); G.retriedAt = Date.now(); G.heardSinceRetry = false; /* if Ara asks before the nudge's reply starts, that reply is cut as a doubled answer */ act("step", `Ara's reply didn't ask "${w.q}" ("${bot.slice(0, 80)}"): nudged once`); guardFired("Ara didn't ask the question she was given", `"${bot.slice(0, 80)}"`);
   const g = NUDGE_ASK() ? `Don't repeat, summarise or answer your last reply again. Ask only this, word for word, and nothing else: "${asksQ ? lastQuestionOf(w.q) : w.q}"` /* her reply quoted back made her answer it again (Kip, v1.6.7 A/B: d_on6 32 s repeat) */
-    : `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askReply(g); }, 0);
+    : `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askWithNote(g, asksQ ? lastQuestionOf(w.q) : w.q); }, 0);
 }
 // the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,
 // which only took a yes after its own question, asked again)

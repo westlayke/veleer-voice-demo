@@ -210,7 +210,8 @@ function formReask(since) {
   act("step", `Quiet for ${Math.round(since / 1000)} s with the ${ACTIONS[V.action].title} form open: Ara is asked to put the pending question again`);
   const heardQ = lastQuestionOf(String(G.lastBot || "")), herOwn = /\?\s*$/.test(heardQ) && heardQ.split(/\s+/).length >= 4 && (G.lastBotAt || 0) > ((G.lastHeard && G.lastHeard.at) || 0) && wordOverlap(sameWords(heardQ), sameWords(reaskQ(fp.ask))) < 0.6;
   if (herOwn) act("step", `The last question said was Ara's own ("${heardQ.slice(0, 80)}"), not the form's: that one is asked again`); /* Kip's None run, 9:06 PM: the answered substantive question came back */
-  askReply(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${herOwn ? heardQ : reaskQ(fp.ask)}" and nothing before or after it.`); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
+  const q = herOwn ? heardQ : reaskQ(fp.ask);
+  askWithNote(`The officer has been quiet for ${Math.round(since / 1000)} seconds and the "${ACTIONS[V.action].title}" form is still open. Ask exactly: "${q}" and nothing before or after it.`, q); /* the question only, never the line before it (Carverhill, Dec 16 2:14 PM ET: Kip heard every optional question twice) */
 }
 // The quiet hang-up (Carverhill, Oct 30: "at 20 seconds say 'should I hang up now, yes or no', and just before the hang-up have Ara say goodbye"):
 // after idleAskMs() of quiet Ara asks the hang-up question as a scripted line; a yes brings the goodbye, any other words keep the call going (speech_started calls
@@ -653,6 +654,15 @@ function askAfterPlay(guidance) { const left = playingLeft(); if (!AFTER_PLAY() 
   const n = G.heardN || 0, t0 = Date.now(); clearTimeout(G.playWait); act("step", `Reply request held until Ara's reply has finished playing (${left.toFixed(1)} s left)`);
   G.playWait = setTimeout(() => { if (!G.live) return; if ((G.heardN || 0) !== n || speechAt() > t0) { act("step", "The officer spoke before Ara's reply finished playing: the held reply request is dropped"); return; }
     if (playingLeft() > 0) { askAfterPlay(guidance); return; } askReply(guidance, true); }, left * 1000 + 60); return true; } /* still playing (more sound came): wait again */
+/* window.__askNote = "on" (off by default; Kip's __nudgeAsk A/B with __afterPlay, Dec 19 7:13 AM ET: a bare response.create left "What is Ask Planning?" as
+   the newest user item, so Ara answered it again): the say-check nudge and the 13 s re-ask first add a note to the conversation (appNote, user role: the
+   only message role xAI documents) that closes the earlier turn. The note goes in the same instant as its own request, never with another (a held request
+   the officer's words dropped leaves none) */
+const ASK_NOTE = () => window.__askNote === "on";
+let askNote = null; /* { note, guide }: sent just before the request whose guidance it came with */
+function askWithNote(guidance, q) {
+  if (ASK_NOTE()) askNote = { note: `(The app, not the officer; the officer didn't speak) Their earlier question is already answered; don't answer it again. Ask only this now: "${q}"`, guide: guidance };
+  askReply(guidance); }
 function askReply(guidance, held) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
   if (!held) { clearTimeout(G.playWait); if (askAfterPlay(guidance)) return; } /* a newer request replaces a held one */
@@ -662,6 +672,7 @@ function askReply(guidance, held) {
     vlog("reply request held: one at a time on " + PROV().name); return; }
   G.createAt = Date.now(); smSend("ARA_ASKED"); /* before the request goes: a test line answers it in the same instant */
   const req = G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" };
+  if (askNote) { if (askNote.guide === G.askGuide) appNote(askNote.note); askNote = null; }
   send(req); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
   if (HANDED_KEEP()) resendIfIgnored(req, held);
   clearTimeout(G.askWatch); clearTimeout(G.tickWatch);
