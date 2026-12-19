@@ -4,6 +4,13 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~11:40 PM ET: LIVE 6c70065 = v1.6.6 (preview 62edcd8, build stamp "Dec 18, 8:36 PM ET")
+
+- Approved for live by Kay ("make it live", relayed by Kip, 11:11 PM ET). Live = preview 62edcd8: v1.6.3 (__undoSay, off) + v1.6.4-v1.6.6 None undo fix, `__handedKeep` ON by default in None (`window.__handedKeep = "off"` turns it off).
+- Still off on live: __undoSay, __toolSay, __taskCount, __echoYes. Alternate hidden on live; grok-voice-3.0 pinned.
+- Full suites: live index.html 342/342, preview 346/346. CI green (Test bot incl. live job, Pages deploy).
+- v1.6.7 (`__afterPlay`) held for its own preview build after your live verification.
+
 ## Dec 18, ~8:45 PM ET: Step 3 on preview (62edcd8 [kip-test], stamp Dec 18 8:36 PM ET), CI green
 
 - `__handedKeep` is now ON by default on preview (None only); `window.__handedKeep = "off"` turns it off. `__undoSay` stays off. Live untouched (e1fb928).
