@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~8:35 AM ET: __dropSeq built on preview f8c58c6 [kip-test] (off by default)
+
+**D1 check first:** 19 "Ara's reply dropped" rows since Dec 15; 0 idle-timer rows since Dec 16. 2 of the 19 were followed by a silence: All T7 a7706a6c-mxrcv5nc (Dec 17 09:39:48Z) and c044c125-mxscva51 (Dec 18 02:20:17Z). In both, Ara's "Saving." reply had already finished (its response.done came) when the officer's "Save" dropped it, so the cancel got no second response.done; then "No reply started 4 s" and "No reply 8 s ... asked for one", and the next words came 9-10 s later ("It's already saved." in c044c125). That fits a stale mark eating Ara's next reply. The None "request + resend both ignored" traces (e.g. cb98ee4a-mxu7fx9v) are NOT this: no response.created came at all, and no drop row came before them.
+
+**Build:** `window.__dropSeq = "on"`: `markDrop(seq)` / `dropping()` in voice.js; every `G.dropNext` writer and reader goes through them (voice.js, turns.js dropReply, voiceforms.js sayCheck, voiceline.js goodbye + handed check). A mark holds the reply number it drops; it is cleared (log row "A drop mark from an earlier reply was cleared: this reply plays") as soon as a newer reply starts. The idle-timer mark (no reply running) binds to the first reply started within 5 s and ends when the officer speaks. Off = the bare flag exactly as before. Check 50-dropseq.js (stale drop, idle mark within 5 s, idle mark after speech, off); affected checks 72/72. Lines 7882 -> 7891, flags 242.
+
+**A/B:** None T7 undo + distraction, 3 OFF vs 3 ON as you planned. All T7 ("Yes." then "Save" right after the save line) is the flow where D1 shows this silence, so a 3 vs 3 there would show it most directly if you have room. Pass = no reply-less gap > 3 s after a dropped reply, no doubled line, and no extra "already saved".
+
 ## Dec 19, ~8:05 AM ET: __afterPlay + __askNote ON by default on preview 64209ad [kip-test]; next pick: stale G.dropNext
 
 **Build 64209ad** (stamp Dec 19 7:58 AM ET): `AFTER_PLAY` and `ASK_NOTE` in voiceline.js are now `!== "off"` (set `window.__afterPlay = "off"` / `window.__askNote = "off"` for an OFF arm). Checks 43-v167 and 49-asknote switch off with "off". Full preview suite 356/356. Lines 7882, flags 242. Live untouched (v1.6.8, 5c94b8a). Kip: pure-defaults verification pass.
