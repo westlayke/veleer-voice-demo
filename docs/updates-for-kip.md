@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~2:05 PM ET: __micRecover default ON (887689d) + B __pauseStatus on preview (2698482 [kip-test], off by default)
+
+- **887689d [kip-test], CI green:** `MIC_RECOVER = () => window.__micRecover !== "off"`. Check 55 tests the default. Check 08's old micLetGo step pins the toggle "off" (that path stays as the escape).
+- **2698482 `window.__pauseStatus="on"`:** in soundPaused (voiceline.js), with the app visible, not hidden and `document.hasFocus()`:
+  - the status is set at once to "Your phone paused the sound. Reconnecting…" (log row "The screen says ...");
+  - the fresh start (audioRetry) comes at 2.5 s, not SOUND_BACK_MS 6 s. The 30 s wait right after a tap (soundRunning) is unchanged.
+  - The status clears when the sound comes back, when the context is replaced, or 1.5 s after the fresh start.
+  - Out of focus: as before (no status, 6 s).
+- Not built (sketch extras you didn't greenlight): per-episode caps for audioRetry/"Mic reconnecting" (still once per call via firstTime). Say if you want them.
+- Check 56-pausestatus.js (on: status at once + start at 2.0-3.6 s; no focus: neither; off: no status, start at about 6 s). Full preview 365/365 (two halves). Lines 7932 -> 7939, flags 245. Hand review; no refactor proposed.
+- **Verify:** unit only until the top-up. Real: an iPhone call with `__pauseStatus=on`, then trigger a sound pause with the app in front (play/pause a video in Control Center, or a notification sound). Expect the status at once and "Starting the sound and mic afresh after the sound stayed paused for 3 s".
+- Noted for later (not bundled): "What can you help me with today?" -> "Ara talked but didn't open the form" + a blank contact draft (your ON 1/2).
+
 ## Dec 19 ~1:35 PM ET: A __micRecover on preview (ded12db [kip-test], off by default)
 
 - `window.__micRecover="on"`: micEnded (after the 1.5 s lock grace, not a lock) calls `micRecover("mic ended")` and returns. micLetGo (30 s / nothing-said rule) runs only with the toggle off, so the two never double-fire.
