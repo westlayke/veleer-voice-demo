@@ -649,7 +649,7 @@ function resendIfIgnored(req, held) { const at = G.askedAt; clearTimeout(G.unans
 /* v1.6.7, window.__afterPlay = "on" (preview A/B, off by default): the service ignores a reply request while its last reply is still playing (Real Ara #106,
    Dec 18: a nudge sent on a read-back's done, its 1.5 s resend and the 10 s re-ask all unanswered; xAI docs: wait for playback to finish before the next
    response.create). A request made while Ara's reply still plays on the phone waits for its end; the officer speaking in that time drops it */
-const AFTER_PLAY = () => window.__afterPlay === "on";
+const AFTER_PLAY = () => window.__afterPlay !== "off"; /* on by default (Kip pair A/B with __askNote, Dec 19 7:48 AM ET: 3/3 vs 0/3); "off" escape */
 function askAfterPlay(guidance) { const left = playingLeft(); if (!AFTER_PLAY() || !G.live || left <= 0) return false;
   const n = G.heardN || 0, t0 = Date.now(); clearTimeout(G.playWait); act("step", `Reply request held until Ara's reply has finished playing (${left.toFixed(1)} s left)`);
   G.playWait = setTimeout(() => { if (!G.live) return; if ((G.heardN || 0) !== n || speechAt() > t0) { act("step", "The officer spoke before Ara's reply finished playing: the held reply request is dropped"); return; }
@@ -658,7 +658,7 @@ function askAfterPlay(guidance) { const left = playingLeft(); if (!AFTER_PLAY() 
    the newest user item, so Ara answered it again): the say-check nudge and the 13 s re-ask first add a note to the conversation (appNote, user role: the
    only message role xAI documents) that closes the earlier turn. The note goes in the same instant as its own request, never with another (a held request
    the officer's words dropped leaves none) */
-const ASK_NOTE = () => window.__askNote === "on";
+const ASK_NOTE = () => window.__askNote !== "off"; /* on by default (same pair A/B); "off" escape */
 let askNote = null; /* { note, guide }: sent just before the request whose guidance it came with */
 function askWithNote(guidance, q) {
   if (ASK_NOTE()) askNote = { note: `(The app, not the officer; the officer didn't speak) Their earlier question is already answered; don't answer it again. Ask only this now: "${q}"`, guide: guidance };

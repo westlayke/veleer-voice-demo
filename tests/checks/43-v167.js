@@ -18,7 +18,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await p.fire([{ type: "response.created" }, audio, audio, audio, audio, audio, { type: "response.output_audio_transcript.delta", delta: "Sure, let's keep going." }, { type: "response.done", response: { status: "completed" } }]);
     await p.waitForTimeout(300); await p.evaluate(() => { window.__speech(true); window.__speech(false); }); await said(p, "Hold on a second."); await p.waitForTimeout(2600);
     ok((await nudges(p)) === 0 && /officer spoke before Ara's reply finished playing/.test(await p.log()), "toggle on: the held nudge went after the officer spoke: " + (await p.log()).slice(-600));
-    await p.evaluate(() => { checkEnd("", "sayWatch"); window.__afterPlay = ""; });
+    await p.evaluate(() => { checkEnd("", "sayWatch"); window.__afterPlay = "off"; });
     const off = await missedAsk(p, "What's Tom's address?");
     ok(off[0] === 1, "toggle off: the nudge didn't go at once as before: " + JSON.stringify(off));
     await p.evaluate(() => { window.__scripted = "all"; });

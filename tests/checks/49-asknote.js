@@ -14,7 +14,7 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
     await said(p, "Add a new contact, Tom Reed."); await ara(p, "show_contact_draft", { first: "Tom", last: "Reed" }); await p.waitForTimeout(300);
     const re = await reaskSeq(p); const log = await p.log();
     ok(/Ara is asked to put the pending question again/.test(log) && re.join() === "note,create", "toggle on, re-ask: " + re.join() + " " + log.slice(-300));
-    await p.evaluate(() => { window.__askNote = ""; });
+    await p.evaluate(() => { window.__askNote = "off"; });
     const off = await nudgeSeq(p, "What's Tom's mobile number?"), reOff = await reaskSeq(p);
     ok(off.join() === "create" && reOff.join() === "create", "toggle off changed: " + off.join() + " / " + reOff.join());
     await p.evaluate(() => { checkEnd("", "sayWatch"); window.__scripted = "all"; });
