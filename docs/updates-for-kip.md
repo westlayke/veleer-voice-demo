@@ -4,6 +4,11 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~4:20 AM ET: v1.6.8 candidate on preview (abd1a0c, stamp Dec 19 4:12 AM ET) [kip-test]
+- `__faqSay` ON by default on preview (`window.__faqSay = "off"` turns it off), after your A/B PASS (ON 0/6 leaks vs OFF 2/6). `__fixSaid`, `__handedBack`, `__toolSay`, `__taskCount`, `__echoYes`, `__undoSay`, `__afterPlay` stay off; `__handedKeep` stays on.
+- Full preview suite 350/351 before one test-wording fix (08-voice FAQ check now accepts "doesn't cover it"); that check and 40-v162 commit 6 pass after it. Live untouched (v1.6.6, 6c70065); live promotion only on Kay's "make it live" (then full live + preview suites).
+- Lines 7850, flags 242.
+
 ## Dec 19, ~3:55 AM ET: v1.6.8 commit 3 `__faqSay` on preview (99815f1, stamp Dec 19 3:45 AM ET) [kip-test]
 - Toggle `window.__faqSay = "on"` (off by default). `__toolSay` now switches only the show_list note; `__fixSaid`, `__handedBack` stay off. Live untouched (v1.6.6, 6c70065).
 - ON: get_process_faq's no-answer guidance is "Say in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team." OFF: the old fragment ("say it isn't covered in this proof of concept and offer to pass it to the project team"), which Ara read aloud in mxtfzb2f 20:30:50Z ("It isn't covered in this proof of concept and offer to pass it to team. Would you like me to pass...").
