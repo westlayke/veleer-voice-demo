@@ -69,15 +69,17 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
 
   test("v1.6.2 commit 6 (__toolSay, 6a): with the toggle on, a Cultivation \"ready\" list and an uncovered FAQ question give Ara spoken guidance, no note to read out; off, as before", async (p) => {
     await signIn(p); await live(p);
-    const run = async (on) => { await p.evaluate((on) => { window.__toolSay = on ? "on" : ""; }, on);
+    const run = async (on, fq) => { await p.evaluate(([on, fq]) => { window.__toolSay = on ? "on" : ""; window.__faqSay = fq ? "on" : ""; }, [on, fq]);
       const list = await ara(p, "show_list", { list: "opportunities", view: "open", stage: "Cultivation", ready: true });
       const faq = await ara(p, "get_process_faq", { question: "Does recording a gift close the swipe-the-card task automatically?" });
       return { list, faq }; };
-    const off = await run(false), on = await run(true);
+    const off = await run(false, false), on = await run(true, true), split = [await run(true, false), await run(false, true)]; /* v1.6.8 commit 3: the FAQ wording has its own toggle, __faqSay */
+    ok(/offer to pass/.test(split[0].faq.say) && !split[0].list.note, "__toolSay alone still changed the FAQ wording: " + split[0].faq.say);
+    ok(/in your own words/.test(split[1].faq.say) && /only applies to Qualification/.test(split[1].list.note || ""), "__faqSay alone didn't change only the FAQ wording: " + JSON.stringify(split[1]).slice(0, 300));
     ok(/only applies to Qualification/.test(off.list.note || "") && /offer to pass/.test(off.faq.say), "toggle off changed: " + JSON.stringify(off).slice(0, 300));
     ok(!on.list.note && /opportunities in Cultivation/.test(on.list.say) && /Don't mention readiness/.test(on.list.say), "list, toggle on: " + JSON.stringify(on.list).slice(0, 300));
     ok(/in your own words/.test(on.faq.say) && /ask whether they'd like you to pass/.test(on.faq.say) && !/offer to pass/.test(on.faq.say), "FAQ, toggle on: " + on.faq.say);
-    await p.evaluate(() => { window.__toolSay = ""; });
+    await p.evaluate(() => { window.__toolSay = ""; window.__faqSay = ""; });
   });
 
   test("v1.6.2 commit 7 (__taskCount, 6b): with the toggle on, \"tell me what the first three tasks are\" reads three, no menu; off, as before", async (p) => {
