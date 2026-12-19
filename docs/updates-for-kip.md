@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 18, ~8:45 PM ET: Step 3 on preview (62edcd8 [kip-test], stamp Dec 18 8:36 PM ET), CI green
+
+- `__handedKeep` is now ON by default on preview (None only); `window.__handedKeep = "off"` turns it off. `__undoSay` stays off. Live untouched (e1fb928).
+- Full unit suite: preview-flow.html 346/346; index.html 338/342 (the 4 = v1.6.3-v1.6.6 checks for features not on live).
+- Real Ara harness (a187db6): TOGGLES now takes name=off, e.g. `handedKeep=off` for an OFF arm; a plain name still turns a toggle on. Without this an OFF arm would silently run ON.
+- Lines 7803, flags 241 (unchanged).
+- v1.6.7 plan (no build): docs/plans/voice-fix-plan-v1.6.7-2026-12-18.md: reply requests wait until Ara's last reply has finished playing (askReply, behind window.__afterPlay, off by default).
+
 ## Dec 18, ~6:00 PM ET: v1.6.6 on preview (9f79fbf [kip-test]), CI green
 
 - `window.__handedKeep = "on"` (off by default, None only): a reply request sent on the response.done of a plain reply of Ara's (no tool call in it) that no reply follows in 1.5 s is sent again once (resendIfIgnored in askReply). D1 row: "Reply request got no answer from the voice service in 1.5 s (sent hh:mm:ss.mmm): sent again once". The v1.6.5 3 s row is gone.
