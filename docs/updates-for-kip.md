@@ -4,6 +4,12 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19, ~6:55 AM ET: `__nudgeAsk` on preview (6f36979, stamp Dec 19 6:44 AM ET) [kip-test]
+- Toggle `window.__nudgeAsk = "on"` (off by default). `__refuseHanded`, `__thenSay`, `__faqSay` stay on by default on preview; `__afterPlay` off. Live untouched (v1.6.8).
+- sayCheck only (voiceforms.js; ynCheck untouched): (1) nudge = "Don't repeat, summarise or answer your last reply again. Ask only this, word for word, and nothing else: \"<question>\"" (the handed line's last question, or the whole line if it isn't a question); no quote of her reply. (2) a single handed question also counts as asked when her reply ends in a question that names the same person (mid-sentence capitalised names) and shares >= 2 content words (4+ letters, minus a small stop list), at least half of the shorter side (askedInOwnWords). Log rows unchanged ("nudged once" / "Ara asked the question herself").
+- Check 48-nudgeask.js (judge cases: paraphrase with Tom = yes; "Anything else?" = no; wrong person = no; "What would you like to do?" vs "Do you want to do that now" = no). 35/35 affected. Lines 7860 -> 7871, flags 242.
+- A/B (None, Careful, `__afterPlay` off, 3 OFF vs 3 ON): your distraction script. Pass = no re-answered turn after a nudge, fewer "nudged once" rows on replies that already ended in the question in her words, and the handed question still asked.
+
 ## Dec 19, ~6:45 AM ET: `__refuseHanded` ON by default on preview (e7dedf7, stamp Dec 19 6:33 AM ET) [kip-test]
 - `window.__refuseHanded = "off"` turns it off. Preview defaults now: `__faqSay`, `__thenSay`, `__refuseHanded`, `__handedKeep` (None) on; `__fixSaid`, `__handedBack`, `__afterPlay`, `__toolSay`, `__taskCount`, `__echoYes`, `__undoSay` off. 38/38 affected checks. Lines 7860, flags 242. Live untouched (v1.6.8, 5c94b8a).
 
