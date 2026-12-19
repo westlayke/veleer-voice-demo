@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 19 ~1:35 PM ET: A __micRecover on preview (ded12db [kip-test], off by default)
+
+- `window.__micRecover="on"`: micEnded (after the 1.5 s lock grace, not a lock) calls `micRecover("mic ended")` and returns. micLetGo (30 s / nothing-said rule) runs only with the toggle off, so the two never double-fire.
+- **micRecover:**
+  - In view and focused (micInView): try 1 shows the "Mic reconnecting…" status and plays the existing MIC_LINE recording to its end, then runs `restartAudio`.
+  - A failed start, or a fresh mic that ends again within 20 s, is try 2 (2 s later). An episode ends once a fresh mic lives 20 s. Max 2 tries an episode, 2 episodes a call.
+  - Then `cue("down")` (if the sound runs), and 0.7 s later `interrupted(...)` -> the Carry on card.
+  - No focus or not in view (the iOS "Stop audio recording?" dialog): tone + card, with no try.
+- New flag G.micRecover (per call). No new spoken lines.
+- Check 55-micrecover.js, 4 tests: on (restart, try 2 in the same episode, card after 2 that didn't hold); both starts fail; no focus; lock + off unchanged. Full preview 364/364 (two halves). Lines 7911 -> 7932, flags 244 -> 245. Hand review; no refactor proposed.
+- **Verify:** unit checks only for now (no xAI spend). Real test when the balance is topped up: an iPhone call with `__micRecover=on`, then press Siri mid-call (or start a voice memo) and come back. Expect "The mic came back without a tap" or the tone + card, with no instant card.
+- Earlier: 00a9343 (__resumeSaved default ON) CI green.
+
 ## Dec 19 ~12:35 PM ET: A `__micRecover` design sketch (NOT built; Kay's choices of 10:41 AM applied)
 
 ### Today (voice.js:704-725, micEnded / micLetGo)
