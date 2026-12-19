@@ -390,6 +390,13 @@ const downSince = () => Date.now() - (G.lastMsg || G.heardAt || G.t0 || Date.now
 function checkStart(kind, data) { const was = checkNow(); if (was) vlog(`check ${was.kind} ended: ${kind} started`);
   const c = Object.assign({ at: Date.now(), tries: 1 }, data || {}, { kind }); smSend("CHECK_START", { kind, data: c, form: formNow() }); return c; }
 function checkEnd(why, kind) { const c = checkNow(); if (!c || (kind && c.kind !== kind)) return; if (why) vlog(`check ${c.kind} ended: ${why}`); smSend("CHECK_END"); }
+/* v1.6.8 commit 2 (Kay, Jacqueline Dec 18, mxtfst04 20:28:51-20:29:02Z): in None the save line is handed to Ara, not forced, so a drop before she says
+   it lost it and the reconnect said the saved task's read-back again. Behind window.__handedBack (off): a handed line still unsaid when the line drops
+   (handedNow, voiceforms.js) is the line the old line never started (as forceTick does for a scripted one), said on the new line */
+const HANDED_BACK = () => window.__handedBack === "on";
+function handedBack() { /* a drop (not a lock), before LINE_DROP ends the say-check; only a line Ara hasn't started: one she was saying isn't said twice */
+  const h = HANDED_BACK() && !G.pendingForce && typeof handedNow === "function" && handedNow(); if (!h || (G.respSeq > h.seq && G.cancelSeq !== G.respSeq && String(G.bot || "").trim())) return; /* her own muted reply ("Saving it.", __handedKeep) is not the line */
+  G.pendingForce = h.q.replace(BACK_RE, ""); act("step", `The line dropped before Ara said the line handed to her: it is said on the new line ("${G.pendingForce.slice(0, 80)}")`); }
 function resetLine() {
   smSend("LINE_DROP"); resetTurn(); G.retriedAt = 0; G.dropNext = false; G.cutQ = null; /* a cut question is re-put by the reconnect, not by the sound coming back */
   clearTimeout(G.qTimer); clearTimeout(G.askWatch); clearTimeout(G.tickWatch); clearInterval(G.netTick); stopPlayback();
@@ -404,7 +411,7 @@ async function reconnect(why) {
     sayLocal(DOWN_LINES[3], "last", namedText("last")); } /* Carverhill, Oct 29: tell them when it's the last try */ // 2 minutes since the voice service was last heard, however many tries (G.lastHeard: Oct 25 3:42 PM, a new line that didn't open in 10 s counted from the call's start and gave up after one try)
   G.drops++; G.status = "Reconnecting…"; G.createAt = 0; G.turnOpen = 0;
   if (officerSpeaking()) G.cutMidSpeech = true; /* the officer was mid-sentence when the line went: what was heard is a fragment, not their answer (real-line run, Oct 29: "You said: Record the") */
-  if (typeof rbLineCut === "function") rbLineCut("the line dropped"); resetLine(); paintCall();
+  if (typeof rbLineCut === "function") rbLineCut("the line dropped"); handedBack(); resetLine(); paintCall();
   if (typeof watchOff === "function") watchOff("a new line"); /* whatever the app asks on the new line is its first telling there */
   if (G.drops === 1) cue("drop");
   downStart();
@@ -431,11 +438,11 @@ async function openAgain(lock) {
   G.heardAt = G.lastMsg || G.heardAt || Date.now(); G.lastMsg = 0;
   // the app says where the form stands and, when a question is pending, asks it again itself as a scripted line; the context goes in Ara's instructions (Right now)
   openSocket(token, () => { const fp = typeof formPosition === "function" ? formPosition() : null;
-    const pf = G.pendingForce; G.pendingForce = null; /* a scripted line the old line never started (forceTick): said again on this one unless the form question covers it */
-    const back = lock ? "Line reopened" : "Reconnected", say = (line, why) => { G.justNow = { text: reconnectLine(lock, line) + (fp ? " " + fp.where : ""), at: Date.now() };
+    const pf = G.pendingForce; G.pendingForce = null; /* a scripted line the old line never started (forceTick), or a handed one Ara never said (__handedBack): said again on this one unless the form question covers it */
+    const back = lock ? "Line reopened" : "Reconnected", say = (line, why, then) => { G.justNow = { text: reconnectLine(lock, line) + (fp ? " " + fp.where : ""), at: Date.now() };
       act("step", `${back}: ${why}`);
       whenIdle("instr");
-      syncWait(() => forceSay(`${backLine(lock)} ${line}`)); }; /* the sorry line goes once the service has confirmed Ara's state for the new line (or after SYNC_RECEIPT_MS), so she has the picture before the officer answers (Carverhill, Oct 29) */
+      syncWait(() => forceSay(`${backLine(lock)} ${line}`, then)); }; /* the sorry line goes once the service has confirmed Ara's state for the new line (or after SYNC_RECEIPT_MS), so she has the picture before the officer answers (Carverhill, Oct 29) */
     if (fp && fp.ask) { if (fp.arm) fp.arm();
       // the line the old line never started ("Rating B is on the form. Save it, or...") is what the officer missed: it is said in full when it ends in the same
       // question, else its lead goes before the form's question. Ara says it, the app checks her reply (Carverhill, Oct 31 5:43 PM: "I don't want the app saying things")
@@ -445,7 +452,7 @@ async function openAgain(lock) {
       if (RECONNECT_BY() === "ara") { G.justNow = { text: reconnectLine(lock, "") + " " + fp.where, at: Date.now() }; act("step", `${back}: Ara is asked to say where we were herself (form${pf ? ", with the line the old line never played" : ""}); the app checks her reply`); whenIdle("instr");
         const w = lastLineContext(line); w.kind = "form"; syncWait(() => contextAsk("reconnect", w, lock)); }
       else say(line, `the app says where we are and asks the pending question itself (${fp.where})`); } /* "We're on the interaction report for Elon." first: the officer may have been away a while */
-    else if (pf) say(pf, "the app says the scripted line the old line never started");
+    else if (pf) { const then = HANDED_BACK() && G.handed && G.handed.text.replace(BACK_RE, "") === pf ? G.handed.then : undefined; say(pf, "the app says the scripted line the old line never started", then); } /* a handed line keeps its follow-on (__handedBack) */
     else { const q = lastQuestion();
       const w = q.where && q.where.kind !== "none" ? q.where : /last line again itself|last question again itself|form was saved/.test(q.why) ? lastLineContext(q.line) : null; /* her last line, or the app's own save line, is said by Ara too (real-Ara and Patient Pat drops after a save, Oct 30: every one took the app's path) */
       if (w && RECONNECT_BY() === "ara") { G.justNow = { text: reconnectLine(lock, ""), at: Date.now() }; act("step", `${back}: Ara is asked to say where we were herself (${w.kind}); the app checks her reply`); whenIdle("instr"); syncWait(() => contextAsk("reconnect", w, lock)); } /* Ara composes it from "Where we are" in her instructions; the app's line is the floor after CONTEXT_ASKS misses */
@@ -634,12 +641,21 @@ function dropAsk(line) {
 /* v1.6.6 (__handedKeep): the service ignores, with no error, a reply request that lands on the response.done of a plain reply of Ara's (Kip's v1.6.5
    A/B, Dec 18: 6 of 6; the same request asked again later was answered): no reply started RESEND_MS after it, the same request goes once more */
 const RESEND_MS = 1500, ON_DONE_MS = 100;
-function resendIfIgnored(req) { const at = G.askedAt; clearTimeout(G.unansweredT); /* a reply starting or a new ask ends the wait (voice.js response.created, askReply) */
-  if (at - (G.doneAt || 0) > ON_DONE_MS || G.respTool) return; /* only a request sent on the done of a plain reply (no tool call): a slow start elsewhere is the 10 s re-ask's */
+function resendIfIgnored(req, held) { const at = G.askedAt; clearTimeout(G.unansweredT); /* a reply starting or a new ask ends the wait (voice.js response.created, askReply) */
+  if ((!held && at - (G.doneAt || 0) > ON_DONE_MS) || G.respTool) return; /* only a request sent on the done of a plain reply (no tool call), or at the end of its playback (held): a slow start elsewhere is the 10 s re-ask's */
   G.unansweredT = setTimeout(() => { if (!G.live || !G.asked || araBusy()) return; send(req);
     act("step", `Reply request got no answer from the voice service in ${RESEND_MS / 1000} s (sent ${new Date(at).toISOString().slice(11, 23)}): sent again once`); }, RESEND_MS); }
-function askReply(guidance) {
+/* v1.6.7, window.__afterPlay = "on" (preview A/B, off by default): the service ignores a reply request while its last reply is still playing (Real Ara #106,
+   Dec 18: a nudge sent on a read-back's done, its 1.5 s resend and the 10 s re-ask all unanswered; xAI docs: wait for playback to finish before the next
+   response.create). A request made while Ara's reply still plays on the phone waits for its end; the officer speaking in that time drops it */
+const AFTER_PLAY = () => window.__afterPlay === "on";
+function askAfterPlay(guidance) { const left = playingLeft(); if (!AFTER_PLAY() || !G.live || left <= 0) return false;
+  const n = G.heardN || 0, t0 = Date.now(); clearTimeout(G.playWait); act("step", `Reply request held until Ara's reply has finished playing (${left.toFixed(1)} s left)`);
+  G.playWait = setTimeout(() => { if (!G.live) return; if ((G.heardN || 0) !== n || speechAt() > t0) { act("step", "The officer spoke before Ara's reply finished playing: the held reply request is dropped"); return; }
+    if (playingLeft() > 0) { askAfterPlay(guidance); return; } askReply(guidance, true); }, left * 1000 + 60); return true; } /* still playing (more sound came): wait again */
+function askReply(guidance, held) {
   if (guidance !== undefined) G.askGuide = guidance; // the same guidance goes again if the app has to ask twice
+  if (!held) { clearTimeout(G.playWait); if (askAfterPlay(guidance)) return; } /* a newer request replaces a held one */
   if (PROV().serial && replyBusy()) { // one at a time: held until the running reply is done
     G.qCreate = true; if (!G.qGuide && G.askGuide) G.qGuide = G.askGuide; clearTimeout(G.qTimer);
     const again = () => { if (!G.live || !G.qCreate) return; if (replyBusy()) { G.qTimer = setTimeout(again, 200); return; } flushQueued(); }; G.qTimer = setTimeout(again, 200); /* waits for the first request to report started (or CREATE_WAIT_MS); zeroing G.createAt after 500 ms sent the second too soon and OpenAI refused it (Oct 27, 7:03 PM run) */
@@ -647,7 +663,7 @@ function askReply(guidance) {
   G.createAt = Date.now(); smSend("ARA_ASKED"); /* before the request goes: a test line answers it in the same instant */
   const req = G.askGuide ? { type: "response.create", response: { instructions: "App guidance for this reply only (never read it aloud): " + G.askGuide } } : { type: "response.create" };
   send(req); G.asked = true; G.askedAt = Date.now(); /* G.slowSaid is cleared when a reply starts, not on a re-ask: "Ara's taking a moment" once per wait, then "Still waiting on Ara" (Oct 28 4:41 PM call: it repeated every 9 s) */
-  if (HANDED_KEEP()) resendIfIgnored(req);
+  if (HANDED_KEEP()) resendIfIgnored(req, held);
   clearTimeout(G.askWatch); clearTimeout(G.tickWatch);
   G.askWatch = setTimeout(() => { G.askWatch = null; if (!G.live || !G.asked) return; G.asked = false; replyCheck({ status: "never started" }); }, ASK_AGAIN_MS);
   /* right after the phone locked or paused the sound, the voice service's line can be dead while it still looks open (Carverhill's 9:18 PM
@@ -795,7 +811,7 @@ function forceSay(text, then, fallback, waited = 0, keep = false) {
   if (text !== HANGUP_Q) cancelIdle(); /* the app's own line: the call is busy again */
   if (!waited && (SCRIPTED() === "none" || (!keep && SCRIPTED() === "fewer"))) { /* the middle path, or design 2 ("none": every line, the read-back and save line too): Ara says it, the app checks she did */
     const g = `Say this now, word for word, with nothing before or after it: "${text}"${then ? " " + then : ""}`;
-    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); G.handed = { text, at: Date.now() }; sayWatch(text, g); guide(g); return; }
+    act("step", `Handed to Ara to say herself (scripted lines: ${SCRIPTED() === "none" ? "none" : "read-back and save only"}): "${text.slice(0, 100)}"`); G.handed = { text, at: Date.now(), then }; sayWatch(text, g); guide(g); return; }
   if (!waited) { G.pendingForce = text; G.answeredAt = Date.now(); /* answeredAt: the officer's words up to now are answered by this line (turnAnswered) */
     /* a new scripted line stands the late-copy watch down: the watch goes by words, and the app can ask the same question again on purpose ($18 real-Ara
        run, Nov 1: "When is the planned ask date, and for how much?" asked after the entity answer was cut as a late copy of the resent line; 50 s of silence) */

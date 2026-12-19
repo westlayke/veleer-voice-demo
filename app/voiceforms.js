@@ -157,12 +157,41 @@ function saveOrOptAnswer(callId) {
   if (/^(no|nope|nah)$/.test(t) && !V.saveNowAsked) { V.saveNowAsked = true; act("step", "A bare no to the save-or-details question: Ara asks once whether to save now"); sayWatch(SAVE_NOW_Q, `Ask exactly: "${SAVE_NOW_Q}"`);
     toolReply(callId, { ok: false, error: `The officer's "no" doesn't say which. Ask exactly: "${SAVE_NOW_Q}" On yes call save_form; on no call optional_fields with step start.` }); return true; }
   return false; }
+/* v1.6.8 (Kay, Jacqueline Dec 18, mxtfst04): "No, I meant B as in boy." at the save-or-details question started the details and E was saved. Behind
+   window.__fixSaid (off): a correction (CORRECT_RE, turns.js) whose value one filled field of the open form takes (its own matcher) puts that value on the form,
+   and the open question is asked again; the same value changes nothing; a value two filled fields take changes nothing unless the officer names the field.
+   Read at the save-or-details question, and during an optional question when Ara's value doesn't answer it */
+const FIX_SAID = () => window.__fixSaid === "on",
+  FIX_VALUE = /\b(i meant|i mean|it should be|should be|it's|it is|make (it|that)|(change|set) (it|that|the [a-z ]{3,24}?) to)\b[\s,:]*(?<val>[^\s].*)$/;
+const FIX_CAP = (t) => /^(an? )?([a-e]|bee|be|see|sea|cee|dee|ee)$/.test(t) || (/\d/.test(t) && /\$|\d ?k\b|thousand|million/.test(t)) ? capFromWords(t.replace(/^an? /, "")) : null; /* "a gala" and a phone number are no rating */
+function fixSaid(callId, step, data) {
+  if (!FIX_SAID() || !(V.choice === "saveOrOpt" || (step === "answer" && V.opt && V.opt.cur)) || V.fixedN === (G.heardN || 0)) return false; /* each officer line once */
+  const line = officerLines(1)[0] || "", m = CORRECT_RE.test(turnText(line)) && line.match(FIX_VALUE); if (!m) return false;
+  const cur = V.choice !== "saveOrOpt" && optSteps().find(st => st.k === V.opt.cur), textQ = cur && cur.f && (!cur.f.type || ["area", "text"].includes(cur.f.type));
+  if (cur && !textQ && optParse(cur.k, data.value, cur) !== null) return false; /* an answer to the open question stays one */
+  const rest = spellPrep(m.groups.val.replace(/[,.!?;:]+/g, " ").replace(/\s+/g, " ").trim()).replace(/^(rating|capacity) /, ""), d = readDraft(), said = new Set(turnText(line).split(" "));
+  const fields = ACTIONS[V.action].fields.filter(f => !f.fixed), nameIt = (f) => fieldWords(f).some(w => said.has(w));
+  const fits = fields.filter(f => (f.k === "capacity" || f.k === "fund" || ["select", "money", "date"].includes(f.type)) && !optEmpty(d[f.k]))
+    .map(f => ({ k: f.k, f })).map(st => Object.assign(st, { v: st.k === "capacity" ? FIX_CAP(rest) : optParse(st.k, rest, st) })).filter(x => !optEmpty(x.v));
+  const named = fits.filter(x => nameIt(x.f)), otherNamed = fields.some(f => nameIt(f) && !named.some(x => x.k === f.k));
+  const pick = named.length === 1 ? named[0] : !otherNamed && fits.length === 1 ? fits[0] : null;
+  V.fixedN = G.heardN || 0;
+  if (!pick) { if (fits.length < 2) return false; /* nothing to correct here: the old rules read it */
+    act("step", `"${line}" could correct ${fits.map(x => x.k).join(" or ")}: no field changed, the open question asked again`); }
+  else { const same = String(d[pick.k]) === String(pick.v); if (!same) optSet(pick.k, pick.v);
+    const now = readDraft()[pick.k]; pick.v = now; /* prefill may set it back (a one-payment pledge's installments) */
+    act("step", same ? `"${line}": ${pick.k} is already ${now} on the form; nothing changed, the open question asked again` : `"${line}" corrects ${pick.k}: ${JSON.stringify(now)} on the form; the open question asked again`); }
+  const heard = !pick ? "" : pick.f.num ? "That's on the form." : optHeardLine(pick, pick.v);
+  if (cur) toolReply(callId, { ok: true, field: cur.k, ask_exactly: `${heard ? heard + " " : ""}${optQuestion(cur, optWho())}`, next: "After the officer answers, call optional_fields with step answer." });
+  else offerMore(callId, heard);
+  return true; }
 const OPT_MOVE_ON = "no|nope|nah|next|skip|pass|move on|moving on|nothing|none|no notes|leave it|not now|don't know|do not know|dunno|not sure|no idea|nothing to add|leave that|that's it|that is it|i'm not sure|not that i know",
   MOVE_ON_LEAD = new RegExp(`^(${OPT_MOVE_ON})\\b`, "i"), MOVE_ON_ALL = new RegExp(`^(${OPT_MOVE_ON})\\b([\\s,.!]+(${OPT_MOVE_ON}|thanks|thank you|that one|question|for now|please)\\b)*[\\s,.!]*$`, "i"); /* a text answer: move-on words only */
 function optStep(callId, data) {
   if (!V || !optSteps().length) { toolReply(callId, { ok: false, error: "No form with optional details is open. Open the form the officer asked for first, or ask what they'd like to do." }); return; }
   const step = data.step || "answer";
   const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (fixSaid(callId, step, data)) return;
   if (step === "start" && V.choice === "saveOrOpt" && saveOrOptAnswer(callId)) return;
   // the answer-taker's rules (Oct 31, the 2:50 PM call: a repeated "B" was saved as how we met). 1: a question that hasn't played yet has no answer.
   if ((step === "answer" || step === "skip") && ((G.forced && !G.forced.started) || G.pendingForce)) {
