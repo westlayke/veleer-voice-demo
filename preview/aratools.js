@@ -6,9 +6,9 @@ const TASK_COUNT = () => window.__taskCount === "on";
 const tasksAsked = (t) => { const m = String(t).toLowerCase().match(/\b(?:first|oldest|next|top|earliest)\s+(\d{1,2}|[a-z]+)\b(?!\s+(days?|weeks?|months?|people|persons?)\b)/); return m && !/^an?$/.test(m[1]) ? +m[1] || (Object.hasOwn(NUM_WORDS, m[1]) ? NUM_WORDS[m[1]] : 0) : 0; };
 /* window.__faqSay (v1.6.8 commit 3; ON by default since Kip's A/B PASS Dec 19 4:02 AM ET, 0/6 vs 2/6 leaks; "off" turns it off): the FAQ half of 6a on its own toggle (Kay, Jacqueline Dec 18 mxtfzb2f 20:30:50Z: Ara read
    "...and offer to pass it to team" aloud); __toolSay keeps only the show_list half */
-/* window.__refuseHanded = "on" (O1, off by default; Kip None Step 1, 361310a9-mxtojblw): a draft call on the old picture right after a save by words is
+/* window.__refuseHanded (O1; ON by default since Kip's A/B PASS Dec 19 6:32 AM ET, 3/3 vs 0/3; "off" turns it off; Kip None Step 1, 361310a9-mxtojblw): a draft call on the old picture right after a save by words is
    refused with the line just handed to Ara (handedReply, voiceforms.js), not "offer the form", so her reply is the save line, not "the form isn't open" */
-const REFUSE_HANDED = () => window.__refuseHanded === "on";
+const REFUSE_HANDED = () => window.__refuseHanded !== "off";
 const TOOL_SAY = () => window.__toolSay === "on", FAQ_SAY = () => window.__faqSay !== "off", NOT_COVERED_SAY = "in your own words that this proof of concept doesn't cover it, then ask whether they'd like you to pass the question to the project team.";
 // the officer's reply to "Is the next step X?" (V.nextConfirm): the confirmed step on a yes, null otherwise; any reply ends the question. One rule for the
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)

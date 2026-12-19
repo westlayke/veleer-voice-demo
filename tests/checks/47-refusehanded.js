@@ -14,12 +14,12 @@ module.exports = ({ test, ok, signIn, ara, said }) => {
 
   test("O1 (__refuseHanded on, None): a draft call refused right after a save by words carries the handed save line; off, \"offer the form\" as before", async (p) => {
     await p.evaluate(() => { window.__scripted = "none"; }).catch(() => {}); await signIn(p); await live(p);
-    await p.evaluate(() => { window.__scripted = "none"; window.__refuseHanded = "on"; });
+    await p.evaluate(() => { window.__scripted = "none"; window.__refuseHanded = ""; });
     const on = await saveThenStale(p, "Send Ruth the gala invitation");
     ok(on.sl && on.r.includes(on.sl.slice(0, 40)) && /app has just saved and closed it/.test(on.r) && !/Offer it in one short question/.test(on.r) && /refusal carries the line just handed/.test(await p.log()), "toggle on: " + JSON.stringify(on).slice(0, 800));
-    await p.evaluate(() => { window.__refuseHanded = ""; });
+    await p.evaluate(() => { window.__refuseHanded = "off"; });
     const off = await saveThenStale(p, "Call Ruth about the gala");
     ok(/Offer it in one short question/.test(off.r) && !off.r.includes((off.sl || "zzzz").slice(0, 40)), "toggle off changed: " + off.r.slice(0, 500));
-    await p.evaluate(() => { window.__scripted = "all"; });
+    await p.evaluate(() => { window.__scripted = "all"; window.__refuseHanded = ""; });
   });
 };
