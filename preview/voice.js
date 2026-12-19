@@ -1167,6 +1167,7 @@ function onEvent(e) {
     // the late answer to the first ask arrived after the app asked again: one of the two is extra (seen Oct 24: "Just to be sure..." said twice)
     G.retriedAt = 0; vlog("doubled reply: cancelled"); act("step", "Grok started a second answer to the same ask; cut it off"); send({ type: "response.cancel" }); markDrop(); if (CANCEL_V2()) G.cancelAt = Date.now(); return; } /* returns before respSeq moves on: this reply keeps the number */
   else if (t === "response.created") { const req = G.asked || G.createAt; G.createAt = 0;
+    if (G.reopenAt) { if (!req && !G.forced) act("step", `A reply started on the new line ${((Date.now() - G.reopenAt) / 1000).toFixed(1)} s after it opened, before the app asked anything (a replay of her last reply, or her own)`); G.reopenAt = 0; } /* __resumeSaved v2 diagnostic: tells a replay from her answer to the ask */
     G.slowSaid = false;
     if (G.dropIdle) { if (Date.now() - G.dropIdle < 5000 && !G.asked && !G.qCreate && !(CANCEL_V2() && appLinePending())) { markDrop((G.respSeq || 0) + 1); /* this reply's number, set below; M2: never the app's own line */
         send({ type: "response.cancel" }); if (CANCEL_V2()) G.cancelAt = Date.now();
@@ -1199,7 +1200,7 @@ function onEvent(e) {
       if (paused && !G.noSoundSaid) { G.noSoundSaid = true;
         act("step", `Ara's voice arrived but the phone played no sound (sound ${G.ctx ? G.ctx.state : "not started"})`); } }
     if (!paused) G.noSoundSaid = false; } }
-  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
+  else if (/audio_transcript\.delta$/.test(t) && e.delta) { G.bot += e.delta; overDecide(); const c = replyFate() !== "over" && G.caps && G.caps[G.caps.length - 1]; if (c) c.text += e.delta; capTick(); lateForcedCheck(); staleRbCheck(); resendCheck(); copyQuestionCheck(); roleCheck(); }
   else if (t === "response.done") { flushQueued(); setTimeout(() => { if (G.live && !G.sources.length) { G.status = "Listening"; paintCall(); } }, 300); }
   else if (t === "response.function_call_arguments.done" && (dropping() || (G.cancelToolsSeq && G.cancelToolsSeq === G.respSeq)) && !G.heldTurn) { G.handled.add(e.call_id); /* its output_item.done copy is skipped too */ act("step", `${e.name} ignored: it came in a reply the app dropped (nothing was done, no answer sent: an answer to a call in a cancelled reply is what the service refused with invalid_request_error)`); } /* the service's idle check-in opened the ask result form with no word from the officer (Kip round 3, 21:42) */
   else if (t === "response.function_call_arguments.done") { (G.callSeqs = G.callSeqs || {})[e.call_id] = G.respSeq; onTool(e.call_id, e.name, e.arguments); }

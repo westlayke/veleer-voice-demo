@@ -438,7 +438,7 @@ async function openAgain(lock) {
   if (G.spokeInGap) act("step", "The officer talked while the line was down: Ara will ask them to repeat it");
   G.heardAt = G.lastMsg || G.heardAt || Date.now(); G.lastMsg = 0;
   // the app says where the form stands and, when a question is pending, asks it again itself as a scripted line; the context goes in Ara's instructions (Right now)
-  openSocket(token, () => { const fp = typeof formPosition === "function" ? formPosition() : null;
+  openSocket(token, () => { G.reopenAt = Date.now(); const fp = typeof formPosition === "function" ? formPosition() : null;
     const pf = G.pendingForce; G.pendingForce = null; /* a scripted line the old line never started (forceTick), or a handed one Ara never said (__handedBack): said again on this one unless the form question covers it */
     const back = lock ? "Line reopened" : "Reconnected", say = (line, why, then) => { G.justNow = { text: reconnectLine(lock, line) + (fp ? " " + fp.where : ""), at: Date.now() };
       act("step", `${back}: ${why}`);
@@ -484,20 +484,22 @@ function pickArm(carry) {
   G.arm = S.settings.lastArm === "all" ? "none" : "all"; S.settings.lastArm = G.arm; S.settings.armN = (S.settings.armN || 0) + 1; save();
 }
 const armNote = () => window.__scripted ? " (test setting)" : scriptedPick() === "alternate" ? ` (alternate, call ${S.settings.armN || 1} on this phone)` : " (chosen)";
-function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
+function contextWatch(kind, w) { checkStart("ctxWatch", { what: kind, need: { who: w.who || "", q: w.q, saved: w.kind === "saved", rb: w.rb || "" }, seq: G.respSeq || 0, line: w.line, guide: w.guide }); } /* seq: the reply this was armed in (a tool call's) is not the answer */
 function contextAsk(kind, w, lock) {
-  const guide = `${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
+  const tapSaved = RESUME_SAVED() && w.kind === "saved" ? `The officer saved that form (by tapping Save) after your read-back: it is saved. Never read it back or ask to save it again. ` : "";
+  const guide = `${tapSaved}${lock ? `The officer switched away from the app or locked the phone for a moment and is back; the line didn't drop. Say exactly "${backLine(true)}" (never that the line dropped), then say` : "The line was down and is back. Say sorry in a few words, then say"} in one sentence where we were${w.who ? ` (name ${w.who})` : ""}: ${(w.q && w.line.endsWith(w.q) ? w.line.slice(0, -w.q.length) : w.line).trim().replace(/"/g, "'")} ${G.spokeInGap ? " Say too that you missed what they said while the line was down." : ""} Then ask this question word for word: "${w.q}". Never ask what they'd like to do or what's next; nothing else.`;
   contextWatch(kind, Object.assign({ guide }, w)); act("step", `Ara is asked to say where we were herself (${kind}, 1 of ${CONTEXT_ASKS})`); askReply(guide);
 }
 function contextCheck(r) {
   const c = checkNow("ctxWatch"); if (!c || !G.live) return;
-  if (r.status === "cancelled" || G.respForcedSeq === G.respSeq || dropping() || G.respSeq === c.seq) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
+  const stale = RESUME_SAVED() && c.need.saved && G.staleCut === G.respSeq; /* her reply repeated the saved form's read-back and was cut: judged (refused) below, then the retry */
+  if (!stale && (r.status === "cancelled" || G.respForcedSeq === G.respSeq || dropping() || G.respSeq === c.seq)) return; /* not replyCounts: a wordless reply (a refused tool call) is judged below */
   // Carverhill's 2:52 PM call (Oct 30): the service replayed save_form after the pickup, the guard refused it, and clearing the watch here let her "Tommy
   // Toyota is saved. What next?" through unchecked
   if (!G.bot) { if (G.respTool) { if (G.toolRefusedSeq === G.respSeq) act("step", "A tool call a guard refused while Ara was asked where we were: her words are still awaited"); else checkEnd("", "ctxWatch"); }
     return; } /* she opened something instead: not a context line, but she acted */
   const bot = G.bot.trim(), q = lastQuestionOf(bot), named = !c.need.who || new RegExp("\\b" + c.need.who.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(bot);
-  const asked = /\?\s*$/.test(bot) && wordOverlap(sameWords(q), sameWords(c.need.q)) >= 0.5, open = OPEN_Q.test(bot) && !OPEN_Q.test(c.need.q);
+  const asked = /\?\s*$/.test(bot) && (RESUME_SAVED() ? qMatch(q, c.need.q) && !(c.need.saved && (stale || RB_Q.test(bot))) : wordOverlap(sameWords(q), sameWords(c.need.q)) >= 0.5), open = OPEN_Q.test(bot) && !OPEN_Q.test(c.need.q);
   const secs = Math.round((Date.now() - c.at) / 100) / 10;
   if (named && asked && !open) { act("step", `Ara said where we were on try ${c.tries} (${secs} s after the first ask): "${bot.slice(0, 80)}"`); checkEnd("", "ctxWatch"); return; }
   const why = open ? "asked an open question" : !named ? `didn't name ${c.need.who}` : "didn't ask the pending question";
@@ -515,6 +517,13 @@ function lastLineContext(line) { const w = typeof whereWeAre === "function" ? wh
 /* __resumeSaved (Kay's OK via Kip, Dec 19 10:41 AM ET; off by default): Jacqueline Dec 18 f9f545d1-mxtfst04 tapped Save task, the line dropped before the
    save line was said, and the reconnect had Ara say her old read-back "Yes to save, or no?" for a saved task. A save after Ara's last line resumes from it */
 const RESUME_SAVED = () => window.__resumeSaved === "on";
+/* v2 (Kip's go Dec 19 11:18 AM ET, after the 0/2 vs 0/2 A/B: 6e32465d-mxum0qkb, 68aacd65-mxum53y1): her pending question is matched on content words
+   ("Yes to save, or no...?" passed "Do you want to do that now, yes or no?" on yes/or/no/to); a question with no content words falls back to all its words */
+function qMatch(q, need) { const a = contentWords(q).join(" "), b = contentWords(need).join(" "); /* contentWords (voiceforms.js): words over 3 letters, fillers out */ return a && b ? wordOverlap(a, b) >= 0.5 : wordOverlap(sameWords(q), sameWords(need)) >= 0.5; }
+/* on a reconnect after a save, a reply that starts with the saved form's read-back is cut at once (the officer would hear 7 s of a stale "Yes to save?") */
+function staleRbCheck() { const c = RESUME_SAVED() && checkNow("ctxWatch"); if (!c || !c.need.saved || !c.need.rb || G.staleCut === G.respSeq || G.respSeq === c.seq) return;
+  const said = sameWords(G.bot || ""); if (said.length < 25 || !lineStart(said, sameWords(c.need.rb))) return;
+  G.staleCut = G.respSeq; cancelReply("Ara started the saved form's read-back again after the reconnect: cut (the form is saved)"); }
 function lastQuestion() {
   // her last line may itself be the app's reconnect line: a second drop with no word from the officer must not stack the sorry (Patient Pat on the real
   // line, Oct 29: five in a row)
@@ -524,7 +533,7 @@ function lastQuestion() {
   const statement = !asked && bot.length > 3 && bot.length <= 220 ? { line: `${bot} Then you started to say something. Can you repeat what you said?`, why: "the app says Ara's last line (a statement) again and asks for what the officer had started to say" } : { line: "Could you say that again?", why: "the app asks the officer to repeat what they said" };
   const cut = G.cutMidSpeech; G.cutMidSpeech = false;
   if (RESUME_SAVED() && (typeof V === "undefined" || !V) && G.lastSaved && G.lastSaved.at > (G.lastBotAt || 0) && typeof whereWeAre === "function") { const w = whereWeAre();
-    if (w.kind === "saved") return { line: w.line, why: "a save landed after Ara's last line: where we were is the save and its next step, never her old line", where: w }; }
+    if (w.kind === "saved") return { line: w.line, why: "a save landed after Ara's last line: where we were is the save and its next step, never her old line", where: Object.assign({ rb: bot }, w) }; }
   if ((typeof V === "undefined" || !V) && G.staleRbAt && G.staleRbAt >= (G.lastBotAt || 0) - 60000 && /Yes to save, or no to change something\?\s*$/.test(bot)) return { line: G.savedByWordsLine || `It's saved. ${typeof NEXT_NO_Q === "string" ? NEXT_NO_Q : "What would you like to do?"}`, why: "that read-back's form was saved: the app says so instead of asking it again" }; /* 6:23 PM call, Oct 29 */
   if (G.spokeInGap || cut) return asked ? { line: `${bot} I didn't catch your answer.`, why: `the app says Ara's whole last line again and that the officer's answer was lost ${cut ? "(the line went while they were still talking)" : "while the line was down"}` } : statement;
   if (answered) { const heard = String(G.lastHeard.text || "").trim().replace(/[.!?]+$/, "");

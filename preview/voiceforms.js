@@ -682,7 +682,7 @@ function rbTalkOver() {
 /* the line dropped or the phone locked before the read-back played to its end (v1.5.1, Pat #50 1#1, 2#1: "Yes." saved an Interaction report whose
    read-back was cut 0.4 s in): as a talk-over, no yes counts until it is heard again; the whole read-back is said again, as how much was heard is unknown */
 function rbLineCut(why) {
-  const c = G.saveCheck; if (!c || !G.hands || c.cutAt) return;
+  const c = G.saveCheck; if (!c || !G.hands || c.cutAt || !V) return; /* the form was saved (a tap on Save) or closed: no read-back left to cut (Kip Dec 19 6e32465d-mxum0qkb: hfReadback threw on V null and the reconnect stopped before it began; the stall check reopened the line 18 s later) */
   const r = G.lastLine; if (r && RB_Q.test(r.line || r.text || "") && (r.heardN || 0) >= (c.n || 0) && !(playingLeft() > 0.25)) return; /* heard to its end */
   c.cutAt = Date.now(); c.replayAt = 0; c.sideAt = 0; c.overQ = 0; c.replay = readbackLine();
   act("step", `The read-back was cut off (${why}): nothing counts as a yes until it is heard again`);
