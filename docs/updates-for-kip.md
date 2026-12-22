@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 22 ~12:49 AM ET: "I'm not sure yet" is never a yes ([kip-test], preview only)
+
+- Approved by Kay, relayed by you, Dec 22. Live untouched. Your pass on 8545273: calls begun after this build loads are on the new code; this fix is the only difference in the app.
+- **Cause:** a yes word anywhere counted ("not **sure**", "not **correct**", "**right** now"), and so did any reply of four words or fewer with no plain no in it ("I'm undecided."). 24 of 29 unsure phrases read as a yes.
+- **Fix, one shared rule:** `unsure()` in validate.js, used by `hfYes`, `shortYes` (so `readTurn`, `appYes`, `turnYesNo`) and the yes/no fields in `optParse`. "Right now" is a time, not a yes.
+- **A real yes beside it still counts:** "I'm not sure why you're asking, but yes", "Yes, save it. I'm not sure why it asks twice."
+- **On by default;** `window.__unsure = "off"` reads as before, for A/B.
+- **At a read-back** an unsure reply leaves the form open; if Ara still calls save_form, she gets "Should I save it, or change something?".
+- **Evidence:** 0 of 29 unsure phrases read as a yes, 30 of 30 real yeses kept. Of 1,874 phrases in the test files, 5 read differently, none a real yes. New check 57 (5 checks): its four read-back checks fail with the fix disabled.
+- Lines 7956 -> 7970; distinct `G.` names 236 -> 236.
+- **Please try on a real call:** at "Yes to save, or no to change something?" say "I'm not sure yet", then "Yes, save it". Then the same with "That's not correct", and "Yeah, I'm not sure".
+- **Not changed:** "I'm not sure" to "Was it a substantive interaction?" is still read as a no, not asked again.
+
 ## Dec 21 ~9:57 PM ET: Record the ask shorter, and one next-step rule (preview only)
 
 - Approved by Carverhill in the Record the ask thread, Dec 21. Live untouched.

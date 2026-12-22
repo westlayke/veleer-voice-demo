@@ -53,7 +53,20 @@ const HF_NO = /^(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b|\b(don'
 // words ("looks good", "lock it in", "it was") (Oct 29 phrase-list review: a yes list always misses the next phrasing)
 const appYes = (text) => readTurn(text) === "yes"; /* the turn interpreter's yes (turns.js): one rule for every question */
 const turnText = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); /* lower case, letters only: the form every word list reads */
-const hfYes = (text) => { const t = turnText(text); return HF_YES.test(t) && !HF_NO.test(t); };
+/* a reply that says they aren't sure is never a yes, whatever yes word is in it: "I'm not sure yet", "That's not correct", "I don't know if I should save it"
+   (Dec 22: each saved at a read-back). A real yes beside it still counts: "I'm not sure why you're asking, but yes", "Yes, save it. I'm not sure why it asks twice".
+   window.__unsure = "off": as before */
+const UNSURE_OFF = () => window.__unsure === "off";
+const ADV = "((so|too|really|quite|entirely|totally|completely|fully|very|exactly|even|all that|a hundred percent|one hundred percent|percent) )*";
+const UNSURE_RE = new RegExp(`\\b(unsure|undecided|no idea|not ${ADV}(sure|certain|convinced|correct)|(isn't|aren't|ain't|wasn't) ${ADV}(sure|certain|correct)|(can't|cannot|can not) ${ADV}(be sure|decide)|(haven't|have not|not) ${ADV}decided|(don't|do not) ${ADV}know)\\b|^((well|um|uh) )*(maybe|perhaps)\\b`);
+const NOT_THINK = /\b(don't|do not) (really )?(think|believe)\b/, YES_FIRST = /^(yes|yeah|yep|yup|sure|ok|okay)\b/; /* "Yes, I don't think we need anything else" is a yes; "I don't think that's right" isn't */
+function unsure(t) { /* t: turnText */
+  if (UNSURE_OFF()) return false;
+  t = t.replace(/\bwhy not\b/g, ""); /* "Why not? Sure." */
+  const m = UNSURE_RE.exec(t) || (!YES_FIRST.test(t) && NOT_THINK.exec(t)); if (!m) return false;
+  const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
+  return !(/\b(yes|yeah|yep|yup)\b|\bbut (ok|okay|sure|save|go ahead|do it)\b/.test(after) || (YES_FIRST.test(before) && /\b(save|go ahead|do it)\b/.test(before))); }
+const hfYes = (text) => { const t = turnText(text); return HF_YES.test(UNSURE_OFF() ? t : t.replace(/\bright now\b/g, "now")) && !HF_NO.test(t) && !unsure(t); }; /* "right now" is a time, not a yes */
 const YES_WORDS = /\b(yes|yeah|yep|sure|ok|okay|fine|allowed|permitted|go ahead|of course|absolutely)\b/, NO_WORDS = /^(no|nope|nah|not)\b|\b(don't|do not|not ok|not okay|shouldn't|can't)\b/;
 // a reply that names a field of the open form ("The amount", "the date") is the officer saying what to change, never a yes (5:08 PM call, Oct 31:
 // "The amount" after "No, to change something" saved a $3 ask)

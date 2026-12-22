@@ -107,6 +107,7 @@ function shortYes(raw, t) {
   if (/^(do it|go for it|go ahead)( please| now)?$/.test(t)) return true; /* not the question words "do"/"go" */
   if (/\?\s*$/.test(String(raw)) || /^(are|is|do|did|does|can|could|would|will|should|have|has|hello|hey|hi|ara|actually)\b/.test(t) || HEARD_WORDS.test(String(raw))) return false;
   if (hfYes(t)) return true;
+  if (unsure(t)) return false; /* "I'm undecided.", "Maybe later.": short, not a no, and still no yes */
   if (namesField(t)) return false; /* "The amount": what to change, not a yes */
   if (FILLER_LEAD.test(t) || (!t.includes(" ") && !ONE_WORD_YES.test(t))) return false;
   if (CMD_LEAD.test(t)) return false; /* "Record Tom Reed's pledge." (4 words) saved the ask read-back as a yes (Kip None T9, Dec 17 10:46 UTC) */ /* "So", "Question", "Well, um" (Kip round 3, Dec 16: each taken as a yes over a read-back) */

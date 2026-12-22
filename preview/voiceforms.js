@@ -129,7 +129,7 @@ function optParse(k, raw, st) { // the officer's answer in their words -> the fi
     const ally = /\bally\b|do not solicit|don't ask|do not ask/.test(l) && !/\bnot (an )?ally\b/.test(l), dnc = /do not contact|don't contact|\bdnc\b/.test(l) && !/\bnot do not contact\b/.test(l);
     if (ally || dnc) return { ally, dnc }; return none ? { ally: false, dnc: false } : null; }
   if (k === "fund") return listTake("fund", t);
-  if (f.type === "bool") return NO_WORDS.test(l) ? false : YES_WORDS.test(l) ? true : null;
+  if (f.type === "bool") return NO_WORDS.test(l) ? false : YES_WORDS.test(l) && !unsure(turnText(l)) ? true : null;
   if (f.type === "money") return spokenAmount(t);
   if (f.type === "date") return normDate(t) || null;
   if (f.type === "select") { const o = (typeof f.opts === "function" ? f.opts(readDraft()) : f.opts || []).filter(Boolean); return listTake(k, t, o.length ? o : null); } /* lists.js: one matcher for every list */
