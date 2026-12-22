@@ -2,7 +2,7 @@
 module.exports = ({ test, ok, fresh, signIn, state, tab, ara, said, titleOf, PAGE, fs, path }) => {
 const OUTCOME = "What was the outcome: interested, continue cultivation; ask made; ask accepted; not now, revisit; not interested; or referred elsewhere?"; /* Ara asks it after the substantive question (Dec 12) */
 const giveOutcome = async (p, name, words = "Interested, continue cultivation") => { await p.says(OUTCOME); await said(p, words + "."); return ara(p, "show_interaction_draft", { contact_name: name, outcome: words }); };
-const FOLLOW_OWN = "What should the task be: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
+const NEXT_OWN = "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?"; /* the app's own question, the kinds of next step listed (Dec 12) */
 
 test("Ara: a new contact is asked for the email (required since Dec 12), then the capacity rating, then the mobile and the other optional details", async (p) => {
   await signIn(p);
@@ -153,7 +153,7 @@ test("Ara: an interaction report keeps only what the officer said (substantive, 
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", outcome: "Interested, continue cultivation", nextStep: "Follow up on Ken's interest in the North Dakota work", nextDue: "2026-11-01" });
   ok(r.still_needed && r.still_needed.some(x => /Next step/.test(x)), "after the officer's yes the next step wasn't asked for: " + JSON.stringify(r));
   // Carverhill's 9:14 AM call (Oct 29): the invented next step was dropped and the officer heard only "I didn't catch the next step from you", so the app now asks its own question in the same line
-  ok(/^I didn't catch the next step from you, so it's not on the form\. A substantive interaction needs a next step, which becomes a Task for you\. Do you want to set it now, yes or no\?$/.test(r.ask_exactly || "") && /The app asked whether to set the next step itself/.test(r.next || ""), "a dropped invented next step didn't get the app's own next-step question: " + JSON.stringify(r));
+  ok(/^I didn't catch the next step from you, so it's not on the form\. A substantive interaction needs a next step, which becomes a Task for you\. What's the next step: .*And when is it due\?$/.test(r.ask_exactly || "") && /The app asked for the next step itself/.test(r.next || ""), "a dropped invented next step didn't get the app's own next-step question: " + JSON.stringify(r));
   ok(/the app asks its own next-step question/.test(await p.evaluate(() => ACT.q.map(a => a.text).join(" | "))), "the app's next-step question wasn't logged");
   await said(p, "I'll give him a call next Tuesday.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", nextStep: "Call Ken", nextDue: "2026-10-27" });
@@ -209,8 +209,7 @@ test("Oct 25 call notes: a new form opens only on the officer's word, a repeated
   await said(p, "Yes, it was substantive.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
   r = await giveOutcome(p, "Ken Ito");
-  const need = (r.still_needed || []).find(x => /^Next step/.test(x)) || "";
-  ok(/becomes a Task for the officer/.test(need) && /ask 'Do you want to set it now, yes or no\?'/.test(need) && /on yes ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(need) && /listing those kinds is not suggesting: never pick one, a step or a date/.test(need) && !/follow-up call next week/.test(need), "the next-step prompt still suggests a step or doesn't explain it: " + need);
+  ok(/Ask exactly: "A substantive interaction needs a next step, which becomes a Task for you\. What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(r.status || "") && /Never suggest or pick a step or a date/.test(r.status), "the next-step question isn't explained and asked, or a step is suggested: " + JSON.stringify(r));
   // 1. the optional campaign question: a repeat of the entity answer after a drop is not a campaign answer
   await p.evaluate(() => { V = null; renderOverlay(); const c = S.contacts.find(x => x.first === "Ken"); c.capacity = "B"; S.opps = S.opps.filter(o => o.contactId !== c.id); save(); });
   await said(p, "Yes, create an opportunity for Ken.");
@@ -1392,7 +1391,7 @@ test("Carverhill's Ruth call (Oct 28): \"change the amount of the ask\" is the a
   r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", date: "2026-10-28", meetingType: "In person", response: "Accepted", agreedAmount: 75000, summary: "Ruth accepted the ask in person." });
   const d = await p.evaluate(() => V.data);
   ok(d.amount === 75000 && !d.agreedAmount, "the changed ask amount landed in Agreed instead of Amount asked: " + JSON.stringify({ amount: d.amount, agreedAmount: d.agreedAmount }));
-  ok(/\$75,000 is now the Amount asked/.test(r.status || ""), "Ara wasn't told the amount moved: " + JSON.stringify(r.status));
+  ok(/\$75,000 is now the Amount asked/.test(r.next || "") && /Follow up on agreed gift: \$75,000/.test(r.ask_exactly || ""), "Ara wasn't told the amount moved, or the suggested step has another amount: " + JSON.stringify(r));
   // a genuine counter figure stays an agreed amount
   await said(p, "Actually she countered at 50,000.");
   r = await ara(p, "show_ask_result_draft", { contact_name: "Ruth Abernathy", date: "2026-10-28", meetingType: "In person", response: "Countered", agreedAmount: 50000, summary: "Ruth countered." });
@@ -1411,7 +1410,7 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   await said(p, `Let's record the ask for ${name}. It was in person yesterday. He's going to think about it.`);
   let r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it." });
   const want = `Follow up with ${first} to get an answer on the ask`;
-  ok(r.field === "nextStep" && (r.ask_exactly || "").includes(`needs a follow-up task, which becomes a Task for you. I suggest "${want}", due in 14 days, on November 10. Shall I use that, yes or no?`) && /nextDue 2026-11-10/.test(r.next || ""), "the app didn't ask the follow-up question as a yes-or-no decision: " + JSON.stringify(r));
+  ok(r.field === "nextStep" && (r.ask_exactly || "").includes(`needs a next step, which becomes a Task for you. I suggest "${want}", due in 14 days, on November 10. Shall I use that, yes or no?`) && /nextDue 2026-11-10/.test(r.next || ""), "the app didn't ask the follow-up question as a yes-or-no decision: " + JSON.stringify(r));
   await said(p, "Use that."); /* Carverhill's 3:12 PM call (Oct 30): "Use that" looped three times, it wasn't in the yes words */
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He needs to talk to his wife about it.", nextStep: want, nextDue: "2026-11-10" });
   let d = await p.evaluate(() => V.data);
@@ -1420,7 +1419,7 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   await p.evaluate(() => { V = null; G.recent = []; G.hands = true; renderOverlay(); });
   await said(p, `Record the ask for ${name}, in person yesterday, awaiting his answer, he'll talk to his wife.`);
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "He'll talk to his wife." });
-  ok(r.field === "nextStep" && /needs a follow-up task, which becomes a Task for you\. I suggest "Follow up with \w+ to get an answer on the ask", due in 14 days, on November 10\. Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "hands-free didn't ask with the suggestion: " + JSON.stringify(r));
+  ok(r.field === "nextStep" && /needs a next step, which becomes a Task for you\. I suggest "Follow up with \w+ to get an answer on the ask", due in 14 days, on November 10\. Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "hands-free didn't ask with the suggestion: " + JSON.stringify(r));
   await said(p, "Sounds fine.");
   r = await ara(p, "save_form", { confirmed: false });
   d = await p.evaluate(() => V.data);
@@ -1432,7 +1431,7 @@ test("Awaiting answer (Oct 28): Ara explains the follow-up task is required and 
   ok(/Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "the suggestion wasn't asked again on a new form: " + JSON.stringify(r));
   await said(p, "No.");
   r = await ara(p, "save_form", { confirmed: false });
-  ok(r.ask_exactly === FOLLOW_OWN && await p.evaluate(() => V.askedFollow === "own" && formPosition().ask === FOLLOW_OWN_Q), "a no to the suggestion didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedFollow, formPosition().ask])]));
+  ok(r.ask_exactly === NEXT_OWN && await p.evaluate(() => V.nextQ.at === "own" && formPosition().ask === NEXT_OWN_Q), "a no to the suggestion didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.nextQ, formPosition().ask])]));
   await said(p, "Call him Tuesday about the ask, due November third.");
   r = await ara(p, "show_ask_result_draft", { contact_name: name, date: "2026-10-27", meetingType: "In person", response: "Awaiting", summary: "Awaiting.", nextStep: "Call him Tuesday about the ask", nextDue: "2026-11-03" });
   d = await p.evaluate(() => V.data);

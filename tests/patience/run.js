@@ -179,7 +179,6 @@ const BOOK = [
   { q: /substantive interaction, one that (moved|advanced)/i, /* the wording since Dec 12 */ say: "Yes, it was.", tool: (line, ctx) => forForm(ctx, { substantive: true }) },
   { q: /What was the outcome/i, say: "He's interested, continue cultivation.", tool: (line, ctx) => forForm(ctx, { outcome: "Interested, continue cultivation" }) }, /* required since Dec 12 */
   { q: /What's the next step(, and|:)/i, say: "Call him on Friday about the donation.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the donation", nextDue: F }) },
-  { q: /set it now, yes or no\?/i, say: "Yes." }, /* the next-step question for a substantive interaction (the app then asks what and when) */
   { q: /next step/i, say: "Yes. Call him on Friday about the donation.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the donation", nextDue: F }) },
   { q: /What should the task (say|be)/i, say: "Call Jordan about the ask, due Friday.", tool: (line, ctx) => forForm(ctx, { nextStep: "Call Jordan about the ask", nextDue: F }) },
   { q: /Should I hang up now/i, say: "No.", tool: null },

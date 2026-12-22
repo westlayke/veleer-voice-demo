@@ -347,23 +347,28 @@ test("Hands-free: an interaction report is never read back without the substanti
   ok(r.saved === false && !r.ask_exactly && /Ask exactly: "Was it a substantive interaction/.test(r.status || "") && !r.read_back, "save_form read back without the substantive answer: " + JSON.stringify(r));
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was.");
   r = await ara(p, "save_form", { confirmed: false });
-  ok(r.saved === false && /Do you want to set it now, yes or no\?$/.test(r.ask_exactly || "") && (await p.isChecked("#f_substantive")), "the yes wasn't taken, or the next step wasn't asked as a yes-or-no decision (Oct 30): " + JSON.stringify(r));
+  ok(r.saved === false && /becomes a Task for you\. What's the next step: .*And when is it due\?$/.test(r.ask_exactly || "") && (await p.isChecked("#f_substantive")), "the yes wasn't taken, or the next step wasn't asked as a yes-or-no decision (Oct 30): " + JSON.stringify(r));
   await said(p, "Sure."); // a short answer that isn't a no is a yes
   r = await ara(p, "save_form", { confirmed: false });
-  ok(r.saved === false && r.ask_exactly === NEXT_OWN && await p.evaluate(() => V.askedNext === "own" && formPosition().ask === NEXT_OWN_Q), "a yes to the next-step question didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.askedNext, formPosition().ask])]));
+  ok(r.saved === false && r.ask_exactly === NEXT_OWN && await p.evaluate(() => V.nextQ.at === "own" && formPosition().ask === NEXT_OWN_Q), "a yes to the next-step question didn't get the own-words question (and the reconnect line with it): " + JSON.stringify([r.ask_exactly, await p.evaluate(() => [V.nextQ, formPosition().ask])]));
   const today = await p.evaluate(() => todayISO());
   await said(p, "Make the ask, today."); // the officer answers the next-step question (Oct 25: a next step the officer never said is dropped)
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", nextStep: "Make the ask", nextDue: today });
   ok(/due [A-Z][a-z]+ \d+, today(, summary( noted|, [^.]*))?\. Yes to save, or no to change something\?$/.test(r.read_back || ""), "the read-back doesn't say the due date is today: " + JSON.stringify(r));
   ok(await p.evaluate((d) => dateSaid(d).endsWith("(today)"), today), "dateSaid has no day word");
-  // a no to the next-step question: the report goes to the read-back without one (Oct 30)
+  // a no to the next-step question: the officer is told once that it can't be saved without one, and the form stays open (Carverhill, Dec 21; was: saved without one)
   await p.evaluate(() => { V = null; G.recent = []; renderOverlay(); });
   await said(p, "Log a phone call with Ken Ito today, we talked about the gala. Interested, continue cultivation.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "save_form", { confirmed: false });
-  ok(/Do you want to set it now, yes or no\?$/.test(r.ask_exactly || ""), "the second report didn't ask the next-step question: " + JSON.stringify(r));
+  ok(/And when is it due\?$/.test(r.ask_exactly || ""), "the second report didn't ask the next-step question: " + JSON.stringify(r));
+  const held = async () => p.evaluate(() => !!V && V.nextQ.at === "left" && !S.interactions.some(x => x.summary === "Talked about the gala."));
   await said(p, "No."); r = await ara(p, "save_form", { confirmed: false });
-  ok(/Yes to save, or no to change something\?$/.test(r.read_back || "") && !/next step/.test(r.read_back || "") && await p.evaluate(() => V.nextSkipped && !formPosition().ask.includes("next step")) && /The officer said no to setting a next step now: the report goes on without one/.test(await p.evaluate(() => ACT.q.concat(__logs.flatMap(l => l.events || [l])).map(a => a.text).join(" | "))), "a no to the next-step question didn't go on to the read-back without one: " + JSON.stringify([r.read_back, r.ask_exactly, await p.evaluate(() => [V.nextSkipped, formPosition().ask])]));
+  ok(r.saved === false && !r.read_back && /Say exactly: "I can't save this without a next step and a due date\. I'll leave the form open/.test(r.status || "") && await held(), "a no didn't get the can't-save line with the form open: " + JSON.stringify(r));
+  r = await ara(p, "save_form", { confirmed: true }); /* Ara tries again with nothing new said: no second telling, no loop (Oct 31: the no looped 7 times) */
+  ok(r.saved === false && /Don't say it again/.test(r.status || "") && !r.ask_exactly && await held(), "the can't-save line was repeated, or it saved: " + JSON.stringify(r));
+  await said(p, "Send him the gala photos, next Friday."); r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", nextStep: "Send him the gala photos", nextDue: "2027-01-01" });
+  ok(/Yes to save, or no to change something\?$/.test(r.read_back || "") && /gala photos/.test(r.read_back), "a step given after all didn't go on to the read-back: " + JSON.stringify(r));
 });
 
 test("Hands-free: a yes to a read-back saves the form even when Ara opens another form instead of calling save_form; without the yes the other form waits", async (p) => {
@@ -897,7 +902,6 @@ test("Next step and step offers (Oct 31): a yes or no to Ara's own next-step que
   await said(p, "Log an interaction with Ruth, I met her at the Halloween party today. Interested, continue cultivation.");
   let r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", date: today, meetingType: "Event", summary: "Met Ruth at the Halloween party.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy", substantive: true });
-  await p.evaluate(() => { V.askedNext = false; }); /* as if the app had not asked: Ara asks it herself */
   await araSays("A substantive interaction needs a next step. Do you want to set it now, yes or no?"); await p.waitForTimeout(100);
   await said(p, "Yes."); await p.waitForTimeout(100);
   ok(await p.evaluate(() => (checkNow("ynWatch") || {}).what === "next" && checkNow("ynWatch").ans === "yes"), "the officer's yes to Ara's next-step question wasn't watched");
@@ -909,27 +913,23 @@ test("Next step and step offers (Oct 31): a yes or no to Ara's own next-step que
   ok((await creates()).length === n0 + 1 && /still didn't ask what the next step is after one nudge/.test(await p.log()), "a second nudge was sent, or the miss wasn't logged");
   // her draft call after that yes: the form asks for the step itself, not the yes-or-no again
   r = await ara(p, "show_interaction_draft", { contact_name: "Ruth Abernathy" });
-  ok(await p.evaluate(() => V.askedNext === "own") && (r.still_needed || []).some(x => /ask exactly "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else\? And when is it due\?"/.test(x)) || r.ask_exactly === NEXT_OWN, "the yes to Ara's own question wasn't taken: " + JSON.stringify(r));
-  // 2. a no to her question: the report goes on without a next step
+  ok(/Ask exactly: "What's the next step: an in-person meeting/.test(r.status || "") || r.ask_exactly === NEXT_OWN, "a yes to Ara's own question didn't get the question for the step itself: " + JSON.stringify(r));
+  // 2. a no to her question: the form stays open, unsaved (Carverhill, Dec 21)
   await p.evaluate(() => { V = null; G.recent = []; checkEnd("", "ynWatch"); renderOverlay(); });
   await said(p, "Log a phone call with Ken Ito today, we talked about the gala. Interested, continue cultivation.");
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", date: today, meetingType: "Phone call", summary: "Talked about the gala.", outcome: "Interested, continue cultivation" });
   await p.says("Was it a substantive interaction, one that advanced the relationship, yes or no?"); await said(p, "Yes, it was."); r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito", substantive: true });
-  await p.evaluate(() => { V.askedNext = false; });
   await araSays("Since it was substantive, it needs a next step and a due date. Do you want to set that now, and if so, what is it and when is it due?"); /* her own wording (next-step-no run, Nov 1) */ await p.waitForTimeout(100);
   await said(p, "No."); await p.waitForTimeout(100);
-  ok(/That is a no: the report goes on without a next step/.test(await p.evaluate(() => answerGuide("No."))), "the no branch isn't in the guidance");
+  ok(/That is a no, but the form can't be saved without a next step/.test(await p.evaluate(() => answerGuide("No."))), "the no branch isn't in the guidance");
   // Nov 1 next-step-no run (3 of 5 unsaved): her reply to the no has no tool call: one nudge to call the draft tool again, then none
   n0 = (await creates()).length; await araSays("No problem."); await p.waitForTimeout(200);
-  c = await creates(); ok(c.length === n0 + 1 && /That is a no: the report goes on without a next step/.test(c[c.length - 1]) && /Your last reply \("No problem\."\) didn't call the draft tool again/.test(c[c.length - 1]), "no nudge when Ara's reply to the no had no tool call: " + JSON.stringify(c.slice(n0)));
+  c = await creates(); ok(c.length === n0 + 1 && /That is a no, but the form can't be saved without a next step/.test(c[c.length - 1]) && /Your last reply \("No problem\."\) didn't call the draft tool again/.test(c[c.length - 1]), "no nudge when Ara's reply to the no had no tool call: " + JSON.stringify(c.slice(n0)));
   ok(await p.evaluate(() => __sent.slice(-12).map(s => JSON.parse(s)).some(e => e.type === "conversation.item.create" && e.item.role === "user" && /the officer didn't speak\) Your last reply didn't call the draft tool again/.test(e.item.content[0].text))), "the nudge didn't go as a conversation item before the reply request (Nov 1 option 2)");
   await araSays("Okay."); await p.waitForTimeout(200);
   ok((await creates()).length === n0 + 1 && /still didn't call the draft tool again after one nudge/.test(await p.log()), "a second nudge went out, or the miss wasn't logged: " + (await p.log()).slice(-300));
   r = await ara(p, "show_interaction_draft", { contact_name: "Ken Ito" });
-  ok(await p.evaluate(() => V && V.nextSkipped) && !(r.still_needed || []).some(x => /next step/i.test(x)) && !/set it now/.test(r.ask_exactly || ""), "the no to Ara's own question wasn't taken: " + JSON.stringify(r));
-  await p.fire([{ type: "response.created" }, { type: "response.output_audio_transcript.delta", delta: r.read_back || "" }, { type: "response.done", response: { status: "completed" } }]);
-  await said(p, "Yes."); await p.waitForTimeout(300); r = await ara(p, "save_form", { confirmed: true });
-  ok(r.saved === true && /saved for Ken/.test(r.said || r.note || ""), "the report with no next step wasn't saved on the yes (Oct 31 real-Ara run: the read-back looped 7 times): " + JSON.stringify(r));
+  ok(/Say exactly: "I can't save this without a next step and a due date/.test(r.status || "") && await p.evaluate(() => !!V && !S.interactions.some(x => x.summary === "Talked about the gala.")), "the no to Ara's own question saved the report, or she isn't told what to say: " + JSON.stringify(r));
   // 3. a yes to a step offer Ara asked again without its step: the step the save line named counts as asked for
   await p.evaluate(() => { V = null; checkEnd("", "ynWatch"); G.recent = []; renderOverlay(); const line = "The next step in the process to move Ruth to Qualification is to create an opportunity. Do you want to do that now, yes or no?";
     G.lastSaved = { who: "Ruth Abernathy", contactId: null, next: "", nextLine: line, at: Date.now() }; recent("Ara", "Planned ask saved for Ruth. " + line); });

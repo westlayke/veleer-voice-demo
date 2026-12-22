@@ -143,7 +143,7 @@ function fieldSaidIn(action, f, lines) {
 function applyEvidence(action, data, name) {
   const A = ACTIONS[action]; if (!A) return [];
   const lines = G.live ? evidenceLines() : []; // nothing said since the last form (or a typed test): nothing to check against, except a $0
-  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.askedNext && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
+  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.nextQ && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
   const dropped = [], trio = {};
   const pre = voiceRule(action).prefilled || [];
   A.fields.forEach(f => {

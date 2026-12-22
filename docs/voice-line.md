@@ -580,3 +580,13 @@ A line that came with no sound (`heard.js`) is answered only by words that start
 ## Ara says every try; the app has no fallback line (Nov 1)
 
 Carverhill: "I don't want the app saying lines in new fixes." `contextCheck()` no longer ends in the app's scripted line. Ara's first reply is checked as before; a miss gets one retry that asks for the missing part only ("Don't say sorry again and don't repeat yourself. Say only: <where we were> <question>"), and a second miss gets the sentence to say word for word, still as guidance in her own voice. A third miss ends the check silently ("Ara didn't say where we were in 3 tries ... the app stops asking and says nothing", guard row kept); the form and its pending question stay as they were, and "Right now" still tells her where we are. The check also stands down when another form is open by the time her reply comes ("Another form opened: the ask for where we were stands down"): in Patient Pat's run the app's own line played 23 s late, about the planned ask, after the officer had opened Record the ask. The same applies to the late-yes check.
+
+## The next step, one rule for every form (Dec 21)
+
+Carverhill: make how Ara handles a required next step consistent, with no way to skip it. `nextStepTurn()` (voiceforms.js) is the one place that asks for it, used by the draft tool, `save_form` and `formPosition()`; `nextStepWhen` in `VOICE_RULES` still says when a form needs one. `V.nextQ` holds the open question: `offer`, `own` or `left`, and the count of the officer's lines when it was asked, so one answer is never counted twice (the Oct 31 loop).
+
+- An ask's answer (Awaiting, Accepted, Countered) has a standard follow-up, `standardNext()` in drafts.js. Ara suggests it; a no gets "What's the next step...?"; with no step of the officer's own the standard one goes on the form, is said ("I'll use ... for now") and is read back.
+- A substantive meeting or call has none. The officer is asked for the step; with none, Ara says once that it can't be saved and the form stays open.
+- Typed forms start with the same standard follow-up (`fillStandard()`), which follows the answer, amount and date until the officer changes it.
+
+It replaced `V.askedNext`, `V.askedFollow`, `V.nextSkipped`, `nextByAra`, `nextAnswerByAra`, `awaitingAsk`, the "Do you want to set it now, yes or no?" question (Oct 30) and the tasks `askOutcome` used to add by itself.

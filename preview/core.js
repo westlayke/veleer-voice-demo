@@ -55,10 +55,11 @@ const F_WHEN = () => [{ k: "date", label: "Date", type: "date", req: true, past:
 /* Subject is required on the typed form; once voice fills any of it the app writes it from the type and the contact, "Call with Maria Chen", instead of Ara asking (Carverhill, Dec 12) */
 const subjectFor = (d, c) => d.meetingType && c ? `${SUBJECT_WORD[d.meetingType] || "Meeting"} with ${nameOf(c)}` : "";
 const F_SUBJECT = () => ({ k: "subject", label: "Subject", reqWhen: () => !!V && !viaVoice(), place: "For example: Call with Maria Chen", dflt: (d) => V && viaVoice() ? subjectFor(d, V.target.contact) : "" });
-/* on Record the ask, an answer other than Declined needs a next step and its due date (starred since Carverhill, Dec 13; the save already
-   asked for them); the officer's spoken no to setting one now still skips it (Oct 30 rule) */
-const askNeedsNext = (d) => !!d.response && d.response !== "Declined";
+/* an ask's answer other than Declined needs a next step and its due date; a counter waits for its amount first, which the suggested step names.
+   One rule for typing and voice, and nothing skips it (Carverhill, Dec 21; was: a spoken no skipped it, Oct 30) */
+const askNeedsNext = (d) => !!d.response && d.response !== "Declined" && !(countered(d) && !d.agreedAmount);
 const F_NEXT = () => [{ k: "nextStep", label: "Next step (creates one Task)" }, { k: "nextDue", label: "Next step due", type: "date" }];
+const F_ASK_NEXT = () => F_NEXT().map(f => Object.assign(f, { off: (d) => !d.response && "Choose a response first", reqWhen: (d) => d.response !== "Declined" })); /* starred from the start (Carverhill, Dec 21); Declined takes the star away */
 /* a field's when: the switch it follows (a key), or a condition on the draft (the counter) */
 const shownWhen = (f, d) => !f.when || (typeof f.when === "function" ? f.when(d) : !!d[f.when]);
 /* the counter section (guide item 6.5, previous design): shown once the response is Countered; an agreed amount voice gave with a yes shows on its own.
@@ -101,7 +102,7 @@ const ACTIONS = {
       { k: "substantive", label: "Substantive interaction", shown: SUBST_SHOWN, type: "bool", report: true, info: SUBST_INFO, head: "Interaction report <small>appears when Status is Held</small>" },
       { k: "outcome", label: "Outcome", type: "select", opts: ["", ...OUTCOMES], report: true, reqWhen: () => !!V && V.action === "interaction" }, /* required on a held meeting or call, typed or by voice (Carverhill, Dec 12); an older report's edit keeps it optional */
       { k: "includesAsk", label: "This meeting included the ask", type: "bool", report: true, when: () => askable() }, /* ticking it turns this into the ask form (drafts.js askSwitch) */
-      ...F_NEXT().map(f => Object.assign(f, { report: true, reqWhen: (d) => !!V && needsNextStep(V.action, d, V.target) && !V.nextSkipped }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })), /* starred while the report is substantive (Carverhill, Dec 12) */
+      ...F_NEXT().map(f => Object.assign(f, { report: true, reqWhen: (d) => !!V && needsNextStep(V.action, d, V.target) }, f.k === "nextStep" && { ideas: NEXT_STEP_IDEAS })), /* starred while the report is substantive (Carverhill, Dec 12) */
       { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true, report: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
     pairs: [["status", "meetingType"]] }, /* the substantive rule is in the ⓘ beside the tick, not a paragraph under the form (Carverhill, Dec 12) */
   meeting: { title: "Schedule a meeting", saved: "Meeting added. Finish in Google Calendar", saveLabel: "Add to Google Calendar",
@@ -141,8 +142,7 @@ const ACTIONS = {
      title is what Ara says; heading is the screen's. Unticking goes back to the plain Meeting or call form (drafts.js askSwitch) */
   ask: { title: "Interaction report · the ask", heading: "Record the ask", saved: "Ask recorded", saveLabel: "Save",
     fields: [
-      { k: "forName", label: "Opportunity", fixed: true }, F_SUBJECT(),
-      { k: "status", label: "Status", fixed: true }, ...F_WHEN(),
+      { k: "status", label: "Status", fixed: true }, ...F_WHEN(), /* no Opportunity (the header names it) and no Subject (the app writes it on save), Carverhill, Dec 21 */
       { k: "substantive", label: "Substantive interaction", shown: SUBST_SHOWN, type: "bool", fixed: true, head: "Interaction report" },
       { k: "outcome", label: "Outcome", fixed: true },
       { k: "includesAsk", label: "This meeting included the ask", type: "bool", when: () => !!(V && V.typed) }, { k: "askLine", label: "Planned ask on this opportunity", fixed: true },
@@ -151,8 +151,8 @@ const ACTIONS = {
       { k: "askType", label: "Ask type", type: "select", opts: ASK_TYPES, when: () => !!(V && /unplanned/.test(V.data.askLine || "")) }, /* an unplanned ask can be a pledge ask (Carverhill, Dec 16 10:02 PM, from Kip's O3) */
       ...F_COUNTER(),
       F_LOST(),
-      ...F_NEXT().map(f => Object.assign(f, { off: (d) => !d.response && "Choose a response first", reqWhen: (d) => askNeedsNext(d) && !(V && V.nextSkipped) })),
-      { k: "summary", label: "Summary", shown: "Notes", type: "area", req: true, typedOpt: true } ], /* Notes are optional on the typed form; Ara still asks for the summary */
+      { k: "summary", label: "Summary", shown: "Notes - key points", type: "area", req: true }, /* required typed too, before the next step (Carverhill, Dec 21) */
+      ...F_ASK_NEXT() ],
     pairs: [["status", "meetingType"], ["amount", "response", "fund"], ["agreedAmount", "counterFund"]],
     left: (d) => countered(d) ? `Saving marks the ${money(d.amount)} ask Countered and adds the counter as a new ask${counterOutright() ? ": an outright gift agreed, so the opportunity moves to Commitment, waiting for the gift" : ": Agreed, pledge to follow"}.`
       : "An ask meeting is substantive, so it needs a next step and its due date unless the investor declined. A declined ask closes the opportunity as Closed Lost and needs a reason. A yes to an outright ask moves it to Commitment, waiting for the gift; a pledge ask waits in Ask Made until Record pledge adds the schedule." },
@@ -163,7 +163,7 @@ const ACTIONS = {
       { k: "response", label: "Response", type: "select", opts: ["", ...ANSWERS], req: true },
       ...F_COUNTER(), F_LOST(),
       { k: "date", label: "Date heard", type: "date", req: true, past: true },
-      ...F_NEXT() ],
+      ...F_ASK_NEXT() ],
     pairs: [["agreedAmount", "counterFund"]],
     left: "The investor's answer to the ask that is out. A yes to an outright ask moves the opportunity to Commitment, waiting for the gift; a yes to a pledge ask waits for Record pledge; a counter creates the follow-on ask; a decline closes it as Closed Lost, with a reason. Saving marks the Check on the answer task done." },
   /* Recording the pledge (Carverhill, Dec 11: the previous design, guide item 6.7): the schedule preview fills in as the officer types */
@@ -232,8 +232,8 @@ const VOICE_RULES = {
   editContact: { optional: [], groups: { flags: ["ally", "dnc"] }, defaultOn: ["permEmail", "permCalls"] },
   interaction: { alwaysAsk: "substantive", optional: [], requiredWhen: (d) => outcomeDue("interaction", d) ? ["outcome"] : [], nextStepWhen: (d, t) => needsNextStep("interaction", d, t) }, /* outcome and the rating stay on the screen: the report is long enough */
   editInteraction: { optional: [], nextStepWhen: (d, t) => needsNextStep("editInteraction", d, t) },
-  ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: askNeedsNext, followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
-  response: { optional: [], nextStepWhen: askNeedsNext, followUpWhen: (d) => d.response === "Awaiting", requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
+  ask: { optional: [], defaultOn: ["includesAsk"], nextStepWhen: askNeedsNext, requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
+  response: { optional: [], nextStepWhen: askNeedsNext, requiredWhen: (d) => d.response === "Declined" ? ["lostReason"] : [] },
   cultivate: { optional: [], requiredWhen: (d) => d.decision === "Defer" ? ["reason", "reconsiderOn"] : [], ownWords: true },
   opportunity: { optional: ["fund", "campaign", "potential", "notes"] },
   plan: { secondYes: "amount", optional: ["askType"] }, /* the amount checked once more after the yes, as gifts and pledges (Carverhill, Oct 31 5:23 PM) */

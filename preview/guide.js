@@ -225,7 +225,9 @@ document.addEventListener("change", (e) => { const id = e.target.id;
   if (V && V.action === "pledge" && /^f_(amount|installments|firstDue|firstAmount)$/.test(id)) { paintSchedule(readDraft()); return; } /* only the preview and summary redraw: a date fires change while its year is typed, and rebuilding the field kept the year 2 (Kip, Dec 16) */
   if (V && V.action === "pledge" && /^f_(frequency|firstPaid)$/.test(id)) { if (id === "f_frequency") V.freqTapped = true; const d = readDraft(); if (d.frequency === "One payment") d.installments = 1; repaintForm(d); return; } /* the schedule preview and the summary follow (guide item 6.7) */
   if (id === "f_includesAsk" && V && V.typed && (V.action === "interaction" || V.action === "ask")) { askSwitch(e.target.checked); return; } /* the ask ticked in or out (guide item 6.5) */
-  if ((id === "f_response" || id === "f_counterFund" || id === "f_fund") && V && (V.action === "ask" || V.action === "response")) { repaintForm(readDraft()); return; } /* the counter or the reason shows, next step opens */
+  if ((id === "f_response" || id === "f_counterFund" || id === "f_fund") && V && (V.action === "ask" || V.action === "response")) { const d = readDraft(); repaintForm(V.typed ? fillStandard(d) : d); return; } /* the counter or the reason shows, next step opens with the standard follow-up */
+  if (V && V.typed && ["ask", "response"].includes(V.action) && /^f_(amount|agreedAmount|askType|date)$/.test(id)) { const d = fillStandard(readDraft()); /* written in place: a date fires change while its year is typed */
+    ["nextStep", "nextDue"].forEach(k => { const el = document.getElementById("f_" + k); if (el) el.value = d[k]; }); paintSave(); return; }
   if (id === "cView") { S.cFilter = e.target.value; save(); render(); }
   else if (id === "userName") saveName();
   else if (id === "provSel") saveProvider(e.target.value);

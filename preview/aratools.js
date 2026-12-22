@@ -14,11 +14,6 @@ const TOOL_SAY = () => window.__toolSay === "on", FAQ_SAY = () => window.__faqSa
 // draft tool and save_form (Brad, Dec 11: his yes was lost when Ara answered with save_form)
 function takeNextConfirm(action) { const nc = V && V.action === action && V.nextConfirm; if (!nc || (G.heardN || 0) <= nc.heardN) return null;
   V.nextConfirm = null; return followAnswer(officerLines(1)[0] || "") === "yes" ? nc : null; }
-// the officer's yes or no to the next-step question, whoever asked it (Oct 31: Ara asked it from still_needed and the yes was lost); a no skips the step for this report
-function nextByAra() { if (typeof nextAnswerByAra === "function") nextAnswerByAra(); if (!V || V.askedNext !== true || !NEXT_ASKED_RE.test(askedBefore(2))) return null; /* only an answer given right after the question */
-  const a = followAnswer((officerLines(1)[0] || ""));
-  if (a === "no") { V.nextSkipped = true; act("step", "The officer said no to setting a next step now: the report goes on without one"); } else if (a === "yes") { V.askedNext = "own"; act("step", "The officer said yes to setting the next step now"); }
-  return a; }
 // Ara's tools: what the app does when Ara calls a lookup, an app action or a draft form (loaded after voice.js, sharing its scope)
 // Ara's lookup and app tools: one function each (the draft tools share draftTool below)
 const TOOL_HANDLERS = {
@@ -456,10 +451,8 @@ function draftTool(callId, name, data) {
   if (["ask", "response"].includes(tool.action) && data.agreedAmount != null) { const d0 = V && V.action === tool.action ? readDraft() : {};
     const asked = toNum(data.amount != null ? data.amount : d0.amount) || (tool.action === "response" ? askedOf(target.opp) : null);
     if ((data.response || d0.response) === "Countered" && toNum(data.agreedAmount) === asked) { vlog(`${name}: agreedAmount ${data.agreedAmount} dropped: a counter equal to the amount asked`); delete data.agreedAmount; } }
-  // the app suggested the follow-up wording and the officer said yes: that wording counts as said (the evidence rule would otherwise drop words Ara spoke)
-  let followKeep = null;
-  if (tool.action === "ask" && V && V.action === "ask" && V.askedFollow) { const s = followUpSuggestion(target), last = (officerLines(1)[0] || "");
-    if (last && followAnswer(last) === "yes" && (!String(data.nextStep || "").trim() || data.nextStep === s.text)) { followKeep = { nextStep: s.text, nextDue: data.nextDue || s.due }; delete data.nextStep; delete data.nextDue; vlog(`${name}: follow-up task "${s.text}" by ${s.due}: the officer said yes to the app's suggestion`); } }
+  // a yes to the suggested next step: nextStepTurn puts it on the form, so Ara's copy of it isn't judged as the officer's words
+  if (V && V.action === tool.action && nextOfferYes()) { const s = nextOffer(readDraft(), target); delete data.nextStep; if (s && normDate(data.nextDue || "") === s.due) delete data.nextDue; }
   // every value must trace to the officer's words, a $0 amount, an invented rating and the interaction report's substantive flag, next step and outcome included (validate.js)
   if (data.fund) { const f = fundFromSpoken(data.fund); if (f !== data.fund) { vlog(`${name}: entity "${data.fund}" -> ${f}`); data.fund = f; } } /* before the evidence rule, so a spoken name already on the form as the record name counts as already there (12:09 AM call, Nov 1) */
   // a next step the officer confirmed after the app was unsure of it (nextConfirm below) counts as said
@@ -468,7 +461,6 @@ function draftTool(callId, name, data) {
   const heldKeep = heldValues(tool.action, target.contact, data);
   const araNext = String(data.nextStep || "").trim() ? { nextStep: data.nextStep, nextDue: data.nextDue || "" } : null;
   applyEvidence(tool.action, data, name).forEach(x => (data._dropped = data._dropped || []).push(x));
-  if (followKeep) Object.assign(data, followKeep);
   if (confirmKeep) Object.assign(data, confirmKeep);
   if (heldKeep) Object.assign(data, heldKeep);
   // the voice model doesn't send texting permitted on a new contact (seen Oct 24: eight tries, never sent): take it from the officer's own words
@@ -507,7 +499,7 @@ function draftTool(callId, name, data) {
   if (same && (tool.action === "contact" || tool.action === "editContact")) keepNames(data, said, name);
   let reread = "";
   if (same) { const cur = readDraft(), waiting = G.hands && G.saveCheck && G.saveCheck.key === V.action + JSON.stringify(cur); (V.history = V.history || []).push(Object.assign({}, cur)); if (V.history.length > 20) V.history.shift();
-    const changed = said.filter(k => String(cur[k] ?? "") !== String(data[k] ?? "")); said.forEach(k => { cur[k] = data[k]; }); said.forEach(k => V.fromVoice.add(k)); V = Object.assign({}, V, { action: tool.action, target, data: prefill(tool.action, cur, target), fromVoice: V.fromVoice });
+    const changed = said.filter(k => String(cur[k] ?? "") !== String(data[k] ?? "")); said.forEach(k => { cur[k] = data[k]; }); said.forEach(k => V.fromVoice.add(k)); if (V.std) { const was = cur.nextStep; fillStandard(cur); if (cur.nextStep !== was) changed.push("nextStep", "nextDue"); } /* the answer or amount changed: the standard follow-up on the form follows */ V = Object.assign({}, V, { action: tool.action, target, data: prefill(tool.action, cur, target), fromVoice: V.fromVoice });
     if (waiting && changed.length) { reread = readbackParts(ACTIONS[tool.action], voiceRule(tool.action), V.data, changed).join(", "); if (reread) { reread = reread.charAt(0).toUpperCase() + reread.slice(1) + "."; act("step", `The officer changed ${changed.join(", ")} on the form that was read back: the app re-reads just that`); } } }
   else { V = { action: tool.action, target, data: prefill(tool.action, data, target), fromVoice: new Set(said) }; formEvent("FORM_OPEN"); }
   noteWorkedOutDates(said);
@@ -536,10 +528,8 @@ function draftTool(callId, name, data) {
   { const i = missingFields.findIndex(f => f.k === "email"); if (noEmail) missing[i] = "Email (the officer said there is no email: say in one sentence that a contact can't be saved without an email address, and ask whether they can find one)"; }
   if (stateNote) { missing.unshift(`Entity of interest (${stateNote.trim()})`); stateNote = ""; } // the entity isn't a required field, but the officer asked for one in that state
   if (oppNeedsCampaign(tool.action, d)) missing.push(`Campaign of interest (${d.fund} can be ${campaignsFor(d.fund).join(" or ")}: ask which)`); // Carverhill: always ask the campaign when there is a choice
-  if (awaitingAsk(tool.action, d) && (empty(d.nextStep) || empty(d.nextDue))) { const s = followUpSuggestion(target, d.nextDue);
-    V.askedFollow = true;
-    missing.push(`Next step and its due date (an ask still waiting for its answer needs a follow-up task, which becomes a Task for the officer: say so in one sentence, then suggest exactly these words: "${s.text}", ${dueSaid(s)}, and ask "Shall I use that, yes or no?". If they say yes, call this tool with nextStep "${s.text}" and nextDue ${s.due}; if they say no, ask what the task should say and when it's due, and use their words)`); }
-  else if (!condReq.has("outcome") /* the outcome decides it */ && wantsNextStep(tool.action, d, target) && (empty(d.nextStep) || empty(d.nextDue)) && !V.nextSkipped && nextByAra() !== "no") missing.push(V.askedNext === "own" ? `Next step and its due date (the officer said yes to setting it now: ask exactly "${NEXT_OWN_Q}")` : `Next step and its due date (a substantive interaction needs one, and it becomes a Task for the officer: explain that in one sentence, then ask 'Do you want to set it now, yes or no?'; on yes ask exactly "${NEXT_OWN_Q}"; on no go on without one; listing those kinds is not suggesting: never pick one, a step or a date for them, the officer decides)`);
+  const nx = missing.length ? null : nextStepTurn(); // the next step comes once everything else is in, one rule for every form (voiceforms.js)
+  if (nx && nx.ask) missing.push(`Next step and its due date (it becomes a Task for the officer)`);
   // the officer just said a phone number, but this update didn't carry it (Oct 27 spoken run: Grok's call for the mobile turn had no mobile, so the app asked again)
   const rule = fieldRule(d, A); /* a field this call set breaks a rule (a 9-digit mobile, an ask dated tomorrow): said now, not at the read-back */
   if (rule && rule[0] in data) { act("step", `${name}: ${rule[0]} breaks a rule (${ruleWhy(rule)}): the app asks again`);
@@ -555,28 +545,25 @@ function draftTool(callId, name, data) {
   if (V.opt && V.opt.only && !empty(d[V.opt.only])) { V.opt = null; formEvent("FORM_ASKING"); } // the one field asked for came in through this tool instead
   // a field the form declares to ask first (the rating an opportunity will need, Carverhill, Oct 25), then the rest of the optional details are offered
   if (R.askFirst && !missing.length && empty(d[R.askFirst]) && !V.askedCap && !V.opt) { V.askedCap = true; V.opt = { done: [], only: R.askFirst }; formEvent("FORM_OPTIONAL"); optAsk(callId, droppedNeeded([optLabel(A.fields.find(f => f.k === R.askFirst))]).length ? notCaught([optLabel(A.fields.find(f => f.k === R.askFirst))]) : undefined); return; }
-  // only the follow-up task is left on an awaiting ask: the app asks it in its own words, with the suggested wording (Carverhill, Oct 28)
-  if (awaitingAsk(tool.action, d) && missing.length === 1 && /follow-up task/.test(missing[0])) { const s = followUpSuggestion(target);
-    toolReply(callId, { ok: true, button: A.saveLabel, field: "nextStep", ask_exactly: FOLLOW_Q(target), next: `If the officer says yes, call this tool with nextStep "${s.text}" and nextDue ${s.due}; if they give their own words or date, use those.${droppedNote}${movedNote}` }); return; }
+  if (nx && !nx.filled && !nx.ask) { nextStopped(callId, nx); return; }
   if (!missing.length && !V.askedOptional && !formIs("optional") && !reread && optSteps(tool.action).length) { offerMore(callId); return; } /* every form with optional steps: the details offered once (the policy); edit forms declare none (core.js) */
   // hands-free: a finished draft is read back by the app straight away, instead of waiting for Ara to call save_form (Oct 25: she said "Tap Confirm" instead)
-  if (!missing.length && G.hands && !R.noVoiceSave) { hfSave(callId, { confirmed: false }, reread ? reread : undefined, reread ? true : false); return; }
+  if (!missing.length && G.hands && !R.noVoiceSave) { hfSave(callId, { confirmed: false }, reread || (nx && nx.say) || undefined, !!reread); return; }
   const needed = missing.length ? droppedNeeded(missing) : [];
   // the drop note and the next required question are one scripted line (Oct 28: "I didn't catch the response" alone, four times, while the question never came)
   // the dropped value was the next step and no field question follows: the app asks its own next-step question, so Ara never has to (Carverhill's 9:14 AM call, Oct 29: "I didn't catch the next step from you" and nothing more, which left him asking what she wanted)
-  const nextQ = needed.some(x => /^next step/i.test(x)) && !missingFields.length && wantsNextStep(tool.action, d, target) ? (awaitingAsk(tool.action, d) ? FOLLOW_Q(target) : NEXT_STEP_Q) : "";
+  const nextQ = needed.some(x => /^next step/i.test(x)) && nx && nx.ask || "";
   const reply = (out) => { if (!needed.length) { toolReply(callId, out);
       return; }
     const { status, ...rest } = out;
     const q = out.ask_exactly || nextQ;
     // the app couldn't tell whether the officer gave the next step Ara filled in: Ara asks them to confirm it, rather than it being dropped (Tiffany, Nov 29)
-    if (nextQ && !out.ask_exactly && araNext && !awaitingAsk(tool.action, d) && needed.every(x => /^next step/i.test(x)) && verbSaid(araNext.nextStep)) { V.nextConfirm = Object.assign({ heardN: G.heardN || 0 }, araNext); V.askedNext = "own";
+    if (nextQ && !out.ask_exactly && araNext && !nx.offer && needed.every(x => /^next step/i.test(x)) && verbSaid(araNext.nextStep)) { V.nextConfirm = Object.assign({ heardN: G.heardN || 0 }, araNext); setNextQ("own");
       const cq = `Is the next step "${araNext.nextStep}"${normDate(araNext.nextDue) ? `, due ${dateSaid(normDate(araNext.nextDue))}` : ""}, yes or no?`;
       act("step", "The app couldn't tell whether the officer gave the next step Ara filled in: Ara asks them to confirm it"); sayWatch(cq, `Ask exactly: "${cq}"`);
       toolReply(callId, Object.assign(rest, { status: `Ask exactly: "${cq}" If they say yes, call this tool again with exactly that nextStep and nextDue ${normDate(araNext.nextDue) || "(ask when it's due)"}; if they say no, ask "${NEXT_OWN_Q}" and use their words.` })); return; }
-    if (nextQ && !out.ask_exactly) { V.askedNext = true;
-      act("step", "The next step Ara filled in was dropped: the app asks its own next-step question"); }
-    toolReply(callId, Object.assign(rest, { ask_exactly: `${notCaught(needed)}${q ? " " + q : ""}`, next: (nextQ && !out.ask_exactly ? `The app asked whether to set the next step itself. After the answer, call this tool again with nextStep and nextDue, in the officer's words; if they say no, go on without one. ` : "") + (out.next || status) })); };
+    if (nextQ && !out.ask_exactly) act("step", "The next step Ara filled in was dropped: the app asks its own next-step question");
+    toolReply(callId, Object.assign(rest, { ask_exactly: `${notCaught(needed)}${q ? " " + q : ""}`, next: (nextQ && !out.ask_exactly ? `The app asked for the next step itself. ${NEXT_AFTER(nx)} ` : "") + (out.next || status) })); };
   // words that are the task's own text are not a date ("…selling his firm next year" set a due date of Jan 1, Kip round 2 T9)
   const heardBesides = (text, draft) => { const own = String((draft && draft.text) || "").toLowerCase().replace(/[.!?]+$/, "").trim(); return own.length > 8 ? String(text).toLowerCase().replace(own, " ") : String(text); };
   // the officer's words that landed with this call may already answer the first question: then the app doesn't ask it (Oct 28: "How much is the amount?" right after "Fifty thousand dollars")
@@ -585,9 +572,12 @@ function draftTool(callId, name, data) {
   if (justSaid) act("step", `The officer has just said the ${justSaid}: the app doesn't ask for it`);
   const firstQ = missingFields.length && !justSaid && !(noEmail && missingFields[0].k === "email") /* Ara explains instead (Dec 12) */ ? reqQuestion(tool.action, missingFields, d) : "";
   const stillNote = `The draft is open on the officer's screen and fills in as you go. Still needed: ${missing.join(", ")}.${stateNote}${droppedNote}${movedNote}${onForm.length ? ` Already on the form, some filled in from earlier steps: ${onForm.join("; ")}. Never ask for these again; if the officer asks, confirm what's there.` : ""}${badDates.length ? ` The app couldn't read ${badDates.join(", ")} as a date: send dates as YYYY-MM-DD (today is ${todayISO()}).` : ""}${missing.includes("Summary") ? " When the officer describes what happened, put it in the summary parameter (1 to 3 sentences, past tense, in their words) and call this tool again with it." : ""} ${justSaid ? `The officer has just said the ${justSaid} ("${G.lastHeard.text}"): call this tool again with it now, without asking.` : firstQ && !HALF_PAIR_Q.test(firstQ) ? "The app asked for the first one itself; after the officer's answer call this tool again, and ask for the next one in one short question only if the app doesn't." : "Ask for the first one in one short question; after each answer call this tool again."} Don't ask them to tap ${A.saveLabel} yet.`;
+  // only the next step is left: the app says a suggestion itself, and Ara asks for the officer's own step, checked (Nov 1: no new app lines)
+  if (nx && nx.ask) { const after = `${NEXT_AFTER(nx)}${droppedNote}${movedNote}`; if (!nx.offer && !needed.length) sayWatch(nx.ask, `Ask exactly: "${nx.ask}"`);
+    reply(nx.offer ? { ok: true, button: A.saveLabel, field: "nextStep", ask_exactly: nx.ask, next: after } : { ok: true, button: A.saveLabel, field: "nextStep", still_needed: missing, status: `Ask exactly: "${nx.ask}" ${after}` }); return; }
   const araAsks = firstQ && HALF_PAIR_Q.test(firstQ); if (araAsks) { act("step", `The entity is on the form: Ara is asked "${firstQ}" herself`); sayWatch(firstQ, `Ask exactly: "${firstQ}"`); }
   reply(missing.length
     ? araAsks ? { ok: true, button: A.saveLabel, still_needed: missing, status: `Ask exactly: "${firstQ}" ${stillNote}` }
     : { ok: true, button: A.saveLabel, still_needed: missing, ask_exactly: firstQ || undefined, next: firstQ ? stillNote : undefined, status: stillNote }
-    : { ok: true, button: A.saveLabel, status: `${tool.action === "cultivate" && d.decision !== "Defer" ? `First say in one sentence that moving to Cultivation means they, as the gift officer, believe ${V.target.contact ? V.target.contact.first : "the prospect"} is ready to be pursued for a gift. ` : ""}The draft is on the officer's screen. It is NOT saved. Ask them to check it and tap the "${A.saveLabel}" button (say that exact label).${droppedNote}${movedNote}` });
+    : { ok: true, button: A.saveLabel, status: `${nx && nx.say ? `First say exactly: "${nx.say}" ` : ""}${tool.action === "cultivate" && d.decision !== "Defer" ? `First say in one sentence that moving to Cultivation means they, as the gift officer, believe ${V.target.contact ? V.target.contact.first : "the prospect"} is ready to be pursued for a gift. ` : ""}The draft is on the officer's screen. It is NOT saved. Ask them to check it and tap the "${A.saveLabel}" button (say that exact label).${droppedNote}${movedNote}` });
 }

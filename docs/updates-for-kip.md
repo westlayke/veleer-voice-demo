@@ -4,6 +4,17 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 21 ~9:57 PM ET: Record the ask shorter, and one next-step rule (preview only)
+
+- Approved by Carverhill in the Record the ask thread, Dec 21. Live untouched.
+- **Record the ask:** no Opportunity or Subject field; "Notes - key points" is required and above Next step; Next step and its due date starred from the start, not when Declined.
+- **Next step, every form, typed and voice:** nothing skips it now (replaces the Oct 30 "set it now, yes or no?").
+  - Ask Accepted, Countered or Awaiting: Ara suggests the standard follow-up. A no gets "What's the next step...?". With no step of the officer's own, she uses the standard one, says so, and reads it back.
+  - Substantive meeting or call: she says once that it can't be saved without one, and the form stays open.
+- Record the response needs a next step too. One task and one History line per save.
+- Found, not fixed: `hfYes("I'm not sure yet")` and `hfYes("Not sure")` are true ("sure" is a yes word), so at a read-back they would save. Waiting on Carverhill.
+- Not yet tried on a real xAI call.
+
 ## Dec 19 ~6:50 PM ET: LIVE = preview bdbc0d9 (8936375 [kip-test], "v1.6.9")
 
 - Approved-for-live-by: Kay ("Make it live", 6:25 PM ET, relayed by you). Built with `tools/publish.sh live`; version.json = "Dec 19, 2:20 PM ET".

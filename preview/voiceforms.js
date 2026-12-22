@@ -1,20 +1,52 @@
 "use strict";
 // Filling and saving forms by voice: optional fields one at a time, hands-free saves, and the check of hands-free saves (loaded after aratools.js)
 // Optional fields, one at a time (Oct 24, after testers found the one long list hard to follow): the app asks each question and fills in each answer itself
-// an ask still waiting for its answer: the next step is the follow-up task, and the app suggests the words (Carverhill, Oct 28 11:15 AM)
-// the due date is the officer's own when they gave one ("a follow-up in seven days", Oct 28), else ASK_CHECK_DAYS on from the ask
-const followUpSuggestion = (t, own) => { const first = t && t.contact ? t.contact.first : "them", d = (V && V.data && V.data.date) || todayISO(), said = normDate(own || (V && V.data && V.data.nextDue) || ""); return { text: `Follow up with ${first} to get an answer on the ask`, due: said || addDays(d, ASK_CHECK_DAYS), own: !!said }; };
-const dueSaid = (s) => s.own ? `due on ${fmtDate(s.due)} as you said` : `due in ${ASK_CHECK_DAYS} days, on ${fmtDate(s.due)}`;
-const FOLLOW_Q = (t) => { const s = followUpSuggestion(t); return `An ask that's still waiting for an answer needs a follow-up task, which becomes a Task for you. I suggest "${s.text}", ${dueSaid(s)}. Shall I use that, yes or no?`; }; /* a yes-or-no decision like every other app question (Carverhill, Oct 30: "Use that" wasn't taken as a yes) */
-const FOLLOW_OWN_Q = `What should the task be: ${NEXT_KINDS_SAID}? And when is it due?`; /* after a no to the suggestion: the officer's own words and date */
 // the officer's answer to the suggested follow-up task: "yes" when a short answer that isn't a no (the rule every yes-or-no question uses), "no" on a no, else null (not answered yet)
 /* "Save it" after a save is still about that form, never a yes to the step offered after it (5:34 PM call, Oct 31; 3:47 PM call, Dec 13) */
 const stepAnswer = (t) => /\bsave\b/i.test(String(t)) ? null : followAnswer(t);
 const followAnswer = (last) => last ? turnYesNo(last) : null; /* the turn interpreter (turns.js) */
-const awaitingAsk = (action, d) => !!(d && voiceRule(action).followUpWhen && voiceRule(action).followUpWhen(d));
 const wantsNextStep = (action, d, t) => !!(d && voiceRule(action).nextStepWhen && voiceRule(action).nextStepWhen(d, t)); // declared per form (VOICE_RULES)
 const SUBST_Q = "Was it a substantive interaction, one that advanced the relationship, yes or no?"; /* the app's own yes/no questions ask for a yes or no (Carverhill, Oct 29: train the officer out of "yeah, do that") */
-const NEXT_STEP_Q = "A substantive interaction needs a next step, which becomes a Task for you. Do you want to set it now, yes or no?", NEXT_OWN_Q = `What's the next step: ${NEXT_KINDS_SAID}? And when is it due?`; /* a yes-or-no decision, then the detail (Carverhill, Oct 30) */ /* the app's own question, never a suggested step (the officer decides) */
+// ---- the next step, asked one way on every form that needs one (Carverhill, Dec 21) ----
+// An ask's answer has a standard follow-up (standardNext, drafts.js): Ara suggests it, a no gets the officer's own step, and without one the standard
+// follow-up is used. A meeting or call has none: the officer is asked for the step, and the form stays unsaved until there is one. Nothing skips it.
+const NEXT_OWN_Q = `What's the next step: ${NEXT_KINDS_SAID}? And when is it due?`, NEXT_DUE_Q = "When is it due?";
+const NEXT_HELD = "I can't save this without a next step and a due date. I'll leave the form open on your screen so you can finish it later.";
+/* the whole reply says there is no step to give; "No, call her Tuesday" is a step */
+const NO_STEP = /^(um |uh |well |honestly |sorry |i |i'm |i am )*(no|nope|nah|none|nothing|no idea|have no idea|don't know|do not know|not sure|unsure|don't have (one|any)|no next step|skip (it|that)|not (right )?now|can't think of (one|any|anything))( (thanks|thank you|yet|really|sorry|for now|right now|now|at the moment|i don't|i don't know|i'm not sure|not (right )?now))*$/;
+const nextMissing = (d, t) => wantsNextStep(V.action, d, t) && !outcomeDue(V.action, d) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)); /* the outcome decides it */
+/* the suggestion with the officer's own date when they gave one ("a follow-up in seven days", Oct 28) */
+const nextOffer = (d, t) => { const s = standardNext(V.action, d, t); return s && !optEmpty(d.nextDue) ? Object.assign(s, { due: d.nextDue, own: true }) : s; };
+/* the question the form is waiting on: V.nextQ.at is "offer" (the suggestion), "own" (their own step) or "left" (told it can't be saved) */
+function nextQuestion(d, t) {
+  if (!optEmpty(d.nextStep)) return NEXT_DUE_Q;
+  const s = nextOffer(d, t), q = V.nextQ; if (q && q.at !== "offer" && (s || q.told || nextHeard())) return NEXT_OWN_Q; /* why it's needed is said until the officer has answered once */
+  const lead = `${s ? s.why : "A substantive interaction"} needs a next step, which becomes a Task for you.`;
+  return s ? `${lead} I suggest "${s.text}", ${s.own ? `due on ${fmtDate(s.due)} as you said` : `due in ${s.days} days, on ${fmtDate(s.due)}`}. Shall I use that, yes or no?` : `${lead} ${NEXT_OWN_Q}`;
+}
+const setNextQ = (at) => { V.nextQ = { at, n: G.heardN || 0, told: !!V.nextQ && (V.nextQ.told || !!nextHeard()) }; }; /* n: only words heard after the question answer it */
+const nextHeard = () => V && V.nextQ && (G.heardN || 0) > V.nextQ.n ? officerLines(1)[0] || "" : "";
+const UNSURE = /^(um |uh |well |honestly |sorry |i |i'm |i am )*(not|don't|do not|no)\b/; /* "I'm not sure yet" is read as a yes by turnYesNo (a short answer that isn't a no) */
+const nextOfferYes = () => { const heard = V && V.nextQ && V.nextQ.at === "offer" ? nextHeard() : ""; return !!heard && !UNSURE.test(turnText(heard)) && followAnswer(heard) === "yes"; };
+/* one turn of it, for the draft tool and save_form alike: null when no next step is missing, { filled, say } once the standard follow-up is on the form,
+   else { ask }, { held } (the line that it can't be saved, once) or { quiet } (already told, nothing new said) */
+function nextStepTurn() {
+  const d = readDraft(), t = V.target; if (!nextMissing(d, t)) return null;
+  const s = nextOffer(d, t), at = V.nextQ && V.nextQ.at, heard = nextHeard(), none = !!heard && (NO_STEP.test(turnText(heard)) || (at === "offer" && followAnswer(heard) === "no"));
+  const text = s && (d.nextStep || s.text), use = (say, why) => { Object.assign(V.data, d, { nextStep: text, nextDue: s.due }); V.std = s; ["nextStep", "nextDue"].forEach(k => V.fromVoice.add(k)); renderOverlay(); act("step", `next step "${text}" by ${fmtDate(s.due)}: ${why}`); return { filled: true, say }; };
+  if (nextOfferYes()) return use("", "the officer said yes to the suggestion");
+  if (at === "own" && none && s) return use(`I'll use "${text}", due ${fmtDate(s.due)}, for now. You can change it later.`, "the officer had no step of their own, so the standard follow-up is used");
+  if (at === "own" && none) { setNextQ("left"); act("step", "The officer has no next step: the form stays open, not saved"); return { held: true }; }
+  if (at === "left" && (!heard || none)) return { quiet: true };
+  const offer = s && !d.nextStep && (!at || (at === "offer" && !none)) ? s : null; /* the officer gave a step with no date: only the date is asked */
+  if (at === "offer" && !offer) setNextQ("own");
+  const ask = nextQuestion(d, t); setNextQ(offer ? "offer" : "own"); return { ask, offer };
+}
+const NEXT_AFTER = (nx) => nx.offer ? `If the officer says yes, call the draft tool with nextStep "${nx.offer.text}" and nextDue ${nx.offer.due}; if they give their own words or date, use those; on a no, call it again with nothing new and the app takes it from there.`
+  : "After the answer, call the draft tool with nextStep and nextDue in the officer's words. Never suggest or pick a step or a date for them. If they have none, call it again with nothing new and the app takes it from there.";
+/* the reply when the form can't go on: the line that it stays open, or nothing new to say */
+const nextStopped = (callId, nx) => toolReply(callId, nx.held ? { ok: true, saved: false, status: `NOT saved. Say exactly: "${NEXT_HELD}" Then wait for the officer.` }
+  : { ok: true, saved: false, status: "Still NOT saved: it needs a next step and its due date, and the officer was told. Don't say it again; answer their last words, or wait." });
 // the officer's yes or no to the substantive question, from their last line (Grok sometimes doesn't pass it on): only a line said after the question
 // was heard, the line before theirs in the transcript (Carverhill's 12:53 PM call, Nov 1: "We had a good meeting", said to "What happened?", was taken as
 // a no to a question a slow line never played)
@@ -324,7 +356,7 @@ function yesNoPending(given) { /* given: a line to judge; else the question the 
     return { kind: "step", q, step, yes: `That is a yes to this step: "${step}". Open that step now by calling its tool (never save_form), with no question first; the app asks the first question.`, no: `That is a no to that step: don't open it. If they named something else, do that; otherwise ask what they'd like to do.` }; }
   if (q === LIST_Q) { const say = listNextLine(); return say ? { kind: "list", q, say, yes: `That is a yes. Say exactly: "${say}"`, no: "That is a no: don't read the list. Ask what they'd like to do." } : null; }
   if (NEXT_ASKED_RE.test(q)) return { kind: "next", q,
-    yes: `That is a yes to setting the next step now. Ask exactly "${NEXT_OWN_Q}" and nothing else.`, no: `That is a no: the report goes on without a next step. Never ask about a next step again; call the draft tool again (the fields already in stay), and the app takes it from there.` };
+    yes: `That is a yes to setting the next step now. Ask exactly "${NEXT_OWN_Q}" and nothing else.`, no: `That is a no, but the form can't be saved without a next step. Call the draft tool again (the fields already in stay), and the app takes it from there.` };
   if (/hang up|end the call now/i.test(q)) return null; /* the app's own hang-up questions: idleAnswer and endAnswer take them */
   if (/yes or no\?$/i.test(q)) return { kind: "other", q, yes: "Act on that yes.", no: "Act on that no." };
   return null;
@@ -347,7 +379,7 @@ function ynCheck(r) {
   let why = ""; const asksNext = /next step/i.test(bot) && /\?\s*$/.test(bot);
   if (w.what === "step" && w.ans === "yes" && !G.respTool) why = "didn't open the step";
   else if (w.what === "next" && w.ans === "yes" && !G.respTool && !(asksNext && !OPEN_Q.test(bot))) why = "didn't ask what the next step is";
-  else if (w.what === "next" && w.ans === "no" && !G.respTool && (asksNext || V)) why = asksNext ? "asked about the next step again" : "didn't call the draft tool again"; /* Nov 1 next-step-no run: "No problem." with no tool call left the report unsaved 3 times in 5; with the form already closed there is no tool to call */
+  else if (w.what === "next" && w.ans === "no" && !G.respTool && !asksNext && V) why = "didn't call the draft tool again"; /* Nov 1 next-step-no run: "No problem." with no tool call left the report unsaved 3 times in 5; with the form already closed there is no tool to call */
   else if (w.what === "step" && w.ans === "no" && /do that now/i.test(bot)) why = "offered the same step again";
   if (!why) { if (w.tries > 1) act("step", `Ara followed the officer's ${w.ans} after one nudge`); checkEnd("", "ynWatch"); return; }
   if (w.tries >= CHECK_RULES.ynWatch.asks) { act("step", `Ara's reply still ${why} after one nudge ("${bot.slice(0, 80)}"): waiting for the officer`); guardFired("Ara didn't follow a yes-or-no answer after a nudge", `"${bot.slice(0, 80)}"`); checkEnd("", "ynWatch"); return; }
@@ -388,9 +420,6 @@ function sayCheck(r) {
   const g = NUDGE_ASK() ? `Don't repeat, summarise or answer your last reply again. Ask only this, word for word, and nothing else: "${asksQ ? lastQuestionOf(w.q) : w.q}"` /* her reply quoted back made her answer it again (Kip, v1.6.7 A/B: d_on6 32 s repeat) */
     : `${w.guide} Your last reply ("${bot.slice(0, 100)}") didn't ask it. Ask it now.`; setTimeout(() => { if (G.live && checkNow("sayWatch") === w) askWithNote(g, asksQ ? lastQuestionOf(w.q) : w.q); }, 0);
 }
-// the officer's answer to Ara's own next-step question counts the same as the app's (Oct 31: she asked "Do you want to set it now?" from still_needed, and the app,
-// which only took a yes after its own question, asked again)
-function nextAnswerByAra() { if (V && !V.askedNext && NEXT_ASKED_RE.test(askedBefore(2))) { V.askedNext = true; act("step", "Ara asked the next-step question herself: the officer's answer counts"); } }
 // the officer asks what's next with no form open (Carverhill's 4:29 PM call, Nov 13: "What can we do next?" got Ara's menu of things she can do): the app hands Ara the next step for the contact in context
 const NEXT_ASK_BY_OFFICER = /^(so |and )?(what('s| is)( the)? next( step)?|what (can|do|should) (we|i) do (next|now)|what('s| is) (next|now))( for (him|her|them|[a-z]+( [a-z]+)?))?$/; /* the whole line, 8 words at most: dictation that happens to carry "what's next" is not an ask */
 const nextCtxContact = () => G.nextCtx && Date.now() - G.nextCtx.at < 10 * 60e3 ? contactById(G.nextCtx.contactId) : null;
@@ -598,25 +627,10 @@ async function hfSave(callId, data, lead, short) { /* short: only the changed fi
   const nc = takeNextConfirm(V.action);
   if (nc) { const cur = readDraft(); cur.nextStep = nc.nextStep; if (normDate(nc.nextDue)) cur.nextDue = normDate(nc.nextDue);
     ["nextStep", "nextDue"].forEach(k => V.fromVoice.add(k)); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `next step "${nc.nextStep}": the officer said yes to it`); }
-  { const d = readDraft(); if (wantsNextStep(V.action, d, V.target) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)) && !V.nextSkipped) {
-    if (awaitingAsk(V.action, d)) { const s = followUpSuggestion(V.target), last = (officerLines(1)[0] || "");
-      const fa = V.askedFollow ? followAnswer(last) : null;
-      if (V.askedFollow && fa === "yes") { const cur = readDraft(); cur.nextStep = s.text; cur.nextDue = s.due; V.fromVoice.add("nextStep"); V.fromVoice.add("nextDue"); V.data = prefill(V.action, cur, V.target); renderOverlay(); act("step", `follow-up task "${s.text}" by ${fmtDate(s.due)}, the officer said yes to the suggestion`); }
-      else if (V.askedFollow === "own" || fa === "no") { V.askedFollow = "own";
-        act("step", `The officer said no to the suggested follow-up task: the app asks for their own words`);
-        toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${FOLLOW_OWN_Q}`, error: `Not read back yet: the officer said no to the suggested follow-up task, so the app asked what the task should say and when it's due. After the answer, call the draft tool with nextStep and nextDue in their words.` });
-        return; }
-      else { V.askedFollow = true;
-        toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${FOLLOW_Q(V.target)}`, error: `Not read back yet: the app asked the officer whether to use the suggested follow-up task "${s.text}" due ${s.due}, yes or no. If they say yes (any short answer that isn't a no), call the draft tool with exactly that nextStep and nextDue ${s.due}; if they say no, the app asks for their own words and date, use those.` });
-        return; } }
-    else { nextAnswerByAra(); const last = (officerLines(1)[0] || ""), na = V.askedNext ? followAnswer(last) : null; /* the same yes-or-no rule as the follow-up suggestion */
-      if (V.askedNext && na === "no") { V.nextSkipped = true; act("step", "The officer said no to setting a next step now: the report goes on without one"); }
-      else if (V.askedNext === "own" || na === "yes") { V.askedNext = "own";
-        toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${NEXT_OWN_Q}`, error: "Not read back yet: the officer said yes to setting the next step, so the app asked what the step is and when it's due. After the answer, call the draft tool with nextStep and nextDue in their words." });
-        return; }
-      else { V.askedNext = true;
-        toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${NEXT_STEP_Q}`, error: "Not read back yet: a substantive interaction (or an ask that wasn't declined) needs a next step and its due date, and the app asked whether to set it now, yes or no. On yes the app asks what the step is and when it's due: call the draft tool with nextStep and nextDue in the officer's words; on no it goes on without one." });
-        return; } } } }
+  const nx = nextStepTurn();
+  if (nx && nx.ask) { toolReply(callId, { ok: false, saved: false, field: "nextStep", ask_exactly: `${lead ? lead + " " : ""}${nx.ask}`, error: `Not read back yet: it needs a next step and its due date, and the app asked for it. ${NEXT_AFTER(nx)}` }); return; }
+  if (nx && !nx.filled) { nextStopped(callId, nx); return; }
+  if (nx && nx.say) lead = `${lead ? lead + " " : ""}${nx.say}`;
   const key = V.action + JSON.stringify(readDraft()); let c = G.saveCheck;
   /* a form that can't be saved is never read back, and a refused one isn't read again until it changes (plan v1.1 item 2: an ask dated after
      today was read back about eight times, Dec 16) */
@@ -843,8 +857,7 @@ function formPosition() {
   // made the reconnect say "Could you say that again?", and Ara guessed "that" from two forms earlier). One rule for every form.
   // (arm() puts the form in the state that question implies; only the caller that actually asks it calls arm, the status readers don't)
   if (voiceRule(V.action).alwaysAsk === "substantive" && !V.fromVoice.has("substantive")) return { where: "The interaction report still needs to know whether it was substantive; that question is pending.", ask: SUBST_Q, arm: () => { V.askedSubst = true; } };
-  if (wantsNextStep(V.action, d, V.target) && (optEmpty(d.nextStep) || optEmpty(d.nextDue)) && !V.nextSkipped) { const follow = awaitingAsk(V.action, d);
-    return { where: `The "${A.title}" form needs its next step; the app asks its own next-step question itself. After the answer, call the draft tool with nextStep and nextDue in the officer's words.`, ask: follow ? (V.askedFollow === "own" ? FOLLOW_OWN_Q : FOLLOW_Q(V.target)) : (V.askedNext === "own" ? NEXT_OWN_Q : NEXT_STEP_Q), arm: () => { if (follow) V.askedFollow = V.askedFollow || true; else V.askedNext = V.askedNext || true; } }; }
+  if (nextMissing(d, V.target)) return { where: `The "${A.title}" form needs its next step; the app asks its own next-step question itself. After the answer, call the draft tool with nextStep and nextDue in the officer's words.`, ask: nextQuestion(d, V.target), arm: () => { if (!V.nextQ) setNextQ(nextOffer(d, V.target) ? "offer" : "own"); } };
   if (!V.askedOptional && !formIs("optional") && optSteps().length > 1) return { where: `Every required field of the "${A.title}" form is in; the app asks whether to save it or add the optional details first, itself.`, ask: `That's everything the ${formName(A)} form needs for ${optWho()}. Save it, or add the optional details first?`, arm: () => { V.askedOptional = true;
       V.opt = { done: [] }; formEvent("FORM_OPTIONAL");
       V.choice = "saveOrOpt"; } };

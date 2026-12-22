@@ -328,22 +328,36 @@ test("Recording the ask (Dec 11, guide item 6.5): Record the ask opens the Meeti
   const F = "#app .inlineform";
   ok(await p.isVisible(F + " #f_includesAsk:checked") && /Record the ask/.test(await p.textContent(F)) && await p.inputValue(F + " #f_outcome") === "Ask made" && await p.isDisabled(F + " #f_nextStep"), "Record the ask didn't open its form inline with the ask ticked and the next step waiting");
   ok(/\$40,000 · /.test(await p.inputValue(F + " #f_askLine")) && !(await p.$(F + " .fbox.counter")), "the planned ask line is missing, or the counter shows before Countered");
-  await p.fill(F + " #f_subject", "Lunch at the Harbor Grill"); await p.selectOption(F + " #f_meetingType", "In person");
+  const order = await p.evaluate((F) => [...document.querySelectorAll(F + " [id^=f_]")].map(e => e.id.slice(2)), F);
+  ok(!(await p.$(F + " #f_subject")) && !(await p.$(F + " #f_forName")) && order.join() === "status,meetingType,date,substantive,outcome,includesAsk,askLine,amount,response,fund,summary,nextStep,nextDue", "Record the ask's fields or their order (Dec 21): " + order);
+  const star = (k) => p.evaluate(([F, k]) => !!document.querySelector(F + " #f_" + k).closest(".fld").querySelector(".req"), [F, k]);
+  ok(/Notes - key points/.test(await p.textContent(F)) && await star("summary") && await star("nextStep") && await star("nextDue"), "Notes - key points, Next step or its due date isn't starred from the start");
+  await p.selectOption(F + " #f_response", "Declined"); await p.waitForTimeout(250);
+  ok(!(await star("nextStep")) && !(await star("nextDue")) && await p.inputValue(F + " #f_nextStep") === "", "Declined still asks for a next step");
+  await p.selectOption(F + " #f_response", "Awaiting"); await p.waitForTimeout(250);
+  ok(/^Follow up with Elena to get an answer on the ask$/.test(await p.inputValue(F + " #f_nextStep")) && await p.inputValue(F + " #f_nextDue"), "Awaiting didn't start with the standard follow-up");
+  await p.selectOption(F + " #f_response", "Accepted"); await p.waitForTimeout(250);
+  ok(await p.inputValue(F + " #f_nextStep") === "Follow up on agreed gift: $40,000", "Accepted didn't change the standard follow-up: " + await p.inputValue(F + " #f_nextStep"));
+  await p.fill(F + " #f_amount", "45000"); await p.locator(F + " #f_amount").blur(); await p.waitForTimeout(150);
+  ok(await p.inputValue(F + " #f_nextStep") === "Follow up on agreed gift: $45,000", "the standard follow-up didn't follow the amount"); await p.fill(F + " #f_amount", "40000"); await p.locator(F + " #f_amount").blur();
+  await p.selectOption(F + " #f_meetingType", "In person");
   await p.selectOption(F + " #f_response", "Countered"); await p.waitForTimeout(250);
   ok(await p.isVisible(F + " .fbox.counter #f_agreedAmount") && /Same as the ask/.test(await p.textContent(F + " .fbox.counter")) && !(await p.isDisabled(F + " #f_nextStep")), "Countered didn't show the counter section or open the next step");
   await p.fill(F + " #f_nextStep", "Follow up on the agreed pledge"); await p.fill(F + " #f_nextDue", "2026-12-20");
   ok(/outright gift agreed/.test(await p.textContent(F)), "the footer doesn't say what saving the counter does");
   await p.tap(F + " [data-act=save]"); await p.waitForTimeout(300);
+  ok(await p.isVisible("text=Fill in Notes - key points before saving."), "the ask saved without its key points");
+  await p.fill(F + " #f_summary", "They want to spread it out."); await p.tap(F + " [data-act=save]"); await p.waitForTimeout(300);
   ok(await p.isVisible("text=Add the counter amount before saving."), "a counter saved without its amount");
   await p.fill(F + " #f_agreedAmount", "30000"); await p.fill(F + " #f_terms", "Over three years"); await p.tap(F + " [data-act=save]"); await p.waitForTimeout(500);
   let st = await state(p), c = st.contacts.find(x => x.first === "Elena"), o = st.opps.find(x => x.contactId === c.id);
   ok(o.stage === "Commitment" /* Elena's ask is outright: the agreed counter is the commitment */ && o.asks[0].amount === 30000 && o.asks[0].terms === "Over three years" && o.asks[1].status === "Countered", "the counter wasn't recorded: " + JSON.stringify([o.stage, o.asks.slice(0, 2)]));
-  ok(st.interactions.some(i => i.oppId === o.id && i.kind === "ask" && i.subject === "Lunch at the Harbor Grill") && st.history.some(h => /terms: Over three years/.test(h.text)), "the meeting or the terms didn't reach History");
+  ok(st.interactions.some(i => i.oppId === o.id && i.kind === "ask" && i.subject === "Meeting with Elena Vasquez") && st.tasks.filter(k => k.oppId === o.id && k.follow).length === 1 && st.history.filter(h => /^Task added: Follow up on the agreed pledge/.test(h.text)).length === 1 && st.history.some(h => /terms: Over three years/.test(h.text)), "the meeting or the terms didn't reach History");
   // Ruth: Cultivation, no planned ask; a meeting ticks the ask in and out
   await p.evaluate(() => { const c = S.contacts.find(x => x.first === "Ruth"); S.sel.opp = S.opps.find(o => o.contactId === c.id).id; S.oTab = "activities"; go("opp"); }); await p.waitForTimeout(400);
   await p.tap(".addbar [data-form=interaction]"); await p.waitForTimeout(300);
   await p.fill(F + " #f_subject", "Coffee"); await p.check(F + " #f_includesAsk"); await p.waitForTimeout(300);
-  ok(await p.isVisible(F + " #f_amount") && /unplanned/.test(await p.inputValue(F + " #f_askLine")) && await p.inputValue(F + " #f_subject") === "Coffee", "ticking the ask on a meeting didn't turn it into the ask form for an unplanned ask");
+  ok(await p.isVisible(F + " #f_amount") && /unplanned/.test(await p.inputValue(F + " #f_askLine")) && await p.evaluate(() => readDraft().subject) === "Coffee", "ticking the ask on a meeting didn't turn it into the ask form for an unplanned ask");
   await p.uncheck(F + " #f_includesAsk"); await p.waitForTimeout(300);
   ok(!(await p.$(F + " #f_amount")) && await p.inputValue(F + " #f_subject") === "Coffee" && await p.isVisible(F + " #f_status"), "unticking didn't go back to the Meeting or call form");
 });
@@ -399,12 +413,10 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
     await p.tap("[data-act=save]"); await p.waitForTimeout(400);
   }
   let st = await state(p); const oid = (n) => st.opps.find(o => o.stage !== "Closed" && st.contacts.find(c => c.id === o.contactId && c.first + " " + c.last === n));
-  // the officer's next step on an awaiting ask is the follow-up task itself (one task, linked to Record the response); with no next step the app adds "Check on the answer" 14 days on
+  // the officer's next step on an awaiting ask is the follow-up task itself (one task, linked to Record the response)
   const o1 = oid(who), o2 = oid(other), check = (o) => st.tasks.find(k => k.oppId === o.id && k.askCheck && k.text === "Send the proposal");
   ok(o1.stage === "Ask Made" && o1.asks[0].status === "Made" && check(o1) && !check(o1).done && check(o1).due === "2026-10-25" && !st.tasks.some(k => k.oppId === o1.id && /^Check on the answer/.test(k.text)), "an awaiting ask's next step isn't its one follow-up task: " + JSON.stringify(st.tasks.filter(k => k.oppId === o1.id)));
   ok(/Task added: Send the proposal by Oct 25 \(the follow-up on this ask\)/.test((await p.evaluate(() => document.body.innerText))), "History doesn't state the task was added");
-  const auto = await p.evaluate(() => { const S = window.__demo.state, o = S.opps.find(x => x.stage === "Ask Made"), c = S.contacts.find(x => x.id === o.contactId), a = latestAsk(o); const keep = S.tasks; S.tasks = S.tasks.filter(k => k.oppId !== o.id); const out = askOutcome(o, c, a, { response: "Awaiting", date: "2026-10-21" }, "Ask recorded") + " | " + JSON.stringify(S.tasks.filter(k => k.oppId === o.id && /^Check on the answer/.test(k.text)).map(k => [k.text, k.due])); S.tasks = keep; return out; });
-  ok(/A task to check on \w+'s answer by Nov 4 was added\. \| \[\["Check on the answer to the \$5,000 ask","2026-11-04"\]\]/.test(auto), "without a next step the app didn't add the 14-day check task: " + auto);
   // Tasks list: the task's text is a link that opens the opportunity with Record the response over it, Response focused
   await tab(p, "Tasks"); await p.waitForTimeout(300);
   const link = p.locator(`.trow[data-tid="${check(o1).id}"] .fchip[data-form=response]`);
@@ -445,7 +457,9 @@ test("Oct 28 ask follow-up: an awaiting ask creates the 14-day check task, its t
   await said(p, `${seed.name} got back to me, they countered at twenty thousand.`);
   const r = await ara(p, "show_ask_response_draft", { contact_name: seed.name, response: "Countered", agreedAmount: 20000, date: "2026-10-28" });
   ok(r.ok !== false && await p.evaluate(() => V && V.action === "response" && V.data.response === "Countered"), "the voice response draft didn't open: " + JSON.stringify(r));
-  await p.tap("[data-act=save]"); await p.waitForTimeout(500);
+  await p.tap("[data-act=save]"); await p.waitForTimeout(300);
+  ok(await p.isVisible("text=Add the next step and next step due before saving."), "a countered response saved without a next step (Dec 21)");
+  await p.fill("#f_nextStep", "Send the pledge form"); await p.fill("#f_nextDue", "2026-11-04"); await p.tap("[data-act=save]"); await p.waitForTimeout(500);
   st = await state(p); const o3 = st.opps.find(o => o.id === seed.oid);
   ok(o3.stage === "Ask Made" && o3.asks[0].status === "Agreed, pledge to follow" && o3.asks[0].amount === 20000 && o3.asks[1].status === "Countered" && st.tasks.filter(k => k.oppId === o3.id && /^Check on the answer/.test(k.text)).every(k => k.done), "a countered response didn't create the follow-on ask and settle the check task: " + JSON.stringify(o3.asks));
   // a phone with an older ask still awaiting gets the task from the data upgrade, and the example task takes the standard wording
@@ -560,5 +574,31 @@ test("The Actions menu's other items (Carverhill, Dec 12): Add note, Add partici
   ok(await p.getAttribute(".tbar .back", "data-go") === "search", "Back from a search result doesn't return to the results"); await p.tap(".tbar .back"); await p.waitForTimeout(300);
   ok(await titleOf(p) === "Search results", "Back didn't land on the results");
   ok(await p.evaluate(() => { celebrate(); openForm("task", S.contacts[0].id); return !document.querySelector(".party"); }), "the celebration stayed over the next form");
+});
+test("The next step, one rule (Carverhill, Dec 21): a yes to an accepted ask gets a suggested follow-up; a no, then no step of the officer's own, uses it, says so and reads it back; the save makes one task and one History line", async (p) => {
+  await signIn(p); await p.waitForFunction(() => window.__ws && G.status === "Listening", null, { timeout: 8000 }); await p.waitForTimeout(300);
+  const setup = (type) => p.evaluate((type) => { V = null; G.recent = []; renderOverlay(); const c = S.contacts.find(x => x.first === "Elena"), o = S.opps.find(x => x.contactId === c.id); o.stage = "Ask Planning"; delete o.pledge; o.asks = [{ fund: "National C3", campaign: "National", amount: 50000, askType: type, status: "Planned", plannedDate: "2026-12-20" }]; S.tasks = S.tasks.filter(t => t.oppId !== o.id); S.history = S.history.filter(h => h.oppId !== o.id); save(); return o.id; }, type);
+  const draft = { contact_name: "Elena Vasquez", date: "2026-12-21", meetingType: "In person", amount: 50000, fund: "National C3", response: "Accepted", summary: "She said yes to the fifty thousand." };
+  const open = async () => { await said(p, "Record the ask for Elena Vasquez, in person today, fifty thousand for National C3. She accepted."); return ara(p, "show_ask_result_draft", draft); };
+  const own = "What's the next step: an in-person meeting, a phone call, a video call, an email, or something else? And when is it due?";
+  let id = await setup("Outright"), r = await open();
+  ok(/^An agreed gift needs a next step, which becomes a Task for you\. I suggest "Follow up on agreed gift: \$50,000", due in 10 days, on .*31.*\. Shall I use that, yes or no\?$/.test(r.ask_exactly || ""), "an accepted ask didn't get the suggestion: " + JSON.stringify(r));
+  r = await ara(p, "save_form", { confirmed: false }); ok(/Shall I use that/.test(r.ask_exactly || "") && !r.read_back, "nothing was said, yet the question moved on: " + JSON.stringify(r));
+  ok(await p.evaluate(() => ["No.", "No, thanks.", "I don't know.", "I'm not sure yet.", "Not right now.", "I don't have one right now.", "No, I don't."].every(x => NO_STEP.test(turnText(x))) && !["No, call her Tuesday.", "Nothing fancy, just call her.", "Call her later this week.", "Not sure, maybe a call next week.", "Email."].some(x => NO_STEP.test(turnText(x)))), "which answers mean there is no step");
+  await said(p, "I'm not sure yet."); r = await ara(p, "show_ask_result_draft", { contact_name: "Elena Vasquez" });
+  ok(((r.status || "") + (r.ask_exactly || "")).includes(own), "\"I'm not sure yet\" was taken as a yes, or didn't get the question for the officer's own step: " + JSON.stringify(r));
+  r = await ara(p, "save_form", { confirmed: false }); ok(r.ask_exactly === own && !r.read_back, "the same answer was counted twice: " + JSON.stringify(r));
+  await said(p, "I don't know."); r = await ara(p, "save_form", { confirmed: false });
+  ok(/^I'll use "Follow up on agreed gift: \$50,000", due .*31.*, for now\. You can change it later\./.test(r.read_back || "") && /Yes to save, or no to change something\?$/.test(r.read_back), "with no step of their own the standard follow-up wasn't used and read back: " + JSON.stringify(r));
+  ok(await p.evaluate(() => !!V && V.data.nextDue === "2026-12-31"), "the standard follow-up isn't on the form");
+  await p.evaluate(() => { G.hands = false; paintCall(); }); await p.tap("[data-act=save]"); await p.waitForTimeout(400);
+  let st = await state(p); ok(st.tasks.filter(k => k.oppId === id && !k.done).length === 1 && st.history.filter(h => h.oppId === id && /^Task added/.test(h.text)).length === 1, "not one task and one History line: " + JSON.stringify([st.tasks.filter(k => k.oppId === id), st.history.filter(h => h.oppId === id).map(h => h.text)]));
+  // a pledge ask names the pledge; a yes fills it; then the answer changes and the follow-up on the form follows
+  await p.evaluate(() => { G.hands = true; }); id = await setup("Pledge"); r = await open();
+  ok(/^An agreed pledge needs a next step.*Follow up on agreed pledge: \$50,000/.test(r.ask_exactly || ""), "a pledge ask's suggestion: " + JSON.stringify(r));
+  await said(p, "Yes."); r = await ara(p, "save_form", { confirmed: false });
+  ok(/Follow up on agreed pledge/.test(r.read_back || "") && !/for now/.test(r.read_back), "a yes to the suggestion wasn't read back: " + JSON.stringify(r));
+  await said(p, "Change it, she's still thinking about it."); r = await ara(p, "show_ask_result_draft", { contact_name: "Elena Vasquez", response: "Awaiting" });
+  ok(await p.evaluate(() => V.data.response === "Awaiting" && V.data.nextStep === "Follow up with Elena to get an answer on the ask"), "the follow-up on the form didn't follow the changed answer: " + JSON.stringify([r, await p.evaluate(() => [V.data.response, V.data.nextStep])]));
 });
 };
