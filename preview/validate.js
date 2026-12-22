@@ -67,6 +67,18 @@ function unsure(t) { /* t: turnText */
   const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
   return !(/\b(yes|yeah|yep|yup)\b|\bbut (ok|okay|sure|save|go ahead|do it)\b/.test(after) || (YES_FIRST.test(before) && /\b(save|go ahead|do it)\b/.test(before))); }
 const hfYes = (text) => { const t = turnText(text); return HF_YES.test(UNSURE_OFF() ? t : t.replace(/\bright now\b/g, "now")) && !HF_NO.test(t) && !unsure(t); }; /* "right now" is a time, not a yes */
+// An unsure reply gives the form nothing (Kip's calls 2aed1bcb and 60878fdf, Dec 22: "I'm not sure yet." at a read-back was nudged into a tool call, and
+// became the note)
+/* window.__unsureKeep = "off": as before */
+const UNSURE_KEEP = () => window.__unsureKeep !== "off" && !UNSURE_OFF();
+/* nothing in it but not being sure: "I'm not sure yet", "I don't know if I should save it"; "Not sure he can meet before June" says something */
+const UNSURE_FILL = new Set("a about all am and anything be can can't cannot do don't even for give have haven't hmm honestly i i'd i'll i'm i've idea if is it it's just know later let me maybe minute moment need no not now okay ok on one perhaps quite really right save say second should so sorry still sure that that's the think this time to um uh unsure undecided want we well what which yeah yes yet certain decide decided correct isn't".split(" "));
+const bareUnsure = (text) => { const t = turnText(text); return !!t && (unsure(t) || /\bdon't have (one|any)\b/.test(t)) && t.split(" ").every(w => UNSURE_FILL.has(w)); };
+/* the officer's last words are an unsure answer to a read-back that is still waiting; "Add that I'm not sure he'll renew" is a change. fresh: they haven't
+   started speaking again since (a tool call can come before the words it answers) */
+function unsureAtReadback(fresh) {
+  const h = G.lastHeard; if (!UNSURE_KEEP() || !V || !G.saveCheck || !h || (fresh && h.at < speechAt())) return "";
+  const t = turnText(h.text); return unsure(t) && !/\b(add|change|make|put|write|note|instead|include)\b/.test(t) ? t : ""; }
 const YES_WORDS = /\b(yes|yeah|yep|sure|ok|okay|fine|allowed|permitted|go ahead|of course|absolutely)\b/, NO_WORDS = /^(no|nope|nah|not)\b|\b(don't|do not|not ok|not okay|shouldn't|can't)\b/;
 // a reply that names a field of the open form ("The amount", "the date") is the officer saying what to change, never a yes (5:08 PM call, Oct 31:
 // "The amount" after "No, to change something" saved a $3 ask)
@@ -162,6 +174,8 @@ function applyEvidence(action, data, name) {
   A.fields.forEach(f => {
     if (f.fixed || pre.includes(f.k)) return; /* prefilled from the record (VOICE_RULES): not subject to the officer-said rule */
     const v = data[f.k]; if (v === null || v === undefined || v === "") return;
+    if (G.live && UNSURE_KEEP() && (!f.type || f.type === "area") && bareUnsure(v)) { vlog(`${name}: dropped ${f.label} "${v}" (not an answer: the officer isn't sure)`); delete data[f.k]; if (f.k === "nextStep") delete data.nextDue;
+      dropped.push(SHORT_LABEL[f.k] || f.label.toLowerCase() + (f.req ? " (ask for it)" : "")); return; }
     const zero = f.type === "money" && !(toNum(v) > 0); if (!zero && !lines.length) return;
     // already on the form from an earlier turn, or the app's own prefill (the interaction trio only when the officer's words put it there: an unticked box is not evidence)
     if (!zero && V && V.action === action && V.data && V.data[f.k] === v && (!INTERACTION_ONLY.has(f.k) || (V.fromVoice && V.fromVoice.has(f.k)))) return;

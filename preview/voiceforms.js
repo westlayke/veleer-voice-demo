@@ -269,6 +269,7 @@ function optStep(callId, data) {
   const boolQ = st.group || (st.f && st.f.type === "bool"), textQ = st.f && (!st.f.type || ["area", "text"].includes(st.f.type));
   /* a text answer is moved on only when move-on words are the whole answer ("No, that's it" still is): "No reply since the summer" is a note (Kip None T5, Dec 17) */
   if (step !== "skip" && !boolQ && (textQ ? MOVE_ON_ALL : MOVE_ON_LEAD).test(String(data.value || "").trim())) { act("step", `optional field ${k}: "${data.value}" taken as move on`); data = { step: "skip" }; }
+  if (UNSURE_KEEP() && textQ && bareUnsure(data.value)) { act("step", `optional field ${k}: "${data.value}" isn't an answer: moved on`); data = { step: "skip" }; }
   if (data.step === "skip") { V.opt.done.push(k); act("step", "optional field skipped: " + k); optAsk(callId, "No problem."); return; }
   const v = optParse(k, data.value, st);
   if (v === null) {

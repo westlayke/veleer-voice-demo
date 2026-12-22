@@ -1372,6 +1372,7 @@ function toolCheck(r) {
   const acted = (G.heardN || 0) <= (G.toolHeardN || 0); /* a tool call already answered the officer's last words (Patient Pat: "In person." was filled, then Ara's "Okay." to the app's guidance drew three asks) */
   if (acted) return;
   const declined = heard ? readTurn(heard) : ""; if (["no", "hold", "partial"].includes(declined)) return; /* "I'll leave it for now" (8:20 AM call, Dec 16): nothing to nudge */
+  if (heard && (unsureAtReadback() || (UNSURE_KEEP() && V && bareUnsure(heard) && !nextMissing(readDraft(), V.target)))) { act("step", `"${heard.slice(0, 40)}" gives the form nothing to fill in: no tool call asked for`); return; } /* a missing next step still needs the call: the app takes it from there (nextStepTurn) */
   const promise = promised(G.bot);
   if (!V && heard && (promise || FORM_REQ_RE.test(heard) && !NOT_ANSWER_RE.test(heard))) { kind = "open the form"; /* her own promise counts even after a bare yes (Patient Pat: "Sure, let's add that." to the next-step yes, no tool) */
     guide = (promise ? `Your reply ("${G.bot.slice(0, 120)}") promised a form but had no tool call` : `The officer asked for a form ("${heard.slice(0, 120)}") and your last reply had no tool call`) + `, so nothing opened on the screen. Call that form's tool now, with whatever fields you have (none is fine); the app then asks the first question. Say nothing else.`; }

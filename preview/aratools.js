@@ -451,6 +451,11 @@ function draftTool(callId, name, data) {
   if (["ask", "response"].includes(tool.action) && data.agreedAmount != null) { const d0 = V && V.action === tool.action ? readDraft() : {};
     const asked = toNum(data.amount != null ? data.amount : d0.amount) || (tool.action === "response" ? askedOf(target.opp) : null);
     if ((data.response || d0.response) === "Countered" && toNum(data.agreedAmount) === asked) { vlog(`${name}: agreedAmount ${data.agreedAmount} dropped: a counter equal to the amount asked`); delete data.agreedAmount; } }
+  // the officer isn't sure at the read-back: what Ara changes now is a guess, so the form stays as it was read back
+  if (V && V.action === tool.action && unsureAtReadback(true)) { const u = unsureAtReadback(true), d0 = readDraft(), bare = bareUnsure(u);
+    const lost = Object.keys(data).filter(k => String(data[k] ?? "") !== String(d0[k] ?? "") && (bare || (typeof data[k] === "string" && unsure(turnText(data[k]))))); lost.forEach(k => { delete data[k]; });
+    if (lost.length) act("step", `${name}: ${lost.join(", ")} not changed: the officer only said "${u}"`);
+    if (!Object.keys(data).some(k => String(data[k] ?? "") !== String(d0[k] ?? ""))) { toolReply(callId, { ok: true, saved: false, changed: false, status: "Nothing was changed or saved: the officer isn't sure yet, and the form stays open as it was read back. Say in a few words that they can take their time, then wait. Never say anything was changed." }, !((G.lastBotAt || 0) > G.lastHeard.at)); return; } } /* she already answered them: no second line */
   // a yes to the suggested next step: nextStepTurn puts it on the form, so Ara's copy of it isn't judged as the officer's words
   if (V && V.action === tool.action && nextOfferYes()) { const s = nextOffer(readDraft(), target); delete data.nextStep; if (s && normDate(data.nextDue || "") === s.due) delete data.nextDue; }
   // every value must trace to the officer's words, a $0 amount, an invented rating and the interaction report's substantive flag, next step and outcome included (validate.js)

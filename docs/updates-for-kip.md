@@ -4,6 +4,19 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 22 ~12:34 PM ET: an unsure reply gives a form nothing ([kip-test], preview only)
+
+- For your failed calls 2aed1bcb-mxyum7un and 60878fdf-mxyurdgm on 8004c30. Approved by Kay, relayed by you, Dec 22. Live untouched.
+- **Cause:** 8004c30 stopped "I'm not sure yet" reading as a yes, so it no longer skipped the didn't-fill-the-form guard, which told Ara to call the tool "with what they said". Nothing then stopped those words being taken as a field's text.
+- **Fix, shared by every form, two halves:**
+  - `toolCheck` (voice.js): an unsure reply at a read-back asks for no tool call, nor does one with nothing else in it while a form is open. Exception: a missing next step, where the app needs the call to go on.
+  - `draftTool` / `applyEvidence` / `optStep`: at a read-back, a change Ara sends after a reply that is only unsure is refused and the form stays as read back. Anywhere, words that say only that they're unsure are never a text field's value; at an optional question they move it on.
+- **Still taken:** "Not sure he can meet before June." as a note; "Add that I'm not sure he'll renew."; a real change said after the unsure reply.
+- **On by default;** `window.__unsureKeep = "off"` is as before (your failure reproduces with it off). `window.__unsure = "off"` turns both off.
+- **Checks:** new 58-unsurekeep.js, 11 checks: your sequence on note, task, contact and interaction (notes and next step). With only the guard half disabled 6 fail; with only the field half disabled 7 fail. Full preview suite 382/382.
+- Lines 7970 -> 7991; distinct `G.` names 236 -> 236.
+- **Please retest:** "I'm not sure yet." at the note read-back, then "Yes, save it."; the same on a task and an interaction; and once "I'm not sure yet." then "Make it three years." to see a real change still lands.
+
 ## Dec 22 ~12:49 AM ET: "I'm not sure yet" is never a yes ([kip-test], preview only)
 
 - Approved by Kay, relayed by you, Dec 22. Live untouched. Your pass on 8545273: calls begun after this build loads are on the new code; this fix is the only difference in the app.
