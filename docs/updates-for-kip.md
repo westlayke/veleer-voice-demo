@@ -4,6 +4,16 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 23 ~1:00 AM ET: Back says "Back" and returns to the screen you came from (preview only)
+
+- Asked for by Carverhill (Dec 23): one Back button on every open record, phone and computer (Screens Build Guide R87). Live untouched.
+- **What changed:** the button always says "Back". An opportunity opened from a contact goes back to that contact, not to the Opportunities list. Same from Home, Tasks and search results, after a save, and for "Go back" by voice. With no earlier screen, a record goes to its list. Settings and How it works follow the same rule.
+- **One shared rule** (`trackScreen`, `backTo`, `goBack` in screens.js) replaces four special cases (`S.searchBack`, `S.flowBack`, `G.fromSearch`, `G.hfBack`).
+- **By voice:** the app's line names a record as "Back on the contact." or "Back on the opportunity."; lists are as before.
+- **Checks:** new 59-back.js, 6 checks. Full preview suite 388/388.
+- Lines 7991 -> 8003; distinct `G.` names 245 -> 243.
+- No voice prompt or form behaviour changed, so no 13-flow run is asked for.
+
 ## Dec 22 ~11:22 PM ET: LIVE, preview f53564c (stamped Dec 22, 12:34 PM ET)
 
 - Approved by Kay ("Make it live", Dec 22), relayed by you. Live was the Dec 19, 2:20 PM ET build (8936375).
