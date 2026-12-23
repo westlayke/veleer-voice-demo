@@ -14,7 +14,7 @@ test("Contact opens from the list and the back button returns", async (p) => {
   await p.tap("[data-contact] >> nth=0"); await p.waitForTimeout(400);
   ok(await titleOf(p) === "Contact", "contact record did not open");
   const b = await p.$eval(".back", e => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, t: e.textContent.trim() }; });
-  ok(b.t === "Contacts", `back button says "${b.t}"`); ok(b.w >= 44 && b.h >= 44, `back button tap area is ${Math.round(b.w)}x${Math.round(b.h)}`);
+  ok(b.t === "Back", `back button says "${b.t}"`); ok(b.w >= 44 && b.h >= 44, `back button tap area is ${Math.round(b.w)}x${Math.round(b.h)}`);
   await p.tap(".back"); await p.waitForTimeout(300); ok(await titleOf(p) === "Contacts", "back did not return to Contacts");
 });
 test("Opportunity opens from the list and the back button returns", async (p) => {
@@ -46,7 +46,7 @@ test("Top row (doc 2): the menu button at the top left, search, the initials and
   ok(await titleOf(p) === "Search results" && await p.inputValue("#gsIn") === "ito" && !(await p.$(".gsmodal")), "Enter in the search field didn't show the results screen");
   await p.fill("#gsIn", "zzqx"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(250);
   ok(await p.isVisible("main .empty >> text=Nothing matches"), "a search with no matches didn't say so");
-  ok((await p.textContent(".back")).trim() === "Settings", "Back on the results doesn't return to the screen the search started from");
+  ok(await p.getAttribute(".back", "aria-label") === "Back to Settings", "Back on the results doesn't return to the screen the search started from");
   await p.fill("#gsIn", "ito"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(250);
   await p.tap(".gsrow >> text=Ito, Ken"); await p.waitForTimeout(300);
   const st = await state(p);

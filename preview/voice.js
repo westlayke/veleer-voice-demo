@@ -774,7 +774,7 @@ const CALL_KEEP = new Set(["live", "ws", "ctx", "stream", "node", "out", "outAn"
   "session", "visit", "lastRow", "lastAct", "clockSeen", "naOpen", /* the activity log and the screens */
   "resume", "keepRecent", "keepHands", "keepArm", "recent", "saves", "convId", "convAt", "warm", "warmTyped", "passReady", /* Carry on, and the line warmed on the first touch */
   "endedByLock", "lockResume", "micEndedAtLock", "hiddenAt", "lockPaused", "soundPausedAt", "micMutedAt", "leftFor", "callWatch", "interrupting", /* a call cut off by the phone */
-  "lastSave", "whatNext", "hfBack", "hfForm", "cultUI", "asgOpp", "fromSearch", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
+  "lastSave", "whatNext", "hfForm", "cultUI", "asgOpp", "pos", "posErr", "locWatch", "geminiHandle", "replaying"]); /* undo, screens, location */
 const CALL_TIMERS = ["askWatch", "downTimer", "forceTick", "forceTimer", "idleTick", "idleTimer", "netTick", "pauseWatch", "qTimer", "syncTimer", "thinkT", "tickWatch", "pingTick", "heldTimer", "echoTimer", "unansweredT", "playWait"]; /* a new G timer goes here too */
 const RESUME_KEEP = new Set(["lastSaved", "savedLine", "justNow", "nextCtx", "heardLines", "heardN", "formEndN"]); /* Carry on picks up the same conversation: what was saved and said stays */
 function freshCall() { CALL_TIMERS.forEach(k => { clearTimeout(G[k]); clearInterval(G[k]); }); Object.keys(G).forEach(k => { if (!CALL_KEEP.has(k) && !(G.keepRecent && RESUME_KEEP.has(k))) delete G[k]; }); }
@@ -1014,7 +1014,7 @@ function voiceCommand(text) {
   else if (cmd === "undo") { if (!V || !(V.history || []).length) say = `The officer said "undo", but there is no change on an open form to undo. Say so in one short sentence; a saved record is changed with Edit.`;
     else { V.data = V.history.pop(); renderOverlay(); say = `The officer said "undo". The app put the ${ACTIONS[V.action].title} form back the way it was before your last change. Say in a few words what changed back, then carry on.`; } }
   else if (cmd === "restart") { if (!V) return false; say = `The officer said "start over". The app cleared the ${restartForm()} form. Ask for the first detail again.`; }
-  else if (cmd === "back") { if (V) return false; const b = document.querySelector("header.top .back"); if (!b) return false; const where = BACK_NAMES[b.dataset.go] || "the previous screen"; go(b.dataset.go); say = { force: `Back on ${where}.` }; }
+  else if (cmd === "back") { if (V) return false; if (!HAS_BACK.has(S.screen)) return false; const t = backTo().s, where = LIST_OF[t] ? `the ${BACK_NAMES[t].toLowerCase()}` : BACK_NAMES[t]; goBack(); say = { force: `Back on ${where}.` }; }
   vlog("voice command: " + cmd); act("step", "voice command " + cmd);
   stopPlayback(); cutForAppLine(); // drop whatever the model started to do with those words
   if (say === null) hfAnnounce(); else if (say.force) forceSay(say.force, say.then); else guide(say); return true;

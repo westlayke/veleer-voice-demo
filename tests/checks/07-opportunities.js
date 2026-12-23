@@ -571,7 +571,7 @@ test("The Actions menu's other items (Carverhill, Dec 12): Add note, Add partici
   ok((await state(p)).opps.find(o => /Okafor/.test(o.name)).stage !== "Closed", "Undo didn't reopen it");
   await p.evaluate(() => { G.live = true; }); ok(await p.evaluate(() => viaVoice()), "a change during a call isn't via voice"); await p.evaluate(() => { G.live = false; });
   await p.fill("#gsIn", "Ito"); await p.press("#gsIn", "Enter"); await p.waitForTimeout(300); await p.tap(".gsrow[data-contact]"); await p.waitForTimeout(300);
-  ok(await p.getAttribute(".tbar .back", "data-go") === "search", "Back from a search result doesn't return to the results"); await p.tap(".tbar .back"); await p.waitForTimeout(300);
+  ok(await p.getAttribute(".tbar .back", "aria-label") === "Back to Search results", "Back from a search result doesn't return to the results"); await p.tap(".tbar .back"); await p.waitForTimeout(300);
   ok(await titleOf(p) === "Search results", "Back didn't land on the results");
   ok(await p.evaluate(() => { celebrate(); openForm("task", S.contacts[0].id); return !document.querySelector(".party"); }), "the celebration stayed over the next form");
 });

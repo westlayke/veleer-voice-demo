@@ -320,7 +320,6 @@ const TOOL_HANDLERS = {
       summary = target === "contact" ? `Showing ${nameOf(r.contact)}.` : `Showing ${r.opp.name}, in ${r.opp.stage}.`;
     } else if (target === "contacts") summary = `Contacts shown: ${S.contacts.map(nameOf).join(", ")}.`;
     else if (target === "board") summary = `Opportunities board shown: ${S.opps.filter(o => o.stage !== "Closed").map(o => o.name + " in " + o.stage).join("; ")}.`;
-    if (target === "flow") S.flowBack = "home";
     go(target); G.handled.size && whenIdle("instr");
     toolReply(callId, { ok: true, summary }); return;
   },

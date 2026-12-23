@@ -21,7 +21,7 @@ const FLOW = [
 const flowIndex = (name) => FLOW.findIndex(f => f.stage.toLowerCase() === String(name || "").toLowerCase().replace(/^closed$/, "closed won"));
 function flowScreen() {
   const at = S.flowAt == null ? -1 : S.flowAt;
-  return topbar("How it works", S.flowBack || "home") + `<main>
+  return topbar("How it works") + `<main>
   <section class="panel"><div class="flowhero"><h2 style="margin:0;font-size:18px">From first contact to Closed Won</h2>
     <p>Every opportunity moves through the same stages. Tap a stage to see what has to happen before it can move on.</p>
     <button class="btn blue vc" data-say="Walk me through the process" data-nohint="1">${mic(18)} Hear the overview</button></div></section>
@@ -59,7 +59,7 @@ function tasksScreen() {
 }
 function settingsScreen() {
   const vs = voiceOff() ? " vsec" : "", vin = voiceOff() ? " inert" : ""; /* the voice sections, greyed for the keyboard trial */
-  return topbar("Settings", "home") + `<main>
+  return topbar("Settings") + `<main>
   <section class="panel" id="setSave"><div class="ph"><h2>${SAVE_TITLE}</h2></div><div class="sb set">
     <div class="appbtn-tile">${APP_BTN(60)}<span>Citizens VCRM</span></div>
     <div style="font-size:13.5px;color:var(--muted);line-height:1.45;text-align:center">This is the button you'll get. Tap it to open Citizens VCRM like an app, with the mic ready.</div>
@@ -124,7 +124,7 @@ const NET_ACTS = ["asgaccept", "asgsave", "cultmove", "cultdefersave"]; /* the p
 const tapRun = (f, act, a) => NET_ACTS.includes(act) ? afterNet(a, () => f(act)) : f(act);
 const goNet = (el, s) => s === "home" || s === "settings" ? go(s) : afterNet(el, () => go(s)); /* lists and records wait for the pretend server; Home and Settings are on the phone */
 function render() {
-  applyName();
+  trackScreen(); applyName();
   document.body.classList.toggle("voiceoff", voiceOff());
   if (V && V.inline) { if (document.getElementById("draftForm")) V.data = readDraft(); if (!inlineForm()) { V.inline = false; setTimeout(renderOverlay); } } /* left the record (or the window narrowed): the form carries on as a pop-up */
   const app = document.getElementById("app");
@@ -159,7 +159,7 @@ document.addEventListener("click", (e) => {
   const cp = e.target.closest("[data-cphone]"); if (cp) { contactPhone(cp); return; }
   const ca = e.target.closest("[data-cactions]"); if (ca) { contactActions(ca); return; }
   const op = e.target.closest("[data-opp]"); if (op) { const o = oppById(op.dataset.opp); if (o) afterNet(op, () => openOppFrom(o)); return; }
-  const g = e.target.closest("[data-go]"); if (g) { if (g.dataset.go === "hfcheck") { go("home"); hfCheckModal(); return; } goNet(g, g.dataset.go); return; }
+  const g = e.target.closest("[data-go]"); if (g) { goNet(g, g.dataset.go); return; }
   const a = e.target.closest("[data-act2]"); if (!a) return;
   const act = a.dataset.act2;
   if (act === "mic") { if (G.live) endCall("officer tapped the mic"); else ask(null); }
@@ -179,11 +179,12 @@ document.addEventListener("click", (e) => {
   else if (act === "nafilt") { S.naFilter = a.dataset.v; save(); render(); }
   else if (act === "nascope") { S.naScope = a.dataset.v; save(); render(); }
   else if (act === "rtab") afterNet(a, () => openRecTab(a.dataset.s, a.dataset.id));
+  else if (act === "back") ["home", "hfcheck", "settings"].includes(backTo().s) ? goBack() : afterNet(a, goBack);
   else if (act === "rtabmore") moreTabs(a);
-  else if (act === "rtabx") { const { s: k, id } = a.dataset; dropRecTab(k, id); if (S.screen === k && S.sel[k] === id) go("home"); else { save(); render(); } }
+  else if (act === "rtabx") { const { s: k, id } = a.dataset; dropRecTab(k, id); S.trail = (S.trail || []).filter(t => !sameAt(t, { s: k, id })); /* Back doesn't reopen it */ if (S.screen === k && S.sel[k] === id) go("home"); else { save(); render(); } }
   else if (act === "hfcheck") hfCheckModal();
   else if (act === "namore") { G.naOpen = G.naOpen || {}; G.naOpen[a.dataset.v] = true; render(); }
-  else if (act === "flowhome") { S.flowBack = "home"; go("flow"); }
+  else if (act === "flowhome") go("flow");
   else if (act === "flowstep") { const i = Number(a.dataset.i); S.flowAt = S.flowAt === i ? -1 : i; save(); render(); }
   else if (act === "copylog") { const txt = VLOG.join("\n"); const done = () => toast("Log copied. Paste it to Claude.");
     (navigator.clipboard ? navigator.clipboard.writeText(txt).then(done) : Promise.reject()).catch(() => { const el = document.getElementById("vlogTxt"); el.value = txt; el.select(); try { document.execCommand("copy"); done(); } catch (x) { toast("Select the text and copy it."); } }); }
