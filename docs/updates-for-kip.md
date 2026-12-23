@@ -4,6 +4,14 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 23 ~1:28 AM ET: LIVE, preview 22249aa (stamped Dec 23, 1:00 AM ET)
+
+- Approved by Kay ("Let's move to live", Dec 23), relayed by you. Live was the Dec 22, 12:34 PM ET build (c4bf45c).
+- **New on live, one commit:** 22249aa, Back says "Back" and returns to the screen the officer came from, on phones and computers; taps, voice "Go back" and saves all follow it. With no earlier screen, a record goes to its list.
+- `app/` is the same as `preview/`. Suites: live 384/384, preview 388/388 (4 checks are preview only). GitHub's Test bot and Safari visual check passed on 22249aa.
+- **To go back:** revert the go-live commit; saved data has no new upgrade step.
+- **Verify live:** Settings shows Dec 23, 1:00 AM ET; a page left open needs a reload.
+
 ## Dec 23 ~1:00 AM ET: Back says "Back" and returns to the screen you came from (preview only)
 
 - Asked for by Carverhill (Dec 23): one Back button on every open record, phone and computer (Screens Build Guide R87). Live untouched.

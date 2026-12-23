@@ -1,7 +1,22 @@
 "use strict";
 // Citizens VCRM demo: screens, phone calls and task statuses. Loaded in order by the page; all files share one scope.
 /* ---------- screens ---------- */
-const go = (s) => { G.whatNext = null; if (s !== "contact" && s !== "opp") G.hfBack = false; G.fromSearch = s !== "contact" && s !== "opp" ? null : S.screen === "search" ? S.sel[s] : G.fromSearch; /* the record opened from the search results */ if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
+const go = (s) => { G.whatNext = null; if (S.sel[s]) addRecTab(s, S.sel[s]); S.screen = s; save(); render(); window.scrollTo(0, 0); };
+/* Back (Carverhill, Dec 23; Screens Build Guide R87): returns to the screen the officer came from. render() keeps the trail, so taps, voice and
+   saves all count; Home and the lists have no Back and start it again. With nothing before it, a record goes to its list */
+const LIST_OF = { contact: "contacts", opp: "board" }, HAS_BACK = new Set(["contact", "opp", "search", "settings", "flow"]), TRAIL_MAX = 20;
+const sameAt = (a, b) => a.s === b.s && a.id === b.id;
+const hereAt = () => ({ s: S.screen, id: LIST_OF[S.screen] ? S.sel[S.screen] : null });
+function trackScreen() {
+  const at = hereAt(); if (S.at && sameAt(S.at, at)) return;
+  S.trail = HAS_BACK.has(at.s) ? [...(S.trail || []), ...(S.at ? [S.at] : [])].slice(-TRAIL_MAX) : []; S.at = at;
+}
+const backIndex = () => (S.trail || []).findLastIndex(t => !sameAt(t, hereAt()) && (!LIST_OF[t.s] || recTabName(t))); /* not a record undone since */
+const backTo = () => S.trail?.[backIndex()] || { s: LIST_OF[S.screen] || "home", id: null };
+function goBack() {
+  const t = backTo(); S.trail = (S.trail || []).slice(0, Math.max(0, backIndex())); S.at = t; if (t.id) S.sel[t.s] = t.id;
+  if (t.s === "hfcheck") { go("home"); hfCheckModal(); } else go(t.s);
+}
 // the computer top row's tabs (Carverhill, Dec 11): Home, then a tab for each record opened, which goes when its × is clicked, as SpiceCRM's own tabbed navigation works
 const REC_TABS_MAX = 6;
 const dropRecTab = (s, id) => (S.recTabs = (S.recTabs || []).filter(x => !(x.s === s && x.id === id)));
@@ -27,7 +42,7 @@ function moreTabs(btn) {
   popMenu(btn, "More open records", [...document.querySelectorAll(".gtabs .rtab[hidden]")].map(t => [recTabName(t.dataset), () => afterNet(null, () => openRecTab(t.dataset.s, t.dataset.id))]));
 }
 const CHEV = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>'; // iPhone-style row chevron
-const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // iPhone-style back button shows where it goes
+const BACK_NAMES = { hfcheck: "Hands-free saves", home: "Home", opp: "Opportunity", contact: "Contact", contacts: "Contacts", board: "Opportunities", opps: "Opportunities", tasks: "Tasks", settings: "Settings", search: "Search results" }; // where Back goes, for screen readers and Ara; the button itself says "Back"
 // Christmas mode: a wreath in the top row on Home, and a still nativity scene at the top of Home (shown with reverence: no motion across the screen, no sound)
 const WREATH = '<span class="wreath" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="19" r="12" fill="none" stroke="#1f6b39" stroke-width="7"/><circle cx="20" cy="19" r="12" fill="none" stroke="#3f9a55" stroke-width="3" stroke-dasharray="2 4"/><g fill="#d4202f"><circle cx="11" cy="13" r="1.8"/><circle cx="29" cy="12" r="1.8"/><circle cx="31" cy="24" r="1.8"/><circle cx="9" cy="25" r="1.8"/></g><path d="M20 31l-6 6 2-8zM20 31l6 6-2-8z" fill="#c62f3b"/><circle cx="20" cy="30.5" r="2.6" fill="#e0303e"/></svg></span>';
 // Spooky mode's skeleton visitor: an original drawing (a tall, thin skeleton in a pinstripe suit with a bat bow tie), not a licensed character (Carverhill asked for a Jack Skellington picture on Oct 26; the retailer's product photo can't go in a public app)
@@ -54,9 +69,7 @@ const tabOn = ([id, , , also]) => S.screen === id || S.screen === also;
 const VOICE_CTRLS = ".vc, .vsec"; /* .vc marks every voice control (app.css greys them) */
 window.addEventListener("click", (e) => { if (voiceOff() && !G.live && e.target.closest(VOICE_CTRLS)) { e.preventDefault(); e.stopImmediatePropagation(); toast(VOICE_OFF_NOTE); } }, true);
 const micBtn = () => `<button class="micbtn vc ${G.live ? "oncall" : "pulse"}" data-act2="mic" aria-label="${G.live ? "End conversation" : "Start conversation"}">${G.live ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : mic(28)}</button>`;
-function topbar(title, back, home) {
-  if (G.hfBack && (title === "Contact" || title === "Opportunity")) back = "hfcheck"; // opened from the hands-free check: Back returns to it
-  else if (G.fromSearch && G.fromSearch === S.sel[S.screen]) back = "search"; /* opened from the search results: Back returns to them */
+function topbar(title, home) {
   const w = wide(), n = S.opps.filter(awaitingReview).length; // the review badge (guide v1.17): on a computer and a phone
   const add = title === "Settings" ? "" : `<button class="iconbtn addbtn" data-act2="quickadd" aria-label="Add or log something"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
   const srow = `<div class="srow"><button type="button" class="menubtn" data-act2="menu" aria-label="Menu">${ICON('<path d="M3 6h18M3 12h18M3 18h18"/>', 24)}</button>
@@ -65,7 +78,7 @@ function topbar(title, back, home) {
     ${w ? micBtn() : ""}<button type="button" class="gbadge" data-act2="ofilt" data-v="review" aria-label="Awaiting my review: ${n}">${ICON('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 16)}${n ? `<i>${n}</i>` : ""}</button>
     ${home ? (spookyMode() ? '<span class="candle" aria-hidden="true">🕯️</span>' : xmasMode() ? WREATH : "") : ""}
     <button type="button" class="chip" data-act2="editname" aria-label="${esc(OFFICER)}: change your name">${OFFICER_INITIALS}</button>${add}</div>`;
-  const backBtn = back ? `<button class="back" data-go="${back}" aria-label="Back to ${BACK_NAMES[back] || "previous screen"}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>${(BACK_NAMES[back] || "").length > 9 ? "Back" : (BACK_NAMES[back] || "Back")}</span></button>` : "";
+  const backBtn = HAS_BACK.has(S.screen) ? `<button class="back" data-act2="back" aria-label="Back to ${BACK_NAMES[backTo().s]}"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>` : "";
   return `<header class="top${home ? " notitle" : ""}">${srow}${home ? "" : `<div class="tbar">${backBtn}<h1>${esc(title)}</h1></div>`}</header>`;
 }
 // the menu button: the modules, then Settings and help (SpiceCRM's stock menu holds Settings, the role's modules and Sign out)
@@ -81,14 +94,13 @@ function menuModal() {
     ${item('data-mfn="share"', "Share this proof of concept", '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/>')}</aside></div>`;
   const close = () => { h.innerHTML = ""; };
   h.querySelectorAll("[data-mgo]").forEach(b => b.onclick = () => { close(); goNet(null, b.dataset.mgo); });
-  const fns = { help: helpModal, flow: () => { S.flowBack = BACK_NAMES[S.screen] ? S.screen : "home"; go("flow"); }, share: shareDemo };
+  const fns = { help: helpModal, flow: () => go("flow"), share: shareDemo };
   h.querySelectorAll("[data-mfn]").forEach(b => b.onclick = () => { close(); fns[b.dataset.mfn](); });
 }
 // the top row's search, as in SpiceCRM (Carverhill, Dec 11): type in the field, press Enter or the keyboard's Search key, and the screen below
 // becomes the results list. Contacts and opportunities by name; every word typed must match.
 document.addEventListener("submit", (e) => { if (!e.target.matches(".gsearch")) return; e.preventDefault();
   const q = e.target.querySelector("input").value.trim(); if (!q) return;
-  if (S.screen !== "search") S.searchBack = BACK_NAMES[S.screen] ? S.screen : "home";
   document.activeElement.blur(); afterNet(e.target, () => { S.q = q; go("search"); }); });
 function searchScreen() {
   const ws = (S.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean), hit = (t) => ws.length && ws.every(x => t.includes(x));
@@ -96,7 +108,7 @@ function searchScreen() {
   const grp = (head, list, row) => list.length ? `<div class="qa-h">${head} (${list.length})</div>${list.map(row).join("")}` : "";
   const body = grp("Contacts", cs, c => `<button type="button" class="gsrow" data-contact="${c.id}"><b>${esc(c.last)}, ${esc(c.first)}</b><span>${esc(c.status)}${c.capacity ? " · capacity " + c.capacity : ""}</span></button>`)
     + grp("Opportunities", os, o => `<button type="button" class="gsrow" data-opp="${o.id}"><b>${esc(o.name)}</b><span>${esc(stageName(o))}</span></button>`);
-  return `${topbar("Search results", S.searchBack || "home")}<main class="gsres"><p class="gsfor">Results for <b>${esc(S.q || "")}</b></p>${body || `<div class="empty">Nothing matches. Search finds contacts and opportunities by name.</div>`}</main>`;
+  return `${topbar("Search results")}<main class="gsres"><p class="gsfor">Results for <b>${esc(S.q || "")}</b></p>${body || `<div class="empty">Nothing matches. Search finds contacts and opportunities by name.</div>`}</main>`;
 }
 const APP_BTN = (px) => `<img src="apple-touch-icon-v5.png" alt="" class="appbtn" style="width:${px}px;height:${px}px">`;
 const SAVE_TITLE = `Add Citizens VCRM to your Home Screen`;
@@ -418,7 +430,7 @@ function homeScreen() {
     <button class="btn blue vc" data-say="Walk me through the process" data-nohint="1">${mic(15)} Hear the overview</button></div></section>`;
   const team = S.naScope === "team", btn = (k, l, on) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act2="nascope" data-v="${k}">${l}</button>`;
   const na = `<section class="panel"><div class="ph"><h2>Needs attention</h2><div class="nascope" role="group" aria-label="Whose items">${btn("mine", "Mine", !team)}${btn("team", "Team", team)}</div></div>${team ? `<div class="na-team">The Chief Gift Officer's view: every gift officer's items. ${esc(OFFICER)} is the only officer in this proof of concept, so the list is the same.</div>` : ""}${needsAttention()}</section>`;
-  return topbar("Home", null, true) + `<main class="home${wide() ? " home-wide" : ""}">${xmasMode() ? NATIVITY : ""}
+  return topbar("Home", true) + `<main class="home${wide() ? " home-wide" : ""}">${xmasMode() ? NATIVITY : ""}
   ${na}
   ${upcomingPanel()}
   <div class="hpair">${pipelinePanel()}${goalsPanel()}</div>
@@ -643,9 +655,9 @@ function contactScreen() {
   if (wide()) {
     const tk = curTab();
     const body = tk === "activities" ? addBarHTML(c) + inlineFormHTML() + actTab : tk === "opportunities" ? oppsTab : tk === "details" ? `<section class="panel">${details}</section>` : `<section class="panel">${files}</section>`;
-    return topbar("Contact", "contacts") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
+    return topbar("Contact") + `<main class="rec">${head}${tabRow(CTABS, tk, "ctab")}${body}</main>`;
   }
-  return topbar("Contact", "contacts") + `<main>${head}${oppsTab}${activitiesPanel(c, actTab)}
+  return topbar("Contact") + `<main>${head}${oppsTab}${activitiesPanel(c, actTab)}
     <section class="panel"><div class="ph"><h2>Details</h2></div>${details}</section><section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section></main>`;
 }
 // the Add bar of the Contact and the Opportunity (guide): Call places the call first, Meeting opens the Meeting or call form, Note the note form.
@@ -824,8 +836,8 @@ function oppScreen() {
   const files = `<div class="empty">No files yet. Files added to this opportunity in the CRM show here.</div>`;
   const hist = historyPanel(x => x.oppId === o.id) || `<section class="panel"><div class="ph"><h2>History</h2></div><div class="empty">Nothing recorded yet.</div></section>`;
   if (wide()) { const tk = curTab(), body = { fundraising: inlineFormHTML() + fund, activities: addBarHTML(c, o) + inlineFormHTML() + acts, files: `<section class="panel">${files}</section>`, history: hist }[tk];
-    return topbar("Opportunity", "board") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
-  return topbar("Opportunity", "board") + `<main>${head}${giving}${activitiesPanel(c, acts, o)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
+    return topbar("Opportunity") + `<main class="rec">${head}${tabRow(OTABS, tk, "otab")}${body}</main>`; }
+  return topbar("Opportunity") + `<main>${head}${giving}${activitiesPanel(c, acts, o)}${people}<section class="panel"><div class="ph"><h2>Files</h2></div>${files}</section>${hist}</main>`;
 }
 // the guide's saved views for the Opportunities list
 // Awaiting my review (guide v1.17): opportunities someone else assigned to the officer and not yet accepted (Path B). The review badge
