@@ -4,6 +4,17 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 22 ~11:22 PM ET: LIVE, preview f53564c (stamped Dec 22, 12:34 PM ET)
+
+- Approved by Kay ("Make it live", Dec 22), relayed by you. Live was the Dec 19, 2:20 PM ET build (8936375).
+- **New on live, three commits:**
+  - 8545273: the shorter Record the ask, and one next-step rule on every form, typed and by voice.
+  - 8004c30: "I'm not sure yet" is never read as a yes (`window.__unsure = "off"` is as before).
+  - f53564c: an unsure reply asks for no tool call and never goes into a form (`window.__unsureKeep = "off"` is as before).
+- `app/` is the same as `preview/`. Suites: live 378/378, preview 382/382 (4 checks are preview only). GitHub's Test bot and Safari visual check passed on f53564c.
+- **To go back:** revert the go-live commit; saved data has no new upgrade step.
+- **Verify live:** Settings shows Dec 22, 12:34 PM ET; a page left open needs a reload.
+
 ## Dec 22 ~12:34 PM ET: an unsure reply gives a form nothing ([kip-test], preview only)
 
 - For your failed calls 2aed1bcb-mxyum7un and 60878fdf-mxyurdgm on 8004c30. Approved by Kay, relayed by you, Dec 22. Live untouched.

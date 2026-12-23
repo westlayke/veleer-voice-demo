@@ -160,7 +160,7 @@ function reopenOpp(o) {
 const oppOn = (c, day) => S.opps.find(o => o.contactId === c.id && (o.created || "") <= day && (!o.closedOn || o.closedOn >= day));
 function withdrawBack(o, what) { if (backWaits(o)) log(`Move back to ${o.stageBack.to} withdrawn: ${what}`, { contactId: o.contactId, oppId: o.id }); delete o.stageBack; }
 // what the investor's answer does to the ask, the opportunity and the tasks: shared by Record the ask and Record the response (Oct 28).
-// Awaiting creates the Check on the answer task, due in ASK_CHECK_DAYS, and the note says so (stated to the officer, not asked); any answer marks it done.
+// Awaiting's next step is the check on the answer (askCheck), and the note says so (stated to the officer, not asked); any answer marks it done.
 function askOutcome(o, c, a, d, lead) {
   const ids = { contactId: c.id, oppId: o.id }, r = d.response || "Awaiting";
   a.response = r;
@@ -175,17 +175,29 @@ function askOutcome(o, c, a, d, lead) {
     o.pledge = { outright: true, amount: yes.amount, fund: yes.fund, confirmedBy: "Ask accepted", confirmedDate: d.date, installments: 1, frequency: "One payment", firstAmount: yes.amount, firstDue: due, payments: [], status: "Current" };
     o.stage = "Commitment"; c.status = "Investor";
     log(`Outright gift of ${money(yes.amount)} agreed at the ask. Moved to Commitment`, ids); }
-  /* after a yes, the officer's own next step is the follow-up on it, so the automatic one is added only without it (Kip, Dec 16: two tasks for one thing) */
-  if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: d.nextStep, due: d.nextDue, done: false, askCheck: r === "Awaiting", follow: !!yes || undefined });
-  else if (yes) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: `Follow up on agreed ${outright ? "gift" : "pledge"}: ${money(yes.amount)}`, due: addDays(d.date || todayISO(), PLEDGE_FOLLOWUP_DAYS), done: false, auto: true });
+  /* the form's next step is the one follow-up task (the form asks for it on every answer but Declined, and suggests standardNext) */
+  if (d.nextStep) { log(`Task added: ${d.nextStep} by ${fmtDate(d.nextDue)} (the follow-up on this ask)`, ids);
+    S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: d.nextStep, due: d.nextDue, done: false, askCheck: r === "Awaiting", follow: !!yes || undefined }); }
   let note = "";
-  if (r === "Awaiting") { const due = addDays(d.date || todayISO(), ASK_CHECK_DAYS);
-    if (d.nextStep) { log(`Task added: ${d.nextStep} by ${fmtDate(d.nextDue)} (the follow-up on this ask)`, ids); note = `The task "${d.nextStep}" by ${fmtDate(d.nextDue)} is the follow-up on this ask.`; }
-    else { const had = S.tasks.find(k => k.oppId === o.id && askCheckTask(k));
-      if (had) note = `The task "${had.text}" by ${fmtDate(had.due)} is the follow-up on this ask.`;
-      else { S.tasks.unshift({ id: uid(), contactId: c.id, oppId: o.id, text: `Check on the answer to the ${money(a.amount)} ask`, due, done: false, auto: true }); log(`Task added: check on the answer to the ${money(a.amount)} ask by ${fmtDate(due)}`, ids); note = `A task to check on ${c.first}'s answer by ${fmtDate(due)} was added.`; } } }
+  if (r === "Awaiting") { if (d.nextStep) note = `The task "${d.nextStep}" by ${fmtDate(d.nextDue)} is the follow-up on this ask.`; }
   else { const had = S.tasks.filter(k => k.oppId === o.id && askCheckTask(k)).length; doneAskCheckTasks(o); if (had) note = "The task to check on the answer is marked done."; }
   return note;
+}
+/* the standard follow-up on an ask's answer: the step Ara suggests, and the one a typed form starts with (Carverhill, Dec 21: one rule for Awaiting,
+   Accepted and Countered). null for a meeting or call, where the officer decides, and while a counter has no amount. own: the officer gave the date */
+function standardNext(action, d, t) {
+  if (!["ask", "response"].includes(action) || !askNeedsNext(d) || !t.opp) return null;
+  const last = t.item || latestAsk(t.opp), a = action === "response" || (last && ["Planned", "Made"].includes(last.status)) ? last : null; /* as APPLY.ask: anything else is an unplanned ask */
+  const kind = ((a ? a.askType : d.askType) || "Outright") === "Outright" ? "gift" : "pledge", amount = d.agreedAmount || (action === "ask" ? d.amount : a && a.amount);
+  const waiting = d.response === "Awaiting", days = waiting ? ASK_CHECK_DAYS : PLEDGE_FOLLOWUP_DAYS;
+  return { why: waiting ? "An ask that's still waiting for an answer" : `An agreed ${kind}`, days, due: addDays(d.date || todayISO(), days),
+    text: waiting ? `Follow up with ${t.contact ? t.contact.first : "them"} to get an answer on the ask` : `Follow up on agreed ${kind}${amount ? ": " + money(amount) : ""}` };
+}
+/* puts the standard follow-up on the draft, and keeps it in step with the answer, amount and date until the officer changes it (V.std: what was put there) */
+function fillStandard(d) {
+  const s = standardNext(V.action, d, V.target), was = V.std || {};
+  [["nextStep", "text"], ["nextDue", "due"]].forEach(([k, p]) => { if (!d[k] || d[k] === was[p]) d[k] = s ? s[p] : ""; });
+  V.std = s; return d;
 }
 let V = null; // { action, data, fromVoice, target }
 function prefill(action, d, t) {
@@ -501,8 +513,9 @@ const ASK_SHARED = ["subject", "date", "meetingType", "nextStep", "nextDue", "su
 function askSwitch(on) {
   const d = readDraft(), keep = {}; ASK_SHARED.forEach(k => { if (d[k] != null) keep[k] = d[k]; });
   const action = on ? "ask" : "interaction";
+  if (V.std && keep.nextStep === V.std.text) { delete keep.nextStep; delete keep.nextDue; } /* the ask's standard follow-up is no meeting's next step */
   if (!on) Object.assign(keep, { status: "Held", substantive: true });
-  V = Object.assign({}, V, { action, data: prefill(action, keep, V.target), fromVoice: new Set() }); smSend("Q_CLOSE"); /* another form: its open question ends */ renderOverlay();
+  V = Object.assign({}, V, { action, data: prefill(action, keep, V.target), fromVoice: new Set(), std: null }); smSend("Q_CLOSE"); /* another form: its open question ends */ renderOverlay();
 }
 ["overlay", "app"].forEach(id => document.getElementById(id).addEventListener("click", formClick));
 // while Ara saves hands-free, what's wrong with the form goes back in her tool reply instead of as a notice
@@ -523,8 +536,7 @@ const AMOUNT_ONLY = /^\$?\s*\d[\d.,]*\s*(k|m|thousand|million)?$/i; /* a reason 
 function formGaps(d, A = ACTIONS[V.action]) {
   if (notHeld(d)) A.fields.forEach(f => { if (f.report) d[f.k] = f.type === "bool" ? false : ""; });
   const miss = A.fields.filter(f => isReq(f, d) && fieldBlank(f, d[f.k]) && !["nextStep", "nextDue"].includes(f.k)); /* their star follows the substantive rule; the check below says why they are needed */
-  /* the officer said no to setting a next step now (Oct 30 rule): it saves without one (Oct 31 real-Ara run: the no looped on the read-back 7 times) */
-  const need = !miss.length && !V.nextSkipped && (needsNextStep(V.action, d, V.target) || (V.action === "ask" && askNeedsNext(d)))
+  const need = !miss.length && wantsNextStep(V.action, d, V.target)
     ? [!String(d.nextStep || "").trim() && "Next step", !d.nextDue && "Next step due"].filter(Boolean) : [];
   const ruleMsg = miss.length || need.length ? "" : fieldRule(d, A) || (["ask", "response"].includes(V.action) && d.response === "Countered" && !d.agreedAmount ? ["agreedAmount", "Add the counter amount before saving.", "the ask was countered but there is no amount; ask for it", "It's marked Countered, but there's no counter amount. What amount did the investor offer?"]
     : V.action === "ask" && d.response === "Declined" && !String(d.lostReason || "").trim() ? ["lostReason", "Add the reason before saving. A declined ask closes the opportunity as Closed Lost, with a reason.", "the ask was declined but there is no reason. Explain that a declined ask closes the opportunity as Closed Lost and needs a reason, ask why", "A declined ask closes the opportunity, so it needs a reason. Why did the investor decline?"]
@@ -573,7 +585,7 @@ function saveDraft() {
   const d = readDraft(), A = ACTIONS[V.action], { miss, need, ruleMsg } = formGaps(d, A);
   if (miss.length) { V.tried = true; miss.forEach(f => markMiss(document.getElementById("f_" + f.k), true)); } /* a Save tap shows every empty required field in red */
   if (need.length) {
-    const why = `${V.action === "ask" ? "an ask that wasn't declined" : "a substantive interaction"} needs a next step and its due date`;
+    const why = `${["ask", "response"].includes(V.action) ? "an ask that wasn't declined" : "a substantive interaction"} needs a next step and its due date`;
     const msg = `Add the ${need.join(" and ").toLowerCase()} before saving. ${why[0].toUpperCase() + why.slice(1)}.`;
     formErr(msg, need[0] === "Next step" ? "f_nextStep" : "f_nextDue");
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft has no ${need.join(" or ").toLowerCase()}. After their answer, call the draft tool again.`, `${why[0].toUpperCase() + why.slice(1)}. What's the next step, and when is it due?`);
@@ -592,8 +604,8 @@ function saveDraft() {
     return;
   }
   if (miss.length) {
-    const msg = "Fill in " + miss.map(f => f.label).join(", ") + " before saving.";
-    formErr(msg, "f_" + miss[0].k, miss.slice(1).map(f => ["f_" + f.k, `Fill in ${f.label}.`]));
+    const seen = (f) => byDraft(f.shown, d) || f.label, msg = "Fill in " + miss.map(seen).join(", ") + " before saving."; /* the words on the screen */
+    formErr(msg, "f_" + miss[0].k, miss.slice(1).map(f => ["f_" + f.k, `Fill in ${seen(f)}.`]));
     if (G.live) hfNotice(`The officer tapped ${A.saveLabel} but the draft is missing: ${miss.map(f => f.label).join(", ")}. After their answer, call the draft tool again with everything filled in.`, `It still needs the ${miss.map(f => f.label.toLowerCase()).join(" and the ")}. What's the ${miss[0].label.toLowerCase()}?`);
     return;
   }
@@ -707,7 +719,7 @@ const APPLY = {
     const iid = uid(); S.interactions.unshift({ id: iid, contactId: c.id, oppId, date: d.date, type: d.meetingType, subject: d.subject || subjectFor(d, c), held, via: viaVoice(), summary: d.summary, substantive: held && !!d.substantive, outcome: d.outcome || "", kind: "meeting" });
     if (m) m.reported = true; /* its Needs notes pill goes */
     log(`${held ? "Interaction report" : "Not held"}: ${d.meetingType}, ${fmtDate(d.date)}`, { contactId: c.id, oppId });
-    if (d.nextStep) S.tasks.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, text: d.nextStep, due: d.nextDue, done: false, fromReport: iid }); /* the report's next step: its edit shows and changes this task */
+    if (d.nextStep) { S.tasks.unshift({ id: uid(), contactId: c.id, oppId: t.opp ? t.opp.id : null, text: d.nextStep, due: d.nextDue, done: false, fromReport: iid }); log(`Task added: ${d.nextStep}${d.nextDue ? ", due " + fmtDate(d.nextDue) : ""}`, { contactId: c.id, oppId }); } /* the report's next step: its edit shows and changes this task */
     if (!(S.screen === "opp" && t.opp && S.sel.opp === t.opp.id)) { S.sel.contact = c.id; S.screen = "contact"; } /* saved from the opportunity: stay on it */
     return { contact: c };
   },

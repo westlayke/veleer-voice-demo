@@ -53,7 +53,32 @@ const HF_NO = /^(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b|\b(don'
 // words ("looks good", "lock it in", "it was") (Oct 29 phrase-list review: a yes list always misses the next phrasing)
 const appYes = (text) => readTurn(text) === "yes"; /* the turn interpreter's yes (turns.js): one rule for every question */
 const turnText = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim(); /* lower case, letters only: the form every word list reads */
-const hfYes = (text) => { const t = turnText(text); return HF_YES.test(t) && !HF_NO.test(t); };
+/* a reply that says they aren't sure is never a yes, whatever yes word is in it: "I'm not sure yet", "That's not correct", "I don't know if I should save it"
+   (Dec 22: each saved at a read-back). A real yes beside it still counts: "I'm not sure why you're asking, but yes", "Yes, save it. I'm not sure why it asks twice".
+   window.__unsure = "off": as before */
+const UNSURE_OFF = () => window.__unsure === "off";
+const ADV = "((so|too|really|quite|entirely|totally|completely|fully|very|exactly|even|all that|a hundred percent|one hundred percent|percent) )*";
+const UNSURE_RE = new RegExp(`\\b(unsure|undecided|no idea|not ${ADV}(sure|certain|convinced|correct)|(isn't|aren't|ain't|wasn't) ${ADV}(sure|certain|correct)|(can't|cannot|can not) ${ADV}(be sure|decide)|(haven't|have not|not) ${ADV}decided|(don't|do not) ${ADV}know)\\b|^((well|um|uh) )*(maybe|perhaps)\\b`);
+const NOT_THINK = /\b(don't|do not) (really )?(think|believe)\b/, YES_FIRST = /^(yes|yeah|yep|yup|sure|ok|okay)\b/; /* "Yes, I don't think we need anything else" is a yes; "I don't think that's right" isn't */
+function unsure(t) { /* t: turnText */
+  if (UNSURE_OFF()) return false;
+  t = t.replace(/\bwhy not\b/g, ""); /* "Why not? Sure." */
+  const m = UNSURE_RE.exec(t) || (!YES_FIRST.test(t) && NOT_THINK.exec(t)); if (!m) return false;
+  const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
+  return !(/\b(yes|yeah|yep|yup)\b|\bbut (ok|okay|sure|save|go ahead|do it)\b/.test(after) || (YES_FIRST.test(before) && /\b(save|go ahead|do it)\b/.test(before))); }
+const hfYes = (text) => { const t = turnText(text); return HF_YES.test(UNSURE_OFF() ? t : t.replace(/\bright now\b/g, "now")) && !HF_NO.test(t) && !unsure(t); }; /* "right now" is a time, not a yes */
+// An unsure reply gives the form nothing (Kip's calls 2aed1bcb and 60878fdf, Dec 22: "I'm not sure yet." at a read-back was nudged into a tool call, and
+// became the note)
+/* window.__unsureKeep = "off": as before */
+const UNSURE_KEEP = () => window.__unsureKeep !== "off" && !UNSURE_OFF();
+/* nothing in it but not being sure: "I'm not sure yet", "I don't know if I should save it"; "Not sure he can meet before June" says something */
+const UNSURE_FILL = new Set("a about all am and anything be can can't cannot do don't even for give have haven't hmm honestly i i'd i'll i'm i've idea if is it it's just know later let me maybe minute moment need no not now okay ok on one perhaps quite really right save say second should so sorry still sure that that's the think this time to um uh unsure undecided want we well what which yeah yes yet certain decide decided correct isn't".split(" "));
+const bareUnsure = (text) => { const t = turnText(text); return !!t && (unsure(t) || /\bdon't have (one|any)\b/.test(t)) && t.split(" ").every(w => UNSURE_FILL.has(w)); };
+/* the officer's last words are an unsure answer to a read-back that is still waiting; "Add that I'm not sure he'll renew" is a change. fresh: they haven't
+   started speaking again since (a tool call can come before the words it answers) */
+function unsureAtReadback(fresh) {
+  const h = G.lastHeard; if (!UNSURE_KEEP() || !V || !G.saveCheck || !h || (fresh && h.at < speechAt())) return "";
+  const t = turnText(h.text); return unsure(t) && !/\b(add|change|make|put|write|note|instead|include)\b/.test(t) ? t : ""; }
 const YES_WORDS = /\b(yes|yeah|yep|sure|ok|okay|fine|allowed|permitted|go ahead|of course|absolutely)\b/, NO_WORDS = /^(no|nope|nah|not)\b|\b(don't|do not|not ok|not okay|shouldn't|can't)\b/;
 // a reply that names a field of the open form ("The amount", "the date") is the officer saying what to change, never a yes (5:08 PM call, Oct 31:
 // "The amount" after "No, to change something" saved a $3 ask)
@@ -143,12 +168,14 @@ function fieldSaidIn(action, f, lines) {
 function applyEvidence(action, data, name) {
   const A = ACTIONS[action]; if (!A) return [];
   const lines = G.live ? evidenceLines() : []; // nothing said since the last form (or a typed test): nothing to check against, except a $0
-  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.askedNext && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
+  const ctx = { asked: typeof askedBefore === "function" ? askedBefore() : "", askedNext: G.live && V && V.nextQ && /next step|\bdue\b/i.test(araLines(1)) ? araLines(3) : "", askedSubst: !!(V && V.action === "interaction" && typeof officerSubstantive === "function" && officerSubstantive() !== null) };
   const dropped = [], trio = {};
   const pre = voiceRule(action).prefilled || [];
   A.fields.forEach(f => {
     if (f.fixed || pre.includes(f.k)) return; /* prefilled from the record (VOICE_RULES): not subject to the officer-said rule */
     const v = data[f.k]; if (v === null || v === undefined || v === "") return;
+    if (G.live && UNSURE_KEEP() && (!f.type || f.type === "area") && bareUnsure(v)) { vlog(`${name}: dropped ${f.label} "${v}" (not an answer: the officer isn't sure)`); delete data[f.k]; if (f.k === "nextStep") delete data.nextDue;
+      dropped.push(SHORT_LABEL[f.k] || f.label.toLowerCase() + (f.req ? " (ask for it)" : "")); return; }
     const zero = f.type === "money" && !(toNum(v) > 0); if (!zero && !lines.length) return;
     // already on the form from an earlier turn, or the app's own prefill (the interaction trio only when the officer's words put it there: an unticked box is not evidence)
     if (!zero && V && V.action === action && V.data && V.data[f.k] === v && (!INTERACTION_ONLY.has(f.k) || (V.fromVoice && V.fromVoice.has(f.k)))) return;
