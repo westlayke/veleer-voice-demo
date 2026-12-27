@@ -4,6 +4,16 @@ Every update Claude posts in Carverhill's "Proof of concept changes" thread is c
 A build that should get the 13-flow test carries `[kip-test]` in its commit message; pushes without it are for your information only.
 Plan: /mnt/project-files/demo/plans/Voice fix plan from Dec 16 test runs v1.1 (2026-12-16).md
 
+## Dec 27 ~5:28 PM ET: "Saving." isn't taken for the save line, and "Uh, no" is a no (preview only)
+
+- From Carverhill's live call at 3:51 PM ET, Dec 27 (session e4b5214d-my6bpbtq). He approved this build. Live untouched. Commit d6c0eb1.
+- **Silence after a save:** Ara's quick "Saving." was taken for the app's save line by its item id, so the real line was cut as a repeat. A reply now counts as the app's line only if its words match too (`forcedEvent`, voiceline.js).
+- **"Uh, no that's okay." read as a yes:** at a read-back it saved the form. A filler before a no or a wait is now dropped before the words are read (`noFiller`, validate.js).
+- **Checks:** new 60-dec27.js, 4 checks. The task status check now allows a year in the due date (it failed on late-December dates). Preview suite 392/392.
+- Lines 8003 -> 8008; distinct `G.` names 243, unchanged.
+- No [kip-test] tag, so no 13-flow run is asked for.
+- **Agreed next, one at a time behind preview toggles:** "Has the gift come in yet?" after an accepted ask, and "Has the ask already happened?" when the planned date is still ahead.
+
 ## Dec 23 ~1:28 AM ET: LIVE, preview 22249aa (stamped Dec 23, 1:00 AM ET)
 
 - Approved by Kay ("Let's move to live", Dec 23), relayed by you. Live was the Dec 22, 12:34 PM ET build (c4bf45c).
