@@ -66,7 +66,9 @@ function unsure(t) { /* t: turnText */
   const m = UNSURE_RE.exec(t) || (!YES_FIRST.test(t) && NOT_THINK.exec(t)); if (!m) return false;
   const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
   return !(/\b(yes|yeah|yep|yup)\b|\bbut (ok|okay|sure|save|go ahead|do it)\b/.test(after) || (YES_FIRST.test(before) && /\b(save|go ahead|do it)\b/.test(before))); }
-const hfYes = (text) => { const t = turnText(text); return HF_YES.test(UNSURE_OFF() ? t : t.replace(/\bright now\b/g, "now")) && !HF_NO.test(t) && !unsure(t); }; /* "right now" is a time, not a yes */
+/* a filler before a no or a wait is dropped, so it reads as that no: "Uh, no that's okay." was a yes and saved the form read back (found from Carverhill's 3:51 PM call, Dec 27) */
+const noFiller = (t) => t.replace(/^((uh|um|er|erm|hmm|well|so|oh|ah) )+(?=(no|nope|nah|wait|hold on|hang on|not yet|stop|cancel)\b)/, "");
+const hfYes = (text) => { const t = noFiller(turnText(text)); return HF_YES.test(UNSURE_OFF() ? t : t.replace(/\bright now\b/g, "now")) && !HF_NO.test(t) && !unsure(t); }; /* "right now" is a time, not a yes */
 // An unsure reply gives the form nothing (Kip's calls 2aed1bcb and 60878fdf, Dec 22: "I'm not sure yet." at a read-back was nudged into a tool call, and
 // became the note)
 /* window.__unsureKeep = "off": as before */

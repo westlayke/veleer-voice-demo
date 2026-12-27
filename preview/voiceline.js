@@ -903,6 +903,9 @@ function forcedEvent(t, e) {
     clearTimeout(G.forceTimer); G.forceTimer = setTimeout(() => { const g = G.forced; if (g && !g.started) { G.forced = null; G.lateForced = { text: g.text, said: 0, at: Date.now() }; act("step", `Scripted line didn't play in ${FORCE_WAIT_MS / 1000} s: Ara says it instead (${forcedTrace(g)})`); guide(g.fallback); } }, FORCE_WAIT_MS); forceTick(true); }
   else if (t === "response.done" && f.started) {
     const said = sameWords(G.bot || ""), want = sameWords(f.text);
+    /* her item comes without its words, so the id alone can be Ara's own quick "Saving." (Carverhill's 3:51 PM call, Dec 27: it was taken for the save
+       line, the real line was then cut as a copy of itself, and 25 s of silence followed): the words must be the line's too */
+    if (f.byId && said && !lineStart(said, want) && !saidLine(said, want, f.text)) { clearTimeout(f.soundTimer); Object.assign(f, { byId: false, itemId: null, ids: {}, sound: false }); }
     if (!f.byId && (said.length >= 12 || (said && want.length >= 24)) && !lineStart(said, want)) { /* a short reply of Ara's ("Confirmed.", 1:46 PM call, Dec 13) taken by order is hers too: the line is still to come */
       // Ara answered on her own (to the tool result) and the app took that for the scripted line starting (Oct 25 6:04 PM: a read-back heard twice, 8 s apart)
       if (f.viaReply && saidLine(said, want, f.text)) { G.forced = null; G.lastForcedText = f.text; act("step", `${PROV().name} said the scripted line in its own words`); if (f.then) setTimeout(() => guide(f.then), 0); return; } /* no late copy is coming on this engine */

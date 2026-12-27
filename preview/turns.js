@@ -118,7 +118,7 @@ function shortYes(raw, t) {
 function readTurn(text, q = "") { const form = V ? V.action : "", c = readTurn.last; if (c && c.text === text && c.q === q && c.form === form) return c.kind; /* the same words are read by several questions in one turn; a field name reads differently once a form is open */
   const kind = turnKind(text, q); readTurn.last = { text, q, form, kind }; return kind; }
 function turnKind(text, q) {
-  const raw = String(text || ""), t = turnText(raw); if (!t) return "partial";
+  const raw = String(text || ""), t = noFiller(turnText(raw)); if (!t) return "partial";
   if (HOLD_RE.test(t)) return "hold";
   if (FILLER_LEAD.test(t) && t.split(" ").length <= 2 && !hfYes(t)) return "partial"; /* "So", "Question": the start of what they meant to say */
   if (!/^(no|nope|nah)\b/.test(t) && (/[-–—…]\s*$|\.\.\.\s*$/.test(raw.trim()) || PARTIAL_RE.test(t) && (!hfYes(t) || /\b(but|and|or)$/.test(t)))) return "partial"; /* "No, change the amount to" is still a no */
@@ -134,7 +134,7 @@ function turnKind(text, q) {
 }
 // yes or no to a yes-or-no question (null: not answered); "nothing else" is a no to it ("Okay, bye" is neither), and so is a correction that opens with no ("No, the amount");
 // "Actually, edit that report" is a new request, not an answer
-const turnYesNo = (text) => { const k = readTurn(text); return k === "yes" ? "yes" : k === "no" || (k === "end" && !hfYes(text)) || (k === "correction" && /^(no|nope|nah)\b/.test(turnText(text))) ? "no" : null; };
+const turnYesNo = (text) => { const k = readTurn(text); return k === "yes" ? "yes" : k === "no" || (k === "end" && !hfYes(text)) || (k === "correction" && /^(no|nope|nah)\b/.test(noFiller(turnText(text)))) ? "no" : null; };
 // ---- words said over Ara's line (Kip's interruption record) ----
 // set as the officer starts speaking over a line with more than a quarter second still to play, before the speaker stops; read with their words
 const INTERRUPT_MS = 8000;
